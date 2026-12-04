@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사진 모음</title>
+<style>
+  /* 사진 3~7장을 크기가 다른 칸에 나눠 담는 모음(벤토 배치). 한 칸씩 차례로 나타나고, 누른 칸은 크게 펼쳐집니다.
+     주소 옵션: ?img=assets/a.jpg|assets/b.jpg|… &cap=설명1|설명2|… &dark=1 &gap=1.2 &cycle=4(몇 초마다 한 칸씩 강조, 0 이면 끔) &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { --bg: #F4F5F7; --cap: #fff; background: var(--bg); font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; user-select: none; }
+  body.dark { --bg: #0D0F14; }
+  #grid { position: absolute; inset: 0; display: grid; gap: var(--gap, 1.2vmin); grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); }
+  .cell { position: relative; overflow: hidden; border-radius: 2.2vmin; cursor: pointer; opacity: 0; transform: translateY(4vmin) scale(.96); transition: opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1), filter .5s, box-shadow .5s; }
+  .cell.in { opacity: 1; transform: none; }
+  .cell i { position: absolute; inset: 0; background: center/cover no-repeat; transition: transform 6s ease-out; }
+  .cell.in i { transform: scale(1.06); }
+  .cell b { position: absolute; left: 0; right: 0; bottom: 0; padding: 5vmin 2.2vmin 1.6vmin; font-size: 2.9vmin; font-weight: 800; color: var(--cap); background: linear-gradient(0deg, rgba(0, 0, 0, .78), transparent); letter-spacing: -.01em; }
+  .cell b em { font-style: normal; display: inline-block; min-width: 3.6vmin; height: 3.6vmin; line-height: 3.6vmin; text-align: center; border-radius: 50%; background: #FF6A2B; margin-right: 1vmin; font-size: 2.2vmin; }
+  .dim .cell:not(.on) { filter: brightness(.42) saturate(.6); }
+  .cell.on { box-shadow: 0 0 0 .5vmin #FF6A2B, 0 2vmin 6vmin rgba(0, 0, 0, .5); z-index: 2; }
+  .cell.big { position: absolute; inset: 0; z-index: 5; border-radius: 0; grid-area: auto !important; }
+  .cell.big b { font-size: 4.6vmin; padding: 9vmin 4vmin 3vmin; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  if (q.get('gap')) document.body.style.setProperty('--gap', q.get('gap') + 'vmin');
+  var imgs = (q.get('img') || 'assets/fire/fire-02-extinguisher.jpg|assets/fire/fire-06-hydrant.jpg|assets/fire/fire-05-evacuation.jpg|assets/fire/fire-08-cpr.jpg|assets/fire/fire-07-joint-drill.jpg').split('|').filter(Boolean).slice(0, 7);
+  var caps = (q.get('cap') || '').split('|');
+  /* 칸 배치: 가로 12칸 · 세로 6칸 기준 [가로 시작, 세로 시작, 가로 폭, 세로 폭] */
+  var L = {
+    1: [[1, 1, 12, 6]],
+    2: [[1, 1, 7, 6], [8, 1, 5, 6]],
+    3: [[1, 1, 7, 6], [8, 1, 5, 3], [8, 4, 5, 3]],
+    4: [[1, 1, 6, 4], [7, 1, 6, 2], [7, 3, 6, 4], [1, 5, 6, 2]],
+    5: [[1, 1, 6, 4], [7, 1, 3, 3], [10, 1, 3, 3], [7, 4, 6, 3], [1, 5, 6, 2]],
+    6: [[1, 1, 5, 4], [6, 1, 4, 3], [10, 1, 3, 3], [6, 4, 3, 3], [9, 4, 4, 3], [1, 5, 5, 2]],
+    7: [[1, 1, 5, 4], [6, 1, 4, 3], [10, 1, 3, 2], [10, 3, 3, 2], [6, 4, 4, 3], [10, 5, 3, 2], [1, 5, 5, 2]]
+  }[imgs.length];
+  var grid = document.getElementById('grid'), cells = [], still = q.get('still') === '1';
+  imgs.forEach(function (src, i) {
+    var c = document.createElement('div'); c.className = 'cell'; var p = L[i];
+    c.style.gridColumn = p[0] + ' / span ' + p[2]; c.style.gridRow = p[1] + ' / span ' + p[3];
+    var im = document.createElement('i'); im.style.backgroundImage = 'url("' + (/^(blob:|data:|https?:)/i.test(src.trim()) ? src.trim() : new URL('../' + src.trim(), location.href).href) + '")'; c.appendChild(im);
+    if (caps[i]) { var b = document.createElement('b'); b.innerHTML = '<em>' + (i + 1) + '</em>'; b.appendChild(document.createTextNode(caps[i])); c.appendChild(b); }
+    c.addEventListener('click', function () { var was = c.classList.contains('big'); cells.forEach(function (x) { x.classList.remove('big'); }); if (!was) c.classList.add('big'); stop(); try { if (parent !== window) parent.focus(); } catch (e) { } });
+    grid.appendChild(c); cells.push(c);
+    if (still) c.classList.add('in'); else setTimeout(function () { c.classList.add('in'); }, 250 + i * 320);
+  });
+  /* 차례로 한 칸씩 강조 */
+  var cyc = still ? 0 : +(q.get('cycle') || 0), n = -1, timer = 0;
+  function stop() { clearInterval(timer); grid.classList.remove('dim'); cells.forEach(function (x) { x.classList.remove('on'); }); }
+  if (cyc > 0) setTimeout(function () {
+    timer = setInterval(function () { n = (n + 1) % (cells.length + 1); grid.classList.toggle('dim', n < cells.length); cells.forEach(function (x, i) { x.classList.toggle('on', i === n); }); }, cyc * 1000);
+  }, 600 + imgs.length * 320);
+})();
+</script>
+</body>
+</html>

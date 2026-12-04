@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비교 밀기</title>
+<style>
+  /* 두 사진을 한 자리에 겹쳐 놓고 가운데 손잡이를 밀어 비교합니다 (전 · 후, 잘못된 예 · 바른 예).
+     주소 옵션: ?a=assets/앞.jpg &b=assets/뒤.jpg &la=왼쪽 이름 &lb=오른쪽 이름 &pos=0.5(처음 위치) &auto=1(처음에 한 번 훑고 멈춤) &still=1(멈춘 한 장면) */
+  html, body { margin: 0; height: 100%; background: #05060A; overflow: hidden; }
+  body { font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; cursor: ew-resize; }
+  .pane { position: absolute; inset: 0; background: center/cover no-repeat; }
+  #b { clip-path: inset(0 0 0 var(--p, 50%)); }
+  .tag { position: absolute; top: 4vmin; padding: 1.1vmin 2.6vmin; border-radius: 99vmin; font-size: 3.6vmin; font-weight: 800; color: #fff; background: rgba(8, 10, 16, .72); backdrop-filter: blur(6px); letter-spacing: -.01em; transition: opacity .3s; }
+  #la { left: 4vmin; } #lb { right: 4vmin; background: rgba(255, 106, 43, .92); }
+  #bar { position: absolute; top: 0; bottom: 0; left: var(--p, 50%); width: .5vmin; margin-left: -.25vmin; background: #fff; box-shadow: 0 0 2.4vmin rgba(0, 0, 0, .6); }
+  #knob { position: absolute; top: 50%; left: 50%; width: 9vmin; height: 9vmin; margin: -4.5vmin 0 0 -4.5vmin; border-radius: 50%; background: #fff; box-shadow: 0 .6vmin 2.4vmin rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; font-size: 4vmin; font-weight: 900; color: #10131A; }
+  .hint { position: absolute; bottom: 3vmin; left: 0; right: 0; text-align: center; font-size: 2.4vmin; color: rgba(255, 255, 255, .75); text-shadow: 0 .2vmin .8vmin #000; transition: opacity .6s; }
+  .used .hint { opacity: 0; }
+</style>
+</head>
+<body>
+  <div class="pane" id="a"></div><div class="pane" id="b"></div>
+  <div id="bar"><div id="knob"><svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="#10131A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+  <div class="tag" id="la"></div><div class="tag" id="lb"></div>
+  <div class="hint">손잡이를 좌우로 밀어 비교합니다</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  $('a').style.backgroundImage = 'url("' + url(q.get('a') || 'assets/fire/fire-10-blocked-exit.jpg') + '")';
+  $('b').style.backgroundImage = 'url("' + url(q.get('b') || 'assets/fire/fire-05-evacuation.jpg') + '")';
+  $('la').textContent = q.get('la') || ''; $('lb').textContent = q.get('lb') || '';
+  if (!q.get('la')) $('la').style.display = 'none'; if (!q.get('lb')) $('lb').style.display = 'none';
+  var pos = Math.min(1, Math.max(0, +(q.get('pos') || .5))), raf = 0;
+  function set(p) { pos = Math.min(1, Math.max(0, p)); document.body.style.setProperty('--p', (pos * 100).toFixed(2) + '%'); $('la').style.opacity = pos < .12 ? 0 : 1; $('lb').style.opacity = pos > .88 ? 0 : 1; }
+  set(pos);
+  /* 처음 한 번 훑기: 오른쪽 끝 → 왼쪽 끝 → 가운데 */
+  if (q.get('auto') === '1' && q.get('still') !== '1') {
+    var t0 = performance.now(), keys = [[0, .5], [1.2, .92], [3.2, .08], [4.6, pos]];
+    var ease = function (x) { return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+    (function step(now) {
+      var t = (now - t0) / 1000, i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+      var a = keys[i], b = keys[i + 1], k = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+      set(a[1] + (b[1] - a[1]) * ease(k));
+      if (t < keys[keys.length - 1][0]) raf = requestAnimationFrame(step);
+    })(t0);
+  }
+  var down = false;
+  function move(ev) { if (!down) return; cancelAnimationFrame(raf); document.body.classList.add('used'); set(ev.clientX / innerWidth); }
+  addEventListener('pointerdown', function (ev) { down = true; move(ev); });
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', function () { down = false; try { if (parent !== window) parent.focus(); } catch (e) { } });
+  addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft' && ev.shiftKey) set(pos - .05); else if (ev.key === 'ArrowRight' && ev.shiftKey) set(pos + .05); });
+})();
+</script>
+</body>
+</html>

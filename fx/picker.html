@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>번호 뽑기</title>
+<style>
+  /* 교안에 넣어 쓰는 번호 뽑기: 발표자 · 답할 사람을 겹치지 않게 뽑음. 주소 옵션 ?n=30 (인원) &label=누가 답해 볼까요 &dark=1 */
+  html, body { margin: 0; height: 100%; }
+  body { --bg: #F4F5F7; --fg: #121826; --mut: #566070; --acc: #C4321A; --line: #DDE2E9; background: var(--bg); color: var(--fg);
+    font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; user-select: none; overflow: hidden; cursor: pointer; }
+  body.dark { --bg: #0B0E16; --fg: #FFFFFF; --mut: #9AA4BA; --acc: #F0603F; --line: #232A3A; }
+  .label { font-size: 5.2vmin; font-weight: 700; color: var(--mut); }
+  .num { font-size: 40vmin; font-weight: 800; line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; min-height: 40vmin; display: flex; align-items: center; }
+  .num.roll { color: var(--mut); }
+  .hist { display: flex; flex-wrap: wrap; gap: 1vmin; justify-content: center; max-width: 86vw; min-height: 6vmin; }
+  .hist span { font-size: 3vmin; font-weight: 700; padding: .6vmin 1.8vmin; border-radius: 99vmin; border: 2px solid var(--line); color: var(--mut); }
+  .hint { font-size: 3vmin; color: var(--mut); }
+</style>
+</head>
+<body>
+  <div class="label" id="label"></div>
+  <div class="num" id="num">?</div>
+  <div class="hist" id="hist"></div>
+  <div class="hint" id="hint"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), N = Math.max(2, Math.min(999, Math.round(+q.get('n') || 30)));
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  var $ = function (id) { return document.getElementById(id); }, pool = [], drawn = [], busy = false;
+  $('label').textContent = q.get('label') || '누가 답해 볼까요';
+  function reset() { pool = []; for (var i = 1; i <= N; i++) pool.push(i); drawn = []; $('hist').innerHTML = ''; $('num').textContent = '?'; hint(); }
+  function hint() { $('hint').textContent = pool.length ? '화면을 누르면 뽑습니다 (1 ~ ' + N + '번, 남은 ' + pool.length + '명)' : '모두 뽑았습니다. 누르면 처음부터'; }
+  function draw() {
+    if (busy) return;
+    if (!pool.length) { reset(); back(); return; }
+    busy = true; $('num').classList.add('roll');
+    var t0 = Date.now(), pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    (function spin() {
+      if (Date.now() - t0 < 900) { $('num').textContent = Math.floor(Math.random() * N) + 1; setTimeout(spin, 60); return; }
+      $('num').classList.remove('roll'); $('num').textContent = pick; drawn.push(pick);
+      var s = document.createElement('span'); s.textContent = pick; $('hist').appendChild(s); hint(); busy = false;
+    })();
+    back();
+  }
+  function back() { try { if (window.parent && window.parent !== window) window.parent.focus(); } catch (e) { } }
+  document.body.addEventListener('click', draw);
+  reset();
+})();
+</script>
+</body>
+</html>

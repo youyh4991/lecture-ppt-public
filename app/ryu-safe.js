@@ -1,0 +1,304 @@
+/* RyuPT — 안전 장치 모음 (교안 목록 · 편집 화면에서 불러옴. common.js · access.js 뒤)
+   1) 켤 때마다 고르는 화면을 거쳤는지 확인 (새 탭 · 편집 화면 주소를 바로 열어도)
+   2) 접속코드를 5번 틀리면 1분 막기
+   3) 관리자로 60분 동안 아무것도 누르지 않으면 고르는 화면으로
+   4) 기기 보관함: 저장할 때마다 사본(교안마다 5개), 지운 교안(30일) — 되살리기 · 백업 파일에서 되살리기
+   5) 판 번호 표시, 새 판이 받아지면 [새로 고침] 단추
+   6) 편집 화면에서 불러오지 못한 그림을 빨갛게 표시 */
+'use strict';
+(function () {
+  var page = (location.pathname.split('/').pop() || 'index.html');
+  var isHub = /^gyoan\.html$/.test(page), isEditor = /^(editor|notes)\.html$/.test(page);
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  /* ---------- 1) 고르는 화면을 거쳤는지 ---------- */
+  var gated = function () { try { return sessionStorage.getItem('ryu:gate') === '1'; } catch (e) { return true; } };
+  var toGate = function () { location.replace('index.html?next=' + encodeURIComponent(page + location.search + location.hash)); };
+  try {
+    var bc = ('BroadcastChannel' in window) ? new BroadcastChannel('ryu-gate') : null, waiting = false;
+    if (bc) bc.onmessage = function (e) {
+      if (e.data === 'q' && gated()) bc.postMessage('a');
+      else if (e.data === 'a' && waiting) { waiting = false; try { sessionStorage.setItem('ryu:gate', '1'); } catch (x) { } document.documentElement.style.visibility = ''; }
+    };
+    if (/^(gyoan|editor|notes|hangul|video|videos)\.html$/.test(page) && !gated() && !window.EMBEDDED_DECK) {
+      /* 같은 브라우저의 다른 탭이 이미 고르는 화면을 거쳤으면(새 탭으로 연 경우) 통과, 아니면 고르는 화면으로 */
+      if (!bc) toGate();
+      else { waiting = true; document.documentElement.style.visibility = 'hidden'; bc.postMessage('q'); setTimeout(function () { if (waiting) toGate(); }, 350); }
+    }
+  } catch (e) { }
+
+  /* ---------- 2) 접속코드 5번 틀리면 1분 막기 ---------- */
+  if (window.Access || typeof Access !== 'undefined') {
+    var LK = 'ryu:lock', rd = function () { try { return JSON.parse(localStorage.getItem(LK) || '{}') || {}; } catch (e) { return {}; } }, wr = function (v) { try { localStorage.setItem(LK, JSON.stringify(v)); } catch (e) { } };
+    var verify0 = Access.verify.bind(Access);
+    Access.verify = async function (code) {
+      var s = rd(), now = Date.now();
+      if (s.until && s.until > now) throw new Error('여러 번 틀려서 잠시 막았습니다. ' + Math.ceil((s.until - now) / 1000) + '초 뒤에 다시 넣어 주세요.');
+      var ok = await verify0(code);
+      if (ok) wr({}); else { s.n = (s.n || 0) + 1; if (s.n >= 5) { s = { until: now + 60000, n: 0 }; } wr(s); if (s.until) throw new Error('5번 틀렸습니다. 1분 뒤에 다시 넣어 주세요.'); }
+      return ok;
+    };
+
+    /* ---------- 3) 관리자 자동 잠금: 고른 시간 동안 어느 창에서도 조작이 없으면 고르는 화면으로 ----------
+       조작 시각은 모든 창(발표 화면 포함)이 함께 적으므로, 발표나 편집을 하는 동안에는 잠기지 않는다. 시간은 목록의 [자동 잠금] 에서 고른다 (0 = 끔) */
+    var IDLE_STEPS = [60, 120, 0, 30];
+    var idleMin = function () { try { var v = localStorage.getItem('ryu:idleMin'); return v == null ? 60 : Math.max(0, +v || 0); } catch (e) { return 60; } };
+    var stamp = function () { try { var n = Date.now(); if (n - (stamp.t || 0) > 20000) { stamp.t = n; localStorage.setItem('ryu:act', String(n)); } } catch (e) { } };
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, stamp, { passive: true, capture: true }); });
+    stamp();
+    setInterval(function () {
+      var m = idleMin(); if (!m || !Access.isAdmin) return;
+      var last = 0; try { last = +localStorage.getItem('ryu:act') || 0; } catch (e) { }
+      if (last && Date.now() - last > m * 60000) { try { sessionStorage.removeItem('ryu:gate'); } catch (e) { } Access.leave(); toGate(); }
+    }, 30000);
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('#btnIdle'); if (!b) return;
+      var cur = idleMin(), k = IDLE_STEPS.indexOf(cur), nx = IDLE_STEPS[(k + 1) % IDLE_STEPS.length];
+      try { localStorage.setItem('ryu:idleMin', String(nx)); } catch (e) { }
+      if (typeof toast === 'function') toast(nx ? '자동 잠금: ' + nx + '분 동안 조작이 없으면 접속코드를 다시 묻습니다' : '자동 잠금: 끔 (창을 닫기 전까지 관리자로 유지)', 3500);
+    });
+  }
+
+  /* ---------- 4) 기기 보관함 (IndexedDB) ---------- */
+  var Shelf = window.Shelf = {
+    KEEP: 5, DAYS: 30, _db: null,
+    db: function () {
+      if (this._db) return this._db;
+      return this._db = new Promise(function (res, rej) {
+        var r = indexedDB.open('ryupt-shelf', 1);
+        r.onupgradeneeded = function () { var s = r.result.createObjectStore('items', { keyPath: 'id', autoIncrement: true }); s.createIndex('name', 'name'); };
+        r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+      });
+    },
+    tx: async function (mode, fn) { var db = await this.db(); return new Promise(function (res, rej) { var t = db.transaction('items', mode), out = fn(t.objectStore('items')); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = t.onabort = function () { rej(t.error); }; }); },
+    all: async function () { var r = await this.tx('readonly', function (s) { return s.getAll(); }); return (r || []).sort(function (a, b) { return b.at - a.at; }); },
+    put: async function (name, kind, deck) {
+      try {
+        var json = typeof deck === 'string' ? deck : JSON.stringify(deck);
+        await this.tx('readwrite', function (s) { return s.add({ name: name, kind: kind, at: Date.now(), slides: (deck && deck.slides && deck.slides.length) || 0, json: json }); });
+        await this.prune();
+      } catch (e) { /* 보관은 덤 — 실패해도 저장 · 삭제는 그대로 진행 */ }
+    },
+    prune: async function () {
+      var all = await this.all(), now = Date.now(), cnt = {}, kill = [], self = this;
+      all.forEach(function (it) {
+        if (it.kind === 'delete') { if (now - it.at > self.DAYS * 864e5) kill.push(it.id); }
+        else if (it.kind !== 'recent') { cnt[it.name] = (cnt[it.name] || 0) + 1; if (cnt[it.name] > self.KEEP) kill.push(it.id); }
+      });
+      if (kill.length) await this.tx('readwrite', function (s) { kill.forEach(function (id) { s.delete(id); }); });
+    },
+    del: function (id) { return this.tx('readwrite', function (s) { return s.delete(id); }); },
+  };
+  if (typeof API !== 'undefined' && window.indexedDB) {
+    var save0 = API.save.bind(API), remove0 = API.remove.bind(API), rename0 = API.rename.bind(API), renaming = false;
+    API.save = async function (name, deck, opts) { var out = await save0(name, deck, opts); if (!renaming) Shelf.put(name, 'save', deck); return out; };
+    /* 편집 화면: 저장한 뒤 글자가 상자 밖으로 넘친 장이 있으면 알려 줌 (왼쪽 미리보기 그림으로 잼) */
+    var overflowCheck = function () {
+      if (!isEditor || page !== 'editor.html') return;
+      setTimeout(function () {
+        try {
+          var bad = []; document.querySelectorAll('#thumbs .thumb').forEach(function (th, i) {
+            var sl = th.querySelector('.slide'); if (!sl) return; /* 아직 그리지 않은 장은 건너뜀 (번호는 목록의 자리로 셈) */
+            var k = sl.getBoundingClientRect().width / 1920 || 1, over = false;
+            Array.prototype.forEach.call(sl.children, function (e) { if (over || !e.classList.contains('el-text')) return; var r = e.getBoundingClientRect(), mb = r.bottom; e.querySelectorAll('*').forEach(function (c) { var cr = c.getBoundingClientRect(); if (!(cr.height && c.textContent.trim())) return; var cs = getComputedStyle(c), slack = cs.display === 'inline' ? parseFloat(cs.fontSize) * .2 * k : 0; /* 글줄 안 조각은 글꼴 위아래 여백만큼 크게 재어지므로 그만큼 뺌 (큰 구역 번호가 넘침으로 잘못 잡히던 것) */ mb = Math.max(mb, cr.bottom - slack); }); if (mb > r.bottom + 14 * k) over = true; });
+            if (over) bad.push(i + 1);
+          });
+          if (bad.length && typeof toast === 'function') toast('글자가 상자 밖으로 넘친 장이 있습니다: ' + bad.slice(0, 12).join(', ') + (bad.length > 12 ? ' …' : '') + '장 — 글을 줄이거나 상자를 키워 주세요 (글상자를 고르고 속성의 [글자 크기 자동 맞춤])', 12000, { label: bad[0] + '장으로 가기', run: function () { var th = document.querySelectorAll('#thumbs .thumb')[bad[0] - 1]; if (th) th.click(); } });
+        } catch (e) { }
+      }, 3200);
+    };
+    var save1 = API.save; API.save = async function (name, deck, opts) { var out = await save1(name, deck, opts); overflowCheck(); return out; };
+    API.remove = async function (name) { if (!renaming) { try { var d = await API.load(name); if (d) await Shelf.put(name, 'delete', d); } catch (e) { } } return remove0(name); };
+    API.rename = async function (a, b, c) { renaming = true; try { return await rename0(a, b, c); } finally { renaming = false; } };
+  }
+
+  var when = function (t) { var d = new Date(t), p = function (n) { return String(n).padStart(2, '0'); }; return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  var loadJs = function (src) { return new Promise(function (res, rej) { if (window.Zip) return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('도구를 불러오지 못했습니다')); }; document.head.appendChild(s); }); };
+  async function freeName(base, names) { var n = base, i = 2; while (names.has(n)) n = base + ' (' + (i++) + ')'; names.add(n); return n; }
+
+  async function openShelf() {
+    var bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:720px;max-width:95vw;max-height:88vh;overflow:auto"><h3>보관함</h3>'
+      + '<p class="modal-desc">이 기기(브라우저)에만 있는 사본입니다. 저장할 때마다 교안마다 5개까지, 지운 교안은 30일 동안 남습니다. 되살리면 <b>새 이름의 교안</b>으로 만들어지고, 지금 있는 교안은 건드리지 않습니다.</p>'
+      + '<div id="shBody" style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div>'
+      + '<div class="actions"><label class="btn" style="cursor:pointer">백업 파일(zip)에서 되살리기<input type="file" id="shZip" accept=".zip" hidden></label><span style="flex:1"></span><button class="btn ink" id="shClose">닫기</button></div></div>';
+    document.body.appendChild(bg);
+    var close = function () { bg.remove(); }, body = bg.querySelector('#shBody'), changed = false;
+    bg.querySelector('#shClose').onclick = function () { close(); if (changed) location.reload(); };
+    bg.addEventListener('mousedown', function (ev) { if (ev.target === bg) { close(); if (changed) location.reload(); } });
+    var names = new Set(); try { (await API.list()).forEach(function (d) { names.add(d.name); }); } catch (e) { }
+    async function restore(json, base, btn) {
+      btn.disabled = true; btn.textContent = '되살리는 중…';
+      try { var deck = JSON.parse(json), nm = await freeName(base, names); deck.title = nm; delete deck.modified; await API.save(nm, deck); changed = true; btn.textContent = '되살림: ' + nm; }
+      catch (e) { btn.disabled = false; btn.textContent = '되살리기'; alert('되살리지 못했습니다: ' + e.message); }
+    }
+    async function paint() {
+      var all = await Shelf.all(); body.innerHTML = '';
+      var tot = all.reduce(function (n, x) { return n + (x.json || '').length; }, 0), info = document.createElement('div'); info.className = 'muted'; info.style.fontSize = '13px'; info.textContent = '사본 ' + all.length + '개 · 약 ' + (tot / 1048576).toFixed(1) + 'MB'; body.appendChild(info);
+      var sec = function (title, items, label) {
+        var h = document.createElement('div'); h.style.cssText = 'font-weight:800;margin-top:10px'; h.textContent = title + ' (' + items.length + ')'; body.appendChild(h);
+        if (!items.length) { var e = document.createElement('div'); e.className = 'muted'; e.style.fontSize = '13.5px'; e.textContent = '없습니다'; body.appendChild(e); }
+        items.forEach(function (it) {
+          var row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ui-border,#DDE2E9);border-radius:10px';
+          row.innerHTML = '<div class="shT" style="flex:none;width:96px;height:54px;position:relative;overflow:hidden;border-radius:6px;background:#0B0E16"></div><div style="flex:1 1 160px;min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</div><div class="muted" style="font-size:12.5px">' + label + ' ' + when(it.at) + ' · ' + (it.slides || '?') + '장 · ' + Math.max(1, Math.round((it.json || '').length / 1024)) + 'KB · 이 기기에만 있음</div></div><button class="btn sm" data-x="1" title="이 사본을 보관함에서 지웁니다">지우기</button><button class="btn sm" data-r="1">되살리기</button>';
+          try { var dk = JSON.parse(it.json); if (typeof renderSlide === 'function' && dk.slides && dk.slides[0]) { var sl = renderSlide(dk.slides[0], dk, { mode: 'present', step: Infinity }); sl.style.cssText += ';position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(.05);pointer-events:none'; row.querySelector('.shT').appendChild(sl); } } catch (e) { }
+          row.querySelector('[data-x]').onclick = async function () { if (!confirm('「' + it.name + '」 의 이 사본을 보관함에서 지울까요?\n(저장소에 있는 교안은 그대로입니다)')) return; await Shelf.del(it.id); paint(); };
+          row.querySelector('[data-r]').onclick = function () { restore(it.json, it.name + (it.kind === 'delete' ? ' (되살림)' : ' (사본 ' + when(it.at).replace(':', '.') + ')'), this); };
+          body.appendChild(row);
+        });
+      };
+      sec('지운 교안', all.filter(function (x) { return x.kind === 'delete'; }), '지운 때');
+      sec('저장할 때 남긴 사본', all.filter(function (x) { return x.kind === 'save'; }), '저장한 때');
+    }
+    paint();
+    bg.querySelector('#shZip').onchange = async function () {
+      var f = this.files[0]; if (!f) return;
+      try {
+        await loadJs('app/hwp/zip.js');
+        var map = await Zip.read(await f.arrayBuffer()), td = new TextDecoder('utf-8'), todo = [];
+        map.forEach(function (v, k) { var m = /^decks\/(.+)\.json$/.exec(k); if (m && !/^(index|_)/.test(m[1])) todo.push({ name: m[1], json: td.decode(v.data) }); });
+        if (!todo.length) { alert('이 파일에는 교안이 없습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); return; }
+        var fresh = todo.filter(function (t) { return !names.has(t.name); });
+        if (!confirm('백업 파일에 교안 ' + todo.length + '개가 있습니다.\n\n· 지금 목록에 없는 교안 ' + fresh.length + '개 → 같은 이름으로 되살림\n· 이미 있는 교안 ' + (todo.length - fresh.length) + '개 → 건드리지 않음\n\n되살릴까요?')) return;
+        var ok = 0, bad = 0;
+        for (var i = 0; i < fresh.length; i++) { try { var d = JSON.parse(fresh[i].json); await API.save(fresh[i].name, d); names.add(fresh[i].name); ok++; } catch (e) { bad++; } }
+        changed = changed || ok > 0;
+        alert('교안 ' + ok + '개를 되살렸습니다.' + (bad ? ' (' + bad + '개는 실패)' : '') + '\n그림 · 영상은 백업 파일에 없으므로, 저장소에 남아 있는 것만 보입니다.');
+      } catch (e) { alert('백업 파일을 읽지 못했습니다: ' + e.message); }
+      this.value = '';
+    };
+  }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('#btnShelf'); if (b) openShelf(); });
+
+  /* ---------- 모든 교안의 본문에서 찾기 (목록 화면: 검색창에 낱말을 넣고 Enter) ---------- */
+  var deckTexts = null;
+  async function allTexts(onProg) {
+    if (deckTexts) return deckTexts;
+    var list = await API.list(), out = [], tmp = document.createElement('div'), memo = {};
+    try { memo = JSON.parse(sessionStorage.getItem('ryu:findMemo') || '{}'); } catch (e) { }
+    for (var i = 0; i < list.length; i++) {
+      var sig = list[i].sha || list[i].modified || '';
+      if (sig && memo[list[i].name] && memo[list[i].name].sig === sig) { memo[list[i].name].rows.forEach(function (r) { out.push(r); }); if (onProg) onProg(i + 1, list.length); continue; }
+      var first = out.length;
+      try {
+        var d = await API.load(list[i].name);
+        (d.slides || []).forEach(function (sl, k) {
+          var t = (sl.elements || []).map(function (e) { if (e.type === 'text' || e.type === 'shape') { tmp.innerHTML = String(e.html || e.text || '').replace(/<(br|\/div|\/p|\/li|\/h\d|\/td)\b[^>]*>/gi, ' '); return tmp.textContent; } if (e.type === 'table') return JSON.stringify(e.rows || e.cells || e.data || '').replace(/<[^>]*>/g, ' '); return ''; }).join(' ') + ' ' + (sl.notes || '');
+          out.push({ name: list[i].name, title: d.title || list[i].name, i: k, t: t });
+        });
+      } catch (e) { }
+      if (sig) memo[list[i].name] = { sig: sig, rows: out.slice(first) };
+      if (onProg) onProg(i + 1, list.length);
+    }
+    try { sessionStorage.setItem('ryu:findMemo', JSON.stringify(memo)); } catch (e) { } // 이 창을 닫기 전까지 기억 (바뀐 교안만 다시 읽음)
+    return deckTexts = out;
+  }
+  async function openFind(kw) {
+    var bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:720px;max-width:95vw;max-height:88vh;overflow:auto"><h3>모든 교안에서 찾기: "' + esc(kw) + '"</h3><div id="fdBody" class="muted" style="margin:10px 0;font-size:14px">교안을 읽는 중…</div><div class="actions"><button class="btn ink" id="fdClose">닫기</button></div></div>';
+    document.body.appendChild(bg);
+    bg.querySelector('#fdClose').onclick = function () { bg.remove(); };
+    bg.addEventListener('mousedown', function (ev) { if (ev.target === bg) bg.remove(); });
+    var body = bg.querySelector('#fdBody');
+    try {
+      var all = await allTexts(function (a, b) { body.textContent = '교안을 읽는 중… ' + a + ' / ' + b; }), low = kw.toLowerCase();
+      var hits = all.filter(function (x) { return x.t.toLowerCase().indexOf(low) >= 0; });
+      if (!hits.length) { body.textContent = '어느 교안에도 없습니다. (슬라이드의 글과 노트에서 찾았습니다)'; return; }
+      body.classList.remove('muted'); body.innerHTML = '<div class="muted" style="margin-bottom:8px">' + hits.length + '곳 (슬라이드의 글과 노트). 누르면 그 장이 열립니다.</div>';
+      var seen = {};
+      hits.slice(0, 80).forEach(function (h) {
+        if (!seen[h.name]) { seen[h.name] = 1; var hd = document.createElement('div'); hd.style.cssText = 'font-weight:800;margin:12px 0 6px'; hd.textContent = h.title + ' (' + hits.filter(function (x) { return x.name === h.name; }).length + '곳)'; body.appendChild(hd); }
+        var at = h.t.toLowerCase().indexOf(low), sn = h.t.slice(Math.max(0, at - 24), at + kw.length + 40).replace(/\s+/g, ' ');
+        var a = document.createElement('a'); a.href = (Access.isAdmin ? 'editor.html?deck=' : 'present.html?deck=') + encodeURIComponent(h.name) + (Access.isAdmin ? '&slide=' : '&start=') + h.i;
+        a.style.cssText = 'display:block;padding:8px 10px;border:1px solid var(--ui-border,#DDE2E9);border-radius:10px;margin-bottom:6px;text-decoration:none;color:inherit';
+        var cut = sn.toLowerCase().indexOf(low), mark = cut < 0 ? esc(sn) : esc(sn.slice(0, cut)) + '<mark style="background:#FFE08A;color:#111;border-radius:3px;padding:0 2px">' + esc(sn.slice(cut, cut + kw.length)) + '</mark>' + esc(sn.slice(cut + kw.length));
+        a.innerHTML = '<b>' + (h.i + 1) + '장</b><span class="muted" style="font-size:13px"> … ' + mark + ' …</span>';
+        body.appendChild(a);
+      });
+      if (hits.length > 80) { var m = document.createElement('div'); m.className = 'muted'; m.textContent = '앞의 80곳만 보여 줍니다. 낱말을 더 길게 넣어 보세요.'; body.appendChild(m); }
+    } catch (e) { body.textContent = '찾지 못했습니다: ' + e.message; }
+  }
+  if (isHub) document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'q' || ev.isComposing) return;
+    var kw = (ev.target.value || '').trim(); if (kw.length < 2) return;
+    ev.preventDefault(); openFind(kw);
+  });
+
+  /* 이 파일이 띄우는 창(보관함 · 찾기 결과 · 유인물 · 인터넷 없음 안내)은 Esc 로 닫힘: 맨 위 창의 [닫기] 를 대신 누름 */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+    var all = document.querySelectorAll('.modal-bg'), top = all[all.length - 1]; if (!top) return;
+    var x = top.querySelector('#shClose, #fdClose, #hoX, #offX'); if (!x) return;
+    ev.preventDefault(); x.click();
+  });
+
+  /* ---------- 5) 판 번호 · 새 판 알림 ---------- */
+  var verNo = async function () { try { var ks = await caches.keys(), v = 0; ks.forEach(function (k) { var m = /^ws-app-v(\d+)$/.exec(k); if (m) v = Math.max(v, +m[1]); }); return v; } catch (e) { return 0; } };
+  /* 사용 안내 창 아래에 판 번호 (휴대폰에서는 왼쪽 줄에 자리가 없어 여기서 봄) */
+  document.addEventListener('click', function (ev) {
+    if (!(ev.target.closest && ev.target.closest('#btnGuide'))) return;
+    setTimeout(async function () { var m = document.querySelector('.guide-modal'); if (!m || m.querySelector('.ryu-ver')) return; var v = await verNo(), d = document.createElement('div'); d.className = 'muted ryu-ver'; d.style.cssText = 'font-size:12.5px;margin-top:10px'; d.innerHTML = '<a href="help.html" class="btn" style="margin-right:10px">전체 설명서 열기 (낱말로 찾기)</a>' + (v ? 'RyuPT ' + v + '판' : '판 번호는 인터넷 주소나 start 로 열었을 때 보입니다'); m.appendChild(d); }, 200);
+  });
+  /* 인터넷이 없을 때: 목록은 못 읽어도, 최근에 연 교안(app/ryu-recent.js 가 기기에 둔 사본)은 발표 화면으로 열 수 있게 안내 */
+  if (isHub && window.Recent) {
+    var offShown = false, offPanel = async function () {
+      if (offShown || navigator.onLine !== false) return; var list = []; try { list = await Recent.list(); } catch (e) { }
+      if (!list.length) return; offShown = true;
+      var bg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:560px;max-width:95vw"><h3>인터넷에 연결되어 있지 않습니다</h3><p class="modal-desc">최근에 연 교안은 이 기기에 남아 있어 발표할 수 있습니다. 고치거나 저장하는 것은 연결된 뒤에 하세요. (비공개 저장소의 그림은 안 보일 수 있습니다)</p><div id="offL" style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><div class="actions"><button class="btn ink" id="offX">닫기</button></div></div>';
+      document.body.appendChild(bg); bg.querySelector('#offX').onclick = function () { bg.remove(); };
+      list.forEach(function (it) { var a = document.createElement('a'); a.className = 'btn'; a.style.cssText = 'justify-content:space-between;text-decoration:none'; a.href = 'present.html?deck=' + encodeURIComponent(it.name); a.innerHTML = '<b>' + esc(it.name) + '</b><span class="muted" style="font-size:12.5px">' + when(it.at) + '에 연 사본 · ' + it.slides + '장</span>'; bg.querySelector('#offL').appendChild(a); });
+    };
+    window.addEventListener('offline', offPanel); window.addEventListener('load', function () { setTimeout(offPanel, 2500); });
+  }
+
+  /* 유인물 목록: handouts/index.json 을 읽어 보여 줌 (웹 주소 방식에서는 GitHub 연결로 비공개 저장소에서) */
+  document.addEventListener('click', async function (ev) {
+    if (!(ev.target.closest && ev.target.closest('#btnHandouts'))) return;
+    var bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:560px;max-width:95vw;max-height:88vh;overflow:auto"><h3>유인물</h3><p class="modal-desc">누르면 열립니다. 열린 화면의 [인쇄] 로 뽑거나 PDF 로 저장합니다.</p><div id="hoL" style="display:flex;flex-direction:column;gap:6px;margin:10px 0" class="muted">읽는 중…</div><div class="actions"><button class="btn ink" id="hoX">닫기</button></div></div>';
+    document.body.appendChild(bg); bg.querySelector('#hoX').onclick = function () { bg.remove(); }; bg.addEventListener('mousedown', function (e) { if (e.target === bg) bg.remove(); });
+    var L = bg.querySelector('#hoL');
+    try {
+      var j = null; try { var r = await fetch('handouts/index.json', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { }
+      if (!j && API.mode === 'github' && GH.token) j = await (await fetch(await GH.blobUrl('handouts/index.json'))).json();
+      if (!j || !j.items || !j.items.length) { L.textContent = API.mode === 'github' && !GH.token ? '유인물은 관리자가 GitHub 에 연결한 기기에서 볼 수 있습니다.' : '유인물이 없습니다.'; return; }
+      L.classList.remove('muted'); L.innerHTML = '';
+      j.items.forEach(function (it) { var a = document.createElement('a'); a.className = 'btn'; a.style.cssText = 'justify-content:space-between;text-decoration:none;height:auto;padding:10px 12px;text-align:left'; a.href = 'doc.html?f=' + encodeURIComponent(it.file).replace(/%2F/g, '/'); a.innerHTML = '<b style="min-width:0">' + esc(it.title) + '</b><span class="muted" style="font-size:12.5px;flex:none;margin-left:10px">' + esc(it.kind || '') + '</span>'; L.appendChild(a); });
+    } catch (e) { L.textContent = '유인물 목록을 읽지 못했습니다: ' + e.message; }
+  });
+
+  /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
+  var NEWS = 6, NEWS_TEXT = '새로 바뀐 것: 인터넷이 없는 강의실에서도 글자 모양이 그대로 · 찾기 결과에 노란 표시 · 창은 Esc 로 닫기';
+  if (isHub) window.addEventListener('load', function () {
+    setTimeout(function () { try { if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
+  });
+  if (isHub) window.addEventListener('load', function () {
+    setTimeout(async function () {
+      var v = await verNo(), rail = document.querySelector('.rail'); if (!rail || document.getElementById('ryuVer')) return;
+      var el = document.createElement('div'); el.id = 'ryuVer'; el.className = 'muted'; el.style.cssText = 'font-size:11.5px;padding:6px 12px;opacity:.7'; if (innerWidth <= 820) el.style.display = 'none'; /* 휴대폰은 위쪽 줄이 좁아 감춤 */ var gh = ''; try { if (API.mode === 'github') gh = GH.token ? ' · GitHub 연결됨' : ' · GitHub 연결 안 됨 (보기만)'; else if (API.mode === 'server') gh = ' · 내 PC 에서 실행 중'; var ex = localStorage.getItem('ryu:ghExp'); if (gh && GH.token && ex) { var dd = Math.floor((new Date(ex).getTime() - Date.now()) / 864e5); if (isFinite(dd)) gh += dd >= 0 ? ' · 토큰 만료 ' + dd + '일 전' : ' · 토큰 만료됨'; } } catch (e) { }
+      el.textContent = 'RyuPT ' + v + '판' + gh; el.title = '프로그램 판 번호 — 고친 내용이 적용됐는지 볼 때 씁니다'; rail.appendChild(el);
+    }, 1500);
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (reg) {
+    if (!reg) return;
+    var told = false, tell = function () {
+      if (told || !navigator.serviceWorker.controller) return; told = true;
+      if (typeof toast === 'function') toast('RyuPT 새 판을 받았습니다', 600000, { label: '새로 고침', run: function () { location.reload(); } });
+    };
+    reg.addEventListener('updatefound', function () { var w = reg.installing; if (w) w.addEventListener('statechange', function () { if (w.state === 'activated') setTimeout(tell, 1500); }); });
+    try { reg.update(); } catch (e) { } // 열 때마다 새 판이 있는지 바로 확인
+  }).catch(function () { });
+
+  /* ---------- 6) 편집 화면: 불러오지 못한 그림 표시 ---------- */
+  if (isEditor) {
+    var st = document.createElement('style');
+    st.textContent = '.el.img-broken{outline:6px dashed #E5484D;outline-offset:-6px;background:rgba(229,72,77,.12)}.el.img-broken::after{content:"그림을 불러오지 못했습니다";position:absolute;left:12px;top:10px;font:700 26px/1.3 sans-serif;color:#E5484D;background:#fff;padding:4px 12px;border-radius:8px}';
+    document.head.appendChild(st);
+    document.addEventListener('error', function (ev) {
+      var t = ev.target; if (!t || t.tagName !== 'IMG') return; var el = t.closest && t.closest('.el'); if (!el) return;
+      setTimeout(function () { if (!t.complete || !t.naturalWidth) el.classList.add('img-broken'); }, 4000); // 비공개 저장소에서 다시 받아 오는 시간을 기다린 뒤에도 비어 있으면 표시
+    }, true);
+    document.addEventListener('load', function (ev) { var t = ev.target; if (t && t.tagName === 'IMG') { var el = t.closest && t.closest('.el'); if (el) el.classList.remove('img-broken'); } }, true);
+  }
+})();

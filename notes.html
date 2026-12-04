@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노트 · 글자 고치기 · RyuPT</title>
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="app/ui.css">
+<link rel="stylesheet" href="app/slide.css">
+<style>
+  /* 노트만 고치기: 휴대폰에서 이동 중에 발표 대본을 다듬는 화면. 슬라이드 모양은 건드리지 않고 노트만 저장한다.
+     여는 법: notes.html?deck=교안 이름  (교안 메뉴 → 노트만 고치기) */
+  body { margin: 0; background: var(--ui-bg, #F4F5F7); color: var(--ui-fg, #121826); font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; }
+  .nbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #121826; color: #fff; }
+  .nbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .nbar button, .nbar a { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; border-radius: 9px; border: 0; background: #fff; color: #121826; text-decoration: none; cursor: pointer; }
+  .nbar button.save { background: #F0603F; color: #fff; } .nbar button:disabled { opacity: .5; }
+  .nlist { max-width: 860px; margin: 0 auto; padding: 12px 12px 90px; display: flex; flex-direction: column; gap: 12px; }
+  .nitem { background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 14px; padding: 10px; display: grid; grid-template-columns: 128px 1fr; gap: 10px; }
+  .nthumb { width: 128px; height: 72px; position: relative; overflow: hidden; border-radius: 6px; background: #0B0E16; }
+  .nthumb > .slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(.066667); pointer-events: none; }
+  .nhead { font-size: 13px; font-weight: 800; color: #C4321A; margin-bottom: 4px; }
+  .nitem textarea { grid-column: 1 / -1; width: 100%; box-sizing: border-box; min-height: 96px; font: inherit; font-size: 16px; line-height: 1.6; padding: 10px; border-radius: 10px; border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; resize: vertical; }
+  .nitem.changed { border-color: #F0603F; }
+  .ntitle { font-size: 14.5px; font-weight: 700; line-height: 1.4; }
+  @media (max-width: 480px) { .nitem { grid-template-columns: 96px 1fr; } .nthumb { width: 96px; height: 54px; } .nthumb > .slide { transform: scale(.05); } }
+</style>
+</head>
+<body>
+<div class="nbar"><a href="gyoan.html" id="nBack">←</a><b id="nTitle">노트 고치기</b><button class="save" id="nSave" disabled>저장</button></div>
+<div style="max-width:860px;margin:0 auto;padding:10px 12px 0;display:flex;gap:8px;align-items:center"><input id="nFind" type="search" placeholder="장 제목 · 노트에서 찾기" style="flex:1;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1px solid var(--ui-border,#DDE2E9);background:var(--ui-panel,#fff);color:inherit"><b id="nSum" style="font-size:13.5px;white-space:nowrap"></b></div>
+<div class="nlist" id="nList"></div>
+<script src="app/common.js"></script>
+<script src="app/ryu-recent.js"></script>
+<script src="app/motion.js"></script>
+<script src="app/access.js"></script>
+<script src="app/folderlock.js"></script>
+<script src="app/ryu-safe.js"></script>
+<script>
+(async function () {
+  var name = qs('deck'), list = document.getElementById('nList'), btn = document.getElementById('nSave');
+  if (Access.isGuest) { list.textContent = '관리자 모드에서만 고칠 수 있습니다.'; return; }
+  if (!name) { list.textContent = '교안 이름이 없습니다. 교안 목록의 교안 메뉴에서 [노트만 고치기] 로 열어 주세요.'; return; }
+  var deck, base, areas = [];
+  try { await API.init(); deck = await API.load(name); base = deck.modified || ''; } catch (e) { list.textContent = '교안을 열지 못했습니다: ' + e.message; return; }
+  document.getElementById('nTitle').textContent = deck.title || name;
+  var edits = [], escH = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var dirty = function () { return areas.some(function (a) { return a.ta.value !== a.orig; }) || edits.some(function (a) { return a.ta.value !== a.orig; }); };
+  var titleOf = function (s) { var t = ''; (s.elements || []).some(function (e) { if (e.type !== 'text') return false; var d = document.createElement('div'); d.innerHTML = e.html || e.text || ''; var x = (d.textContent || '').trim(); if (x.length > 1) { t = x; return true; } return false; }); return t.slice(0, 60); };
+  deck.slides.forEach(function (s, i) {
+    var it = document.createElement('div'); it.className = 'nitem';
+    var th = document.createElement('div'); th.className = 'nthumb';
+    try { th.appendChild(renderSlide(s, deck, { mode: 'present', step: Infinity })); } catch (e) { }
+    var hd = document.createElement('div'); hd.innerHTML = '<div class="nhead">' + (i + 1) + ' / ' + deck.slides.length + (s.hidden ? ' · 숨김' : '') + '</div><div class="ntitle"></div>'; hd.querySelector('.ntitle').textContent = titleOf(s);
+    var ta = document.createElement('textarea'); ta.value = s.notes || ''; ta.placeholder = '이 장에서 할 말';
+    var rec = { ta: ta, orig: ta.value, i: i };
+    ta.addEventListener('input', function () { it.classList.toggle('changed', ta.value !== rec.orig); btn.disabled = !dirty(); sum(); });
+    rec.it = it; rec.title = titleOf(s); rec.hidden = !!s.hidden;
+    areas.push(rec); it.appendChild(th); it.appendChild(hd); it.appendChild(ta);
+    /* 글자만 고치기: 꾸밈(굵게 · 색)이 섞이지 않은 글 상자만 — 꾸밈이 있는 글은 편집 화면에서 고친다 */
+    var plain = (s.elements || []).filter(function (e) { return e.type === 'text' && e.html && !/<(?!br\s*\/?>)/i.test(e.html); });
+    if (plain.length) {
+      var dt = document.createElement('details'); dt.style.gridColumn = '1 / -1'; dt.innerHTML = '<summary style="cursor:pointer;font-size:13.5px;font-weight:700;padding:4px 0">이 장의 글자 고치기 (' + plain.length + '곳)</summary>';
+      plain.forEach(function (e) {
+        var tmp = document.createElement('div'); tmp.innerHTML = e.html.replace(/<br\s*\/?>/gi, '\n');
+        var x = document.createElement('textarea'); x.value = tmp.textContent; x.rows = Math.min(4, x.value.split('\n').length); x.style.cssText = 'min-height:0;margin-top:6px;font-size:15px';
+        var er = { ta: x, orig: x.value, i: i, id: e.id };
+        x.addEventListener('input', function () { it.classList.toggle('changed', dirty()); btn.disabled = !dirty(); });
+        edits.push(er); dt.appendChild(x);
+      });
+      it.appendChild(dt);
+    }
+    list.appendChild(it);
+  });
+  function sum() { var m = 0; areas.forEach(function (a) { if (a.hidden) return; var k = /(\d+(?:\.\d+)?)\s*(분|초)/.exec(a.ta.value.slice(0, 30)); if (k) m += k[2] === '초' ? +k[1] / 60 : +k[1]; }); m = Math.round(m * 10) / 10; document.getElementById('nSum').textContent = '노트 시간 합계 ' + m + '분'; }
+  sum();
+  document.getElementById('nFind').addEventListener('input', function () { var kw = this.value.trim().toLowerCase(); areas.forEach(function (a) { a.it.style.display = !kw || (a.title + ' ' + a.ta.value).toLowerCase().indexOf(kw) >= 0 ? '' : 'none'; }); });
+  window.addEventListener('beforeunload', function (ev) { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
+  btn.onclick = async function () {
+    btn.disabled = true; btn.textContent = '저장 중…';
+    try {
+      /* 그 사이 다른 곳에서 교안이 바뀌었으면, 최신 교안을 다시 읽어 그 위에 노트만 얹는다 (슬라이드 내용을 옛것으로 덮지 않게) */
+      var fresh = await API.load(name);
+      if ((fresh.modified || '') !== base && fresh.slides.length !== deck.slides.length) { alert('그 사이 다른 곳에서 이 교안의 장 수가 바뀌었습니다.\n노트를 잘못된 장에 넣지 않도록 저장하지 않았습니다. 고친 노트를 복사해 두고 이 화면을 다시 열어 주세요.'); btn.textContent = '저장'; btn.disabled = false; return; }
+      areas.forEach(function (a) { if (a.ta.value !== a.orig) fresh.slides[a.i].notes = a.ta.value; });
+      var lost = 0;
+      edits.forEach(function (a) { if (a.ta.value === a.orig) return; var el = null; fresh.slides.some(function (sl) { el = (sl.elements || []).filter(function (e) { return e.id === a.id; })[0]; return !!el; }); if (el) el.html = escH(a.ta.value).replace(/\n/g, '<br>'); else lost++; });
+      if (lost) alert('고친 글 ' + lost + '곳은 그 사이 다른 곳에서 지워져 반영하지 못했습니다.');
+      await API.save(name, fresh); base = fresh.modified || base; deck = fresh;
+      areas.forEach(function (a) { a.orig = a.ta.value; a.ta.parentNode.classList.remove('changed'); }); edits.forEach(function (a) { a.orig = a.ta.value; });
+      btn.textContent = '저장'; toast('노트를 저장했습니다', 2500);
+    } catch (e) { btn.textContent = '저장'; btn.disabled = false; alert('저장하지 못했습니다: ' + e.message); }
+  };
+})();
+</script>
+</body>
+</html>

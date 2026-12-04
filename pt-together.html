@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Let's Make PT Together</title>
+<meta name="description" content="303번 교안 — PT 툴 만들기부터 퀄리티 올리기까지 단계별 프롬프트">
+<style>
+:root { --bg:#FAFAF7; --card:#fff; --fg:#15181C; --muted:#5B6168; --line:#D9D6CF; --acc:#2457D6; --acc-s:#E8EEFC; --pre:#F4F2EE; --ok:#1E7B4F; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14161B; --card:#1F232B; --fg:#EEEEF0; --muted:#A3A8B2; --line:#343944; --acc:#7AA2FF; --acc-s:#1B2640; --pre:#171A20; --ok:#5BD08F; } }
+* { box-sizing:border-box } [hidden] { display:none !important }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+header { padding:28px 16px 8px; max-width:760px; margin:0 auto; }
+header .kick { color:var(--acc); font-weight:700; font-size:14px }
+header h1 { margin:4px 0 6px; font-size:26px; line-height:1.3 }
+header p { margin:0; color:var(--muted); font-size:15px }
+nav { max-width:760px; margin:14px auto 0; padding:0 16px; display:flex; flex-wrap:wrap; gap:6px }
+nav span { color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:14px; background:var(--card) }
+nav a { text-decoration:none; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:14px; background:var(--card) }
+nav a.on { background:var(--acc); border-color:var(--acc); color:#fff }
+main { max-width:760px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 18px; scroll-margin-top:12px }
+.card.on { border:2px solid var(--acc); box-shadow:0 8px 28px rgba(36,87,214,.15) }
+.step { display:inline-block; background:var(--acc-s); color:var(--acc); font-weight:700; font-size:13px; padding:3px 10px; border-radius:999px }
+h2 { margin:10px 0 4px; font-size:21px }
+.when { margin:0 0 10px; color:var(--muted); font-size:14px }
+.links { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px }
+.links a { color:var(--acc); font-weight:600; font-size:15px }
+pre { white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; background:var(--pre); border-radius:12px; padding:14px; margin:0 0 12px; font:15px/1.65 inherit; font-family:inherit }
+.copy + pre { margin-top:12px }
+.copy { width:100%; min-height:52px; border:0; border-radius:12px; background:var(--acc); color:#fff; font:700 17px/1 inherit; font-family:inherit; cursor:pointer }
+.copy.done { background:var(--ok) }
+.copy:focus-visible { outline:3px solid var(--fg); outline-offset:2px }
+.tabs { position:sticky; top:0; z-index:5; max-width:760px; margin:12px auto 0; padding:8px 16px; display:grid; grid-template-columns:repeat(5,1fr); gap:5px; background:var(--bg) }
+.tabs button { min-height:56px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--fg); font:700 13px/1.25 inherit; font-family:inherit; cursor:pointer; padding:6px 8px }
+.tabs button.on { background:var(--acc); border-color:var(--acc); color:#fff }
+pre.fold { max-height:220px; overflow:auto }
+.go { display:block; margin:0 0 12px } .go img, img.go { width:100%; border-radius:12px; border:1px solid var(--line); display:block }
+a.golink { display:flex; align-items:center; justify-content:center; text-decoration:none; margin-top:8px; text-align:center; padding:8px 12px; line-height:1.3 }
+a.golink.alt { background:var(--acc-s); color:var(--acc) }
+footer { max-width:760px; margin:0 auto; padding:8px 16px 40px; color:var(--muted); font-size:13px }
+.copy.next { margin-top:4px; background:var(--card); color:var(--acc); border:2px solid var(--acc) }
+</style>
+</head><body>
+<header><div class="kick">303 · Let's Make PT Together</div><h1 id="ttl"></h1><p id="sub"></p></header>
+<div class="tabs" role="tablist"><button role="tab" data-t="1">① 툴 복사</button><button role="tab" data-t="2">② 내 것으로</button><button role="tab" data-t="3">③ 교안 제작</button><button role="tab" data-t="4">④ GPT 이미지</button><button role="tab" data-t="5">⑤ 퀄리티</button></div>
+<main id="tab1" data-h="PT 툴 복사해서 시작" data-s="강사 툴(PRESENTATION)만 그대로 가져옵니다. 다른 작업장 · 강사 교안은 들어가지 않습니다." hidden><section class="card on"><div class="step">1-1</div><h2>PT 툴 복사해 오기</h2><p class="when">빈 저장소 my-pt(Public)를 만들고, Claude Code에서 그 저장소를 고른 뒤 첫 메시지로</p><button class="copy" type="button">복사</button><pre>이 저장소에 PT 툴을 복사해 넣어 줘. 코딩은 네가 하고, 내가 눌러야 하는 것만 화면 순서대로 짧게 알려 줘.
+
+1) 아래 공개 저장소에서 pt-tool 폴더 안의 파일만 가져와 이 저장소 맨 위에 그대로 넣을 것. 다른 폴더는 가져오지 말 것
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/kwonyujin119/test0.git /tmp/src
+   cd /tmp/src &amp;&amp; git sparse-checkout set pt-tool
+   그다음 /tmp/src/pt-tool/ 안의 것(숨은 폴더 .github 포함)을 이 저장소 맨 위로 복사
+2) 커밋하고 기본 브랜치(main)에 올릴 것
+3) GitHub Pages 켜기: 내가 저장소 Settings → Pages → Source 를 「GitHub Actions」로 고르게 안내
+4) 배포가 끝나면 주소 확인: https://(내 아이디).github.io/my-pt/gyoan.html
+
+[끝나면 보고]
+- 교안 목록 · 편집기 · 발표 화면을 열어 본 캡처 (예시 교안이 보여야 함)
+- 웹에서 바로 저장하고 싶을 때 [GitHub 연결] 에 넣을 토큰 만드는 법 (권한: 이 저장소 Contents 읽기/쓰기만)</pre></section><button class="copy next" type="button" data-t="2">다음 단계 → ② 내 것으로</button></main>
+<main id="tab2" data-h="내 것으로 다듬기" data-s="툴은 완성돼 있으니 이름 · 색 · 로고만 숫자와 이름으로 정확히 말하세요." hidden><section class="card on"><div class="step">2-1</div><h2>내 것으로 다듬기</h2><p class="when">툴이 열린 뒤, 바꿀 것만 골라서</p><button class="copy" type="button">복사</button><pre>이 PT 툴을 내 것으로 다듬어 줘. 앱 기능은 그대로 두고 아래만 바꿀 것.
+- 목록 화면 이름: (예: 안전교육 교안함)
+- 예시 교안 표지의 기관명 · 강사 이름: (예: ○○소방서 · 홍길동) — 로고 그림은 내가 올린 파일로
+- 강조색: (예: #C62828), 글꼴은 그대로
+- 추가로 필요한 것: (예: 발표 화면 오른쪽 아래에 우리 기관 로고 작게)
+app/ 파일을 고쳤으면 sw.js 의 CACHE 숫자를 하나 올릴 것.
+[끝나면 보고] 바뀐 화면 캡처, 바꾼 파일 목록</pre></section><button class="copy next" type="button" data-t="3">다음 단계 → ③ 교안 제작</button></main>
+<main id="tab3" data-h="PT 초안 → 점검 → 피드백" data-s="초안을 만들고, AI가 스스로 점검한 뒤, 내가 말로 고칩니다." hidden>
+<section class="card on"><div class="step">3-1</div><h2>1. 초안 만들기</h2><p class="when">주제만 바꿔서</p><button class="copy" type="button">복사</button><pre>새 교안 초안을 만들어 줘. 예시 교안 「예시 · Let&#x27;s Make PT Together」와 같은 형식 · 같은 디자인(바탕 · 글꼴 · 카드 · 장 표지)으로.
+- 주제: (예: 소화기 사용법) · 대상: (예: 신입 직원) · 시간: (예: 20분) · 10장 안팎
+- 표지 → 목차 → 본문 → 정리. 한 장에 메시지 하나, 제목은 결론 문장으로
+- 설명은 발표자 노트에, 화면 글은 짧게. 숫자는 크게 하나만
+- 끝나면 교안 목록에 보이게 하고, 발표 주소를 알려 줘</pre></section>
+<section class="card"><div class="step">3-2</div><h2>2. 점검시키기</h2><p class="when">초안이 나온 뒤</p><button class="copy" type="button">복사</button><pre>방금 만든 교안의 모든 장을 화면으로 캡처해서 직접 점검해 줘.
+- 글 넘침 · 겹침 · 잘림, 24px보다 작은 글자, 바탕과 글자 대비
+- 한 장에 메시지가 둘 이상인 장, 글이 너무 많은 장
+문제는 표로 보여 주고, 고친 뒤 다시 캡처해서 0개가 될 때까지 반복해 줘.</pre></section>
+<section class="card"><div class="step">3-3</div><h2>3. 피드백 주기</h2><p class="when">고치고 싶은 곳을 장 번호와 함께</p><button class="copy" type="button">복사</button><pre>교안을 이렇게 고쳐 줘.
+- (3)장: (제목을 더 짧게)
+- (5)장: (카드를 클릭할 때마다 하나씩)
+- (전체): (강조색을 파랑 하나로)
+고친 장만 캡처해서 보여 줘.</pre></section>
+<button class="copy next" type="button" data-t="4">다음 단계 → ④ GPT 이미지</button></main>
+<main id="tab4" data-h="GPT로 그림 → Claude로 옮기기" data-s="ChatGPT에서 그림을 만들고, 받은 파일을 Claude 대화창에 올립니다." hidden>
+<section class="card on"><div class="step">4-1</div><h2>1. ChatGPT에서 그림 만들기</h2><p class="when">ChatGPT 대화창에</p><button class="copy" type="button">복사</button><pre>발표 슬라이드 배경용 그림을 만들어 줘.
+- 내용: (예: 소방관이 소화기 사용법을 시범 보이는 장면)
+- 16:9 가로, 사진처럼 사실적으로, 글자 · 로고 넣지 말 것
+- 왼쪽 절반은 비워 둘 것(글을 올릴 자리)
+- 같은 교안에 쓸 그림은 같은 색감 · 같은 조명으로</pre></section>
+<section class="card"><div class="step">4-2</div><h2>2. Claude로 옮기기</h2><p class="when">받은 그림 파일을 대화창에 올리고</p><button class="copy" type="button">복사</button><pre>올린 그림을 저장소 assets 폴더에 넣고 교안에 써 줘.
+- 1장 표지 · 장 표지 배경으로
+- 사진 위 글이 읽히게 글 쪽을 어둡게 덮어 줘
+- 파일 이름은 영어 소문자로, 용량은 500KB 이하로 줄여서
+끝나면 바뀐 장을 캡처해서 보여 줘.</pre></section>
+<button class="copy next" type="button" data-t="5">다음 단계 → ⑤ 퀄리티</button></main>
+<main id="tab5" data-h="AI 모션 · PT 기법으로 퀄리티 올리기" data-s="효과는 툴에 이미 들어 있습니다. 프롬프트 하나로 교안에 걸면 됩니다." hidden><section class="card on"><div class="step">5-1</div><h2>퀄리티 한 번에 올리기</h2><p class="when">교안 초안이 나온 뒤</p><button class="copy" type="button">복사</button><pre>교안 「(교안 이름)」에 효과를 걸어 줘. 효과는 이 툴에 이미 있는 것만 쓰고, 새로 만들거나 앱 코드를 고치지 말 것.
+예시 교안 「예시 · Let&#x27;s Make PT Together」를 먼저 열어 어떻게 쓰였는지 보고 같은 방식으로.
+
+1. 모든 장: 장이 열리면 자동으로(enter) 위에서 아래로 0.1초 간격 — 제목 words, 카드 up, 번호 pop, 사진 zoom, 선 wipe
+2. 장 표지: 배경 사진 kenburns(22초), 큰 번호 focus, 시작 막 out(발표 화면 전용 po), 제목 반짝임 sheen
+3. 클릭 단계(step): 카드 · 항목이 클릭마다 하나씩, 같은 클릭 안에서는 위쪽부터 0.1초씩 늦게
+4. 큰 숫자: count (0 → 값), 시간이 핵심인 숫자 하나는 강조 countdown(실제 초)
+5. 가장 중요한 칸 하나만 glow
+6. 사진 위 글: 글 쪽을 어둡게 덮는 그라데이션 도형(fill2)으로 읽히게
+7. 장 넘김: 장 표지는 blur, 나머지는 fade
+
+[지킬 것] 글 · 내용 · 배치는 바꾸지 말 것. 장마다 효과 2~4가지 이내.
+[끝나면 보고] 발표 화면을 장마다 열어 3초 뒤 캡처, 글 넘침 0개 확인.</pre></section></main>
+<footer>인천소방학교 지휘역량강화센터 · 공개 페이지입니다. 비밀 자료나 개인정보를 프롬프트에 넣지 마세요.</footer>
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.tabs button');
+  function show(t) {
+    tabs.forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); });
+    for (var k = 1; k <= 5; k++) document.getElementById('tab' + k).hidden = String(k) !== t;
+    var m = document.getElementById('tab' + t); document.getElementById('ttl').textContent = m.dataset.h; document.getElementById('sub').textContent = m.dataset.s;
+    try { history.replaceState(null, '', t === '1' ? location.pathname : '#s' + t); } catch (e) {}
+    scrollTo(0, 0);
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.t); }); });
+  document.querySelectorAll('button.next').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.t); }); });
+  var h = /^#s([1-5])$/.exec(location.hash); show(h ? h[1] : '1');
+  document.querySelectorAll('button.copy:not(.next)').forEach(function (b) {
+    var lab = b.textContent;
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre'), t = pre.textContent;
+      var ok = function () { b.textContent = '복사했습니다 — AI 대화창에 붙여넣으세요'; b.classList.add('done'); setTimeout(function () { b.textContent = lab; b.classList.remove('done'); }, 2500); };
+      var fb = function () { var r = document.createRange(); r.selectNodeContents(pre); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); ok(); } catch (e) { b.textContent = '글을 길게 눌러 복사하세요'; } };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+    });
+  });
+})();
+</script>
+</body></html>

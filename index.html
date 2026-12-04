@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RyuPT</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23fdeee4'/><text x='50' y='69' font-size='54' text-anchor='middle' fill='%239c4512' font-family='sans-serif' font-weight='800'>R</text></svg>">
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="app/ui.css">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  /* 들어가는 문: 게스트(보기 전용) 또는 관리자(접속코드)를 고른다.
+     켤 때마다 이 화면에서 고른다. 교안 목록 주소(gyoan.html)를 바로 열면 건너뛴다. */
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; align-items: center; justify-content: center; background: #F4F5F7; color: #121826; }
+  :root[data-theme=dark] body { background: #0B0E16; color: #FFFFFF; }
+  .gate { width: min(880px, 92vw); text-align: center; }
+  .gate-brand { display: inline-flex; align-items: center; gap: 14px; font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+  .gate-brand i { width: 64px; height: 64px; border-radius: 18px; background: #121826; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 34px; }
+  :root[data-theme=dark] .gate-brand i { background: #F0603F; }
+  .gate-sub { margin: 14px 0 38px; font-size: 19px; color: #566070; }
+  :root[data-theme=dark] .gate-sub { color: #9AA4BA; }
+  .gate-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; text-align: left; padding: 30px 30px 28px; border-radius: 22px; background: #fff; border: 2px solid #DDE2E9; transition: transform .15s, border-color .15s, box-shadow .15s; display: flex; flex-direction: column; gap: 10px; min-height: 210px; }
+  :root[data-theme=dark] .gate-choice { background: #151A26; border-color: #2A3245; }
+  .gate-choice:hover, .gate-choice:focus-visible { transform: translateY(-3px); border-color: #C4321A; box-shadow: 0 14px 34px rgba(18, 24, 38, .12); }
+  .gate-choice .ico { font-size: 40px; line-height: 1.25; height: 52px; }
+  .gate-choice b { font-size: 28px; font-weight: 800; }
+  .gate-choice span { font-size: 17px; line-height: 1.55; color: #566070; }
+  :root[data-theme=dark] .gate-choice span { color: #9AA4BA; }
+  .gate-choice.admin b { color: #C4321A; }
+  :root[data-theme=dark] .gate-choice.admin b { color: #FF8E73; }
+  .gate-foot { margin-top: 26px; font-size: 14.5px; color: #7A8494; }
+  @media (max-width: 640px) { .gate-choices { grid-template-columns: 1fr; } .gate-brand { font-size: 36px; } .gate-choice { min-height: 0; padding: 22px; } .gate-choice b { font-size: 24px; } }
+</style>
+</head>
+<body>
+<main class="gate" id="gate" hidden>
+  <div class="gate-brand"><i>R</i>RyuPT</div>
+  <p class="gate-sub">어떻게 들어갈지 골라 주세요</p>
+  <div class="gate-choices">
+    <button class="gate-choice" id="asGuest" type="button">
+      <div class="ico" aria-hidden="true">👀</div>
+      <b>게스트 모드</b>
+      <span>공개된 교안을 보고 발표할 수 있습니다.<br>고치거나 저장하지는 않습니다.</span>
+    </button>
+    <button class="gate-choice admin" id="asAdmin" type="button">
+      <div class="ico" aria-hidden="true">🔑</div>
+      <b>관리자 모드</b>
+      <span>접속코드를 넣고 들어갑니다.<br>교안을 만들고 고치고 저장할 수 있습니다.</span>
+    </button>
+  </div>
+  <p class="gate-foot" id="gateFoot">들어간 뒤에도 교안 목록 왼쪽 위의 모드 표식을 눌러 바꿀 수 있습니다.</p>
+</main>
+<script src="app/common.js"></script>
+<script src="app/access.js"></script>
+<script src="app/ryu-safe.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), go = function () { try { sessionStorage.setItem('ryu:gate', '1'); } catch (e) { } var n = q.get('next') || ''; location.replace(/^(gyoan|editor|notes|hangul|video|videos)\.html([?#]|$)/.test(n) ? n : 'gyoan.html'); };
+  /* 켤 때마다 이 화면에서 고른다 (start 는 이 화면을 연다). 교안 목록(gyoan.html)을 즐겨찾기로 열면 건너뛴다.
+     [관리자 모드] 는 누를 때마다 접속코드를 묻는다. 이 화면에 오면 전에 들어가 있던 관리자 상태는 풀린다. */
+  document.getElementById('gate').hidden = false;
+  if (Access.isAdmin) Access.leave();
+  document.getElementById('asGuest').onclick = function () { Access.enterGuest(); go(); };
+  document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
+})();
+</script>
+</body>
+</html>

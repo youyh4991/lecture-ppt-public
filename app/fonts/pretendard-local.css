@@ -1,0 +1,11 @@
+/* 프리텐다드 글꼴의 기기 사본 (인터넷이 없을 때 쓰는 것).
+   각 화면에서 인터넷 글꼴(cdn.jsdelivr.net)보다 먼저 불러온다: 인터넷이 되면 뒤에 적힌 인터넷 글꼴이 쓰이고 이 파일은 받지 않으며,
+   인터넷이 없으면 이 사본으로 그린다. 그래서 강의실에 인터넷이 없어도 글자 모양과 줄바꿈이 그대로다.
+   Pretendard © Kil Hyung-jin, SIL Open Font License 1.1 (Pretendard-LICENSE.txt) */
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url('PretendardVariable.woff2') format('woff2-variations'), url('PretendardVariable.woff2') format('woff2');
+}

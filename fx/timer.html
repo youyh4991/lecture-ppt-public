@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타이머</title>
+<style>
+  /* 교안에 넣어 쓰는 타이머: 쉬는 시간 · 토의 · 실습 시간. 주소 옵션 ?min=10 (분) &label=쉬는 시간 &dark=1 &warn=60 (끝나기 몇 초 전에 한 번 알리고 색을 바꿈. 0 이면 끔) */
+  html, body { margin: 0; height: 100%; }
+  body { --bg: #F4F5F7; --fg: #121826; --mut: #566070; --acc: #C4321A; --ring: #E3E7ED; background: var(--bg); color: var(--fg);
+    font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; user-select: none; overflow: hidden; }
+  body.dark { --bg: #0B0E16; --fg: #FFFFFF; --mut: #9AA4BA; --acc: #F0603F; --ring: #232A3A; }
+  .label { font-size: 5.5vmin; font-weight: 700; color: var(--mut); }
+  .wrap { position: relative; width: 58vmin; height: 58vmin; cursor: pointer; }
+  svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 6; }
+  .track { stroke: var(--ring); } .prog { stroke: var(--acc); stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
+  .time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17vmin; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .warn .prog { stroke: #E0A100; } .warn .time { animation: wb 1s ease-in-out infinite alternate; } @keyframes wb { to { opacity: .55; } }
+  .done .time { color: var(--acc); font-size: 9vmin; }
+  .row { display: flex; gap: 1.6vmin; }
+  button { font: inherit; font-size: 3.4vmin; font-weight: 700; padding: 1.2vmin 3.4vmin; border-radius: 99vmin; border: 2px solid var(--ring); background: transparent; color: var(--fg); cursor: pointer; }
+  button.main { background: var(--fg); color: var(--bg); border-color: var(--fg); min-width: 22vmin; }
+</style>
+</head>
+<body>
+  <div class="label" id="label"></div>
+  <div class="wrap" id="wrap"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="46"/><circle class="prog" id="prog" cx="50" cy="50" r="46"/></svg><div class="time" id="time"></div></div>
+  <div class="row"><button id="minus" type="button">− 1분</button><button class="main" id="go" type="button">시작</button><button id="plus" type="button">+ 1분</button></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var total = Math.max(5, +q.get('sec') > 0 ? Math.round(+q.get('sec')) : Math.round((+q.get('min') || 10) * 60)), /* sec=30 처럼 초로도 정할 수 있음 (문제 타이머) */ left = total, on = false, end = 0, timer = 0, ctx = null;
+  var WARN = q.get('warn') == null ? (total >= 180 ? 60 : 0) : Math.max(0, +q.get('warn') || 0), warned = false;
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  var $ = function (id) { return document.getElementById(id); }, C = 2 * Math.PI * 46;
+  $('label').textContent = q.get('label') || '쉬는 시간';
+  $('prog').style.strokeDasharray = C;
+  function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+  function beep(f, len) { try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.4, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len); } catch (e) { } }
+  function draw() {
+    $('time').textContent = left > 0 ? fmt(left) : '시작합니다';
+    $('wrap').classList.toggle('done', left <= 0); $('wrap').classList.toggle('warn', !!WARN && left > 0 && left <= WARN && left < total);
+    $('prog').style.strokeDashoffset = C * (1 - left / total);
+    $('go').textContent = on ? '잠깐 멈춤' : left <= 0 ? '다시' : left < total ? '계속' : '시작';
+  }
+  function tick() {
+    if (!on) return;
+    left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    if (WARN && left <= WARN && left > 0 && !warned) { warned = true; beep(520, .18); }
+    if (left <= 0) { on = false; clearInterval(timer); beep(880, .25); setTimeout(function () { beep(880, .25); }, 400); setTimeout(function () { beep(1320, .6); }, 800); }
+    draw();
+  }
+  function toggle() {
+    if (left <= 0) { left = total; warned = false; draw(); focusBack(); return; }
+    on = !on; clearInterval(timer);
+    if (on) { end = Date.now() + left * 1000; timer = setInterval(tick, 250); beep(660, .08); }
+    draw(); focusBack();
+  }
+  function add(sec) { total = Math.max(60, total + sec); left = Math.max(0, Math.min(total, left + sec)); if (on) end = Date.now() + left * 1000; draw(); focusBack(); }
+  /* 누른 뒤에도 방향키로 장을 넘길 수 있게 초점을 교안 화면으로 돌려줌 */
+  function focusBack() { try { if (window.parent && window.parent !== window) window.parent.focus(); } catch (e) { } }
+  $('go').addEventListener('click', toggle); $('wrap').addEventListener('click', toggle);
+  $('plus').addEventListener('click', function () { add(60); }); $('minus').addEventListener('click', function () { add(-60); });
+  draw();
+})();
+</script>
+</body>
+</html>

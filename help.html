@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설명서 · RyuPT</title>
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+  /* RyuPT 설명서: 기능을 낱말로 찾는 한 쪽짜리 도움말. 목록의 [사용 안내] → [전체 설명서] 로 엽니다. */
+  body { margin: 0; font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; background: #F4F5F7; color: #121826; line-height: 1.65; }
+  :root[data-theme=dark] body { background: #0B0E16; color: #E8ECF6; }
+  .top { position: sticky; top: 0; z-index: 3; background: #121826; color: #fff; padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .top b { font-size: 17px; } .top a { color: #fff; font-weight: 700; text-decoration: none; padding: 7px 12px; border-radius: 8px; background: rgba(255,255,255,.14); font-size: 14px; }
+  .top input { flex: 1; min-width: 180px; font: inherit; font-size: 15.5px; padding: 9px 12px; border-radius: 9px; border: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 14px 14px 80px; }
+  section { background: #fff; border: 1px solid #DDE2E9; border-radius: 14px; padding: 14px 18px; margin: 12px 0; }
+  :root[data-theme=dark] section { background: #151A26; border-color: #2A3245; }
+  h2 { font-size: 18px; margin: 0 0 6px; color: #C4321A; } :root[data-theme=dark] h2 { color: #FF8E73; }
+  h3 { font-size: 15.5px; margin: 14px 0 2px; }
+  p, li { font-size: 15px; margin: 4px 0; } ul { padding-left: 20px; margin: 4px 0; }
+  kbd { font: inherit; font-size: 13px; font-weight: 700; padding: 1px 7px; border-radius: 6px; border: 1px solid #B8C0CC; background: rgba(127,127,127,.12); }
+  mark { background: #FFE08A; color: #121826; border-radius: 3px; }
+  .none { text-align: center; opacity: .6; padding: 30px; display: none; }
+  #log { white-space: pre-wrap; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="top"><b>RyuPT 설명서</b><input id="f" type="search" placeholder="찾을 낱말 (예: 보관함, 가림막, 토큰, 유인물)" aria-label="설명서에서 찾기"><a href="gyoan.html">교안 목록</a></div>
+<main id="m">
+
+<section><h2>처음 쓰는 법</h2>
+<ul>
+<li><b>켜기</b> PC 는 <kbd>start</kbd> 를 더블클릭합니다. 휴대폰과 다른 PC 는 웹 주소나 RyuPT 앱으로 엽니다.</li>
+<li><b>들어가기</b> 처음 화면에서 <b>게스트 모드</b>(보기만) 또는 <b>관리자 모드</b>(접속코드 6자리)를 고릅니다. 휴대폰에서는 큰 숫자판이 뜹니다. 6자리를 다 넣으면 바로 들어갑니다. 5번 틀리면 1분 기다립니다.</li>
+<li><b>교안 열기</b> 카드를 누르면 편집, 카드의 <b>발표</b> 를 누르면 발표입니다.</li>
+<li><b>새 강의</b> 목록의 <b>새 교안</b> 을 누르고 「시작 모양」에서 강의 틀 30 · 60 · 120분을 고르면 표지 · 강사 소개 · 목표 · 구역 · 문제 · 정리 장이 든 교안으로 시작합니다.</li>
+<li><b>끼워 쓰는 장</b> 「심폐소생술 보충 장」 교안에 도입 질문, 손들기, 자주 놓치는 것, 박자 · 교대 연습, 상황 훈련, 마무리 장이 있습니다. 편집 화면 → 슬라이드 작업 → 가져오기로 필요한 장만 넣습니다.</li>
+<li><b>저장</b> 편집 화면 위쪽 <b>저장</b> 또는 <kbd>Ctrl+S</kbd>. PC 에서 <kbd>start</kbd> 로 고쳤다면 GitHub Desktop 에서 Commit, Push 를 눌러야 다른 기기에서 보입니다.</li>
+</ul></section>
+
+<section><h2>교안 목록</h2>
+<ul>
+<li><b>찾기</b> 검색창에 넣으면 교안 이름으로 걸러집니다. 낱말을 넣고 <kbd>Enter</kbd> 를 누르면 모든 교안의 본문과 노트에서 찾아 그 장을 엽니다. 찾은 낱말은 노랗게 칠해집니다. 창은 <kbd>Esc</kbd> 로 닫습니다(보관함 · 유인물 창도 같음).</li>
+<li><b>교안 메뉴</b> 카드의 점 세 개(또는 마우스 오른쪽, 휴대폰은 길게): 사본 만들기, 별표(맨 위에 두기), 이름 바꾸기, 노트 · 글자만 고치기, 이전 저장본 되살리기, 폴더 옮기기, 삭제.</li>
+<li><b>보관함</b> 저장할 때마다 그 기기에 사본이 교안마다 5개까지 남고, 지운 교안은 30일 남습니다. 되살리면 새 이름의 교안으로 만들어집니다. 백업 파일(zip)에서 되살리기도 여기 있습니다. 보관함은 그 기기에만 있습니다.</li>
+<li><b>전체 백업</b> 모든 교안을 파일 하나로 받습니다. 그림도 함께 넣을지 물어봅니다.</li>
+<li><b>자동 잠금</b> 관리자로 들어간 뒤 조작이 없으면 접속코드를 다시 묻는 시간입니다. 누를 때마다 60분 → 120분 → 끔 → 30분. 발표나 편집을 하는 동안에는 잠기지 않습니다.</li>
+<li><b>유인물</b> 한 쪽 요약(정답 판 · 빈칸 판)과 교안별 수업 지도안(시간표)을 엽니다. 휴대폰과 웹 주소에서도 열립니다(GitHub 연결 필요).</li>
+<li><b>글자 크기</b> 보통 → 크게 → 더 크게. 오른쪽 위 달 모양은 어두운 화면.</li>
+<li><b>판 번호</b> 왼쪽 아래(휴대폰은 사용 안내 창 아래)에 있습니다. 고친 내용이 적용됐는지 볼 때 씁니다. 새 판이 받아지면 화면 아래에 <b>새로 고침</b> 단추가 뜹니다.</li>
+</ul></section>
+
+<section><h2>편집 화면</h2>
+<ul>
+<li><b>새 슬라이드</b> 옆 화살표에서 레이아웃 26종을 고릅니다: 표지, 섹션 구분, 목차, 비교, 단계, 타임라인, 핵심 숫자, 인용구, 사진 1 · 2 · 4장, 표, 문항(4지선다), 마무리.</li>
+<li><b>슬라이드 작업</b>(슬라이드를 고른 상태의 오른쪽): 복제, 레이아웃 적용, 가져오기, 개요로 만들기, 사진 앨범, 교안 도구, 넣기 모음, 강사 소개 장 넣기, 교안 전체 밝게 ↔ 어둡게, 타이머 · 번호 뽑기 넣기.</li>
+<li><b>넣기 모음</b> 이모지 180개, 응급 도해, 소방 · 몸 · 말풍선 · 딱지 · 화살표 그림, 도표, 효과 화면(수업 도구). 맨 위 칸에 낱말을 넣어 찾습니다.</li>
+<li><b>교안 도구</b> 표지 장 새로 넣기(네 가지 모양), 목차 장 만들기(줄을 누르면 그 구역으로), 정리 장 초안, 글자 전체 크게 · 작게, 장 전환 한 번에, 용어 · 띄어쓰기 점검(한 번에 바꾸기, 내 낱말 묶음), 노트 시간 합계.</li>
+<li><b>로고</b> 그림이나 글 상자를 고르면 속성 창 맨 위에 「모든 장에 넣기 (로고)」 가 있습니다. 빼려면 교안 도구 → 모든 장에 넣은 개체(로고) 빼기.</li>
+<li><b>사진</b> 고른 뒤 오른쪽 속성: 빠른 꾸밈(둥글게 · 사진 틀 · 동그라미), 배경으로 깔고 어둡게, 자르기, 움직이는 사진.</li>
+<li><b>단축키</b> <kbd>F1</kbd> 전체 목록 · <kbd>Ctrl+H</kbd> 찾아 바꾸기 · <kbd>Ctrl+Shift+C</kbd> / <kbd>V</kbd> 서식 복사 · <kbd>Ctrl+D</kbd> 복제 · <kbd>Ctrl+G</kbd> 묶기 · <kbd>Ctrl+M</kbd> 새 슬라이드.</li>
+<li><b>알림</b> 열어 둔 동안 다른 곳에서 이 교안이 저장되면 바뀐 장 번호와 함께 알려 줍니다. 저장한 뒤 글자가 상자 밖으로 넘친 장이 있으면 번호를 알려 줍니다. 불러오지 못한 그림은 빨간 점선으로 표시됩니다.</li>
+<li><b>제가(Claude) 교안을 고쳤다고 하면</b> 열려 있던 편집 화면은 닫고 다시 여세요. 옛 화면에서 저장하면 새 내용이 덮입니다.</li>
+</ul></section>
+
+<section><h2>발표 화면 (PC)</h2>
+<ul>
+<li><kbd>→</kbd> <kbd>Space</kbd> 다음 · <kbd>←</kbd> 이전 · 번호 + <kbd>Enter</kbd> 그 장으로 · <kbd>]</kbd> <kbd>[</kbd> 다음 · 이전 구역 · <kbd>O</kbd> 모든 슬라이드.</li>
+<li><kbd>F</kbd> 전체화면 · <kbd>B</kbd> 검은 화면 · <kbd>W</kbd> 흰 화면 · <kbd>C</kbd> 가림막(위쪽 띠를 끌어 드러냄) · <kbd>+</kbd> <kbd>-</kbd> 확대.</li>
+<li><kbd>D</kbd> 펜 · <kbd>E</kbd> 지우기 · <kbd>L</kbd> 레이저 · <kbd>K</kbd> 토의 타이머 · <kbd>T</kbd> 시간 표시.</li>
+<li><kbd>S</kbd> 발표자 보기 창: 다음 장, 노트, 남은 시간(10% 남으면 노랑, 넘으면 빨강). 모니터 두 대일 때 씁니다.</li>
+<li><b>짧게 발표</b> 시간이 모자랄 때: 뺄 장을 고르고 오른쪽 속성의 발표 줄에서 「짧게 할 때 뺌」을 켜 둡니다. 편집 화면 → 교안 도구 → 짧게 발표를 누르면 그 장들을 건너뜁니다.</li>
+<li><b>문제 풀이 화면</b> 문항 장이 있는 교안은 교안 메뉴 → 문제 풀이 화면에서 휴대폰으로 풀고 채점할 수 있습니다. 아래쪽 「문제지 인쇄」 를 누르면 종이 문제지(문제만 + 마지막 쪽에 정답과 풀이)가 나옵니다.</li>
+<li>발표를 1분 넘게 하면 장별 시간이 그 기기에 남고, 편집 화면 아래 <b>점검</b> 에서 볼 수 있습니다.</li>
+</ul></section>
+
+<section><h2>휴대폰 발표</h2>
+<ul>
+<li>발표를 열면 가로로 돌아갑니다(안드로이드). 브라우저에서는 처음 한 번 누를 때 돌아갑니다. 아이폰은 직접 돌립니다.</li>
+<li><b>왼쪽</b> 을 누르면 이전 장, <b>오른쪽</b> 은 다음 장, <b>가운데</b> 는 메뉴(노트 · 목록 · 검은 화면 · 시간 · 쪽 번호).</li>
+<li><b>아래로 길게 쓸기</b>(화면 높이의 반 이상): 발표 끝. <b>위로 길게 쓸기</b>: 메뉴.</li>
+<li><b>두 손가락 벌리기</b>: 확대. 확대 중에는 넘어가지 않고, 오므리면 원래대로. <b>길게 누르기</b>: 레이저.</li>
+<li><b>노트</b> 를 누르면 아래에 노트 띠가 뜹니다. 가− 가+ 로 글자 크기, 높이로 띠 높이. 왼쪽에는 이 장에 머문 시간과 노트에 적은 목표 시간(⏱ 2분)이 나오고, 넘으면 빨갛게 바뀝니다.</li>
+<li><b>세로 보기</b> 가로로 돌아가지 않았거나(아이폰) 세로로 들고 볼 때는 위에 슬라이드, 아래에 노트가 나옵니다. 이동 중에 대본을 보며 연습할 때 좋습니다.</li>
+<li>타이머 같은 눌러 쓰는 화면이 있는 장에서는 양옆에 작은 넘김 단추가 뜹니다.</li>
+<li>뒤로 가기는 한 번 더 눌러야 끝납니다. 처음 안내는 메뉴의 물음표 → 「처음 안내 다시 보기」.</li>
+<li><b>리모컨처럼</b> 휴대폰으로 PC 화면을 넘기는 기능은 없습니다. 무선 발표기(프리젠터)를 쓰면 다음 · 이전 단추가 그대로 됩니다.</li>
+</ul></section>
+
+<section><h2>수업 도구</h2>
+<p>편집 화면 → 슬라이드 작업 → 넣기 모음 → 효과 화면에서 넣고, 발표 화면에서 눌러 씁니다. 제목 · 보기 · 시간은 요소를 고른 뒤 오른쪽 속성의 입력칸에서 바꿉니다.</p>
+<ul>
+<li>쉬는 시간 타이머, 문제 타이머(30초), 2분 교대 타이머, 시작 전 대기 화면.</li>
+<li>번호 뽑기, 이름 뽑기 · 조 편성(반마다 명단을 따로, 명단은 그 기기에만 보관).</li>
+<li>손들기 집계, 조별 점수판(숫자는 그 기기에 남음).</li>
+<li>가슴압박 박자 연습(속도, 15 대 2, 소리, 안내 문구), 심전도 리듬 바꿔 보기, 자동심장충격기 순서 맞추기, 상황 훈련, 실습 평가표(이름을 적고 기록, 기록 보기 → 복사).</li>
+</ul></section>
+
+<section><h2>사진 · 영상 효과</h2>
+<p>편집 화면 → 슬라이드 작업 → 넣기 모음 → 효과 화면에서 넣습니다. 사진을 고른 뒤 오른쪽 속성의 「움직이는 사진」 단추로도 넣을 수 있습니다. 실제 모습은 교안 「RyuPT 효과 견본」의 17~23장에 있습니다.</p>
+<ul>
+<li>사진 비교 밀기: 두 사진을 겹쳐 놓고 손잡이를 밀어 비교합니다(전 · 후).</li>
+<li>사진 · 기사 집중: 누를 때마다 사진의 한 부분으로 다가가고 설명이 붙습니다. 마우스 오른쪽 단추는 앞 자리로. 번호 핀으로도 쓸 수 있습니다.</li>
+<li>사진 모음판: 사진 여러 장을 한 화면에. 누르면 크게 열립니다.</li>
+<li>사고 경과 띠: 시간 순서를 한 줄로, 누를 때마다 다음 칸.</li>
+<li>체감 시계: 실제 시간을 그대로 흘려보냅니다. 대피 모의: 개념 그림이며 숫자는 실제 측정값이 아닙니다.</li>
+<li>영상 멈춤 지점: 영상을 고르고 속성의 [멈춤 지점 넣기] 를 누르면, 적어 둔 시각마다 영상이 멈추고 설명이 뜹니다.</li>
+<li>광고 없이 영상 틀기: YouTube 영상을 고르고 속성의 「광고 없이」 칸에 같은 영상의 파일 주소(예: assets/영상.mp4)를 적습니다. 파일이 있으면 파일로, 없으면 YouTube 로 재생합니다.</li>
+<li>발표 화면에서 V 는 이 장의 영상 재생 · 멈춤, M 은 소리 끔 · 켬입니다.</li>
+<li>교안 도구를 열면 인터넷이 있어야 나오는 장 번호와, 짧게 발표할 때의 시간이 맨 위에 나옵니다.</li>
+</ul></section>
+
+<section><h2>내보내기 · 인쇄</h2>
+<ul>
+<li>편집 화면 <b>내보내기</b>: PowerPoint 파일, PDF / 인쇄용 보기, 노트 포함 유인물, 단독 HTML(인터넷 없이 여는 한 파일), JSON 파일.</li>
+<li><b>단독 HTML</b> 에는 사진과 글꼴은 담기지만 효과 화면과 영상은 담기지 않습니다. 효과 화면 자리에는 멈춘 사진이 보이고, YouTube 영상 자리에는 「인터넷이 있어야 재생됩니다」 안내와 영상 주소가 나옵니다(주소를 누르면 브라우저에서 재생). PC 에 넣은 영상 파일은 HTML 옆에 <code>assets</code> 폴더를 함께 두어야 재생됩니다.</li>
+<li><b>한 쪽 요약</b> 목록의 <b>유인물</b> 에서 열면 오른쪽 위에 정답 판 · 빈칸 판 · 인쇄 단추가 있습니다. 빈칸 판은 핵심 낱말이 밑줄로 나옵니다.</li>
+<li><b>수업 지도안</b> 목록의 <b>유인물</b> 에 교안별 시간표(시작 시각 · 장 · 내용 · 활동)가 있습니다. 교안을 고친 뒤에는 Claude 에게 「수업 지도안 다시 뽑아줘」라고 하면 됩니다.</li>
+<li><b>유인물</b> 위쪽에서 배치를 고릅니다: 2장 + 노트, 3장 + 필기 줄, 6장. 인쇄 창에서 「PDF로 저장」.</li>
+<li><b>PowerPoint 로 내보내면 빠지는 것</b> 움직이는 배경(3D · 심전도 · 빛 알갱이), 수업 도구 같은 눌러 쓰는 화면, 장 전환 효과 일부, 글자의 그라데이션. 글 · 그림 · 도형 · 표 · 도표와 등장 순서는 들어갑니다. 효과가 중요한 강의는 RyuPT 나 단독 HTML 로 발표하세요.</li>
+<li><b>발표를 영상으로 남기기</b> 영상으로 내보내는 기능은 없습니다. Windows 에서는 발표 화면을 전체화면(<kbd>F</kbd>)으로 두고 <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>(게임 바 녹화)을 누르면 녹화가 시작되고, 한 번 더 누르면 끝납니다. 영상은 「동영상 → 캡처」 폴더에 생깁니다.</li>
+</ul></section>
+
+<section><h2>문제가 생겼을 때</h2>
+<h3>고친 내용이 안 보입니다</h3>
+<p>PC 는 <kbd>Ctrl+F5</kbd>. 휴대폰 앱은 닫았다 열고, 아래에 <b>새로 고침</b> 이 뜨면 누릅니다. 판 번호가 올라갔는지 보세요.</p>
+<h3>start 창에 「자동 업데이트를 하지 못했습니다」</h3>
+<p>창에 적힌 이유를 보세요. 인터넷, GitHub Desktop 로그인, 또는 이 PC 에서 고치고 올리지 않은 내용이 겹친 경우입니다. GitHub Desktop 에서 Commit, Push 를 한 뒤 Fetch origin, Pull origin 을 누릅니다.</p>
+<h3>웹 주소에서 교안이 안 보이거나 저장이 안 됩니다</h3>
+<p>그 브라우저에 GitHub 연결(토큰)이 없거나 만료된 것입니다. 토큰은 브라우저마다 따로입니다. 목록의 연결 단추에서 새 토큰을 넣습니다. 토큰은 채팅이나 사진에 올리지 마세요.</p>
+<h3>교안을 잘못 고쳤거나 지웠습니다</h3>
+<p>목록의 <b>보관함</b>(그 기기), 교안 메뉴의 <b>이전 저장본 되살리기</b>(웹 주소 방식), <b>전체 백업</b> 파일 순서로 찾아봅니다.</p>
+<h3>접속코드를 5번 틀렸습니다</h3>
+<p>1분 뒤 다시 넣습니다.</p>
+<h3>강의실에 인터넷이 없습니다</h3>
+<p>PC 에서 <b>start</b> 로 열면 교안과 글자 모양은 인터넷 없이도 그대로 나옵니다(글꼴이 프로그램 안에 들어 있습니다). YouTube 영상과 웹 장만 나오지 않으며, 어느 장인지는 편집 화면의 교안 도구 맨 위에 적혀 있습니다.</p>
+<h3>휴대폰에서 화면이 안 돌아갑니다</h3>
+<p>화면을 한 번 누르면 전체화면과 함께 돌아갑니다. 아이폰은 직접 돌려야 합니다. 휴대폰의 자동 회전이 꺼져 있어도 발표 화면은 돌아갑니다.</p>
+</section>
+
+<section><h2>최근에 바뀐 것</h2>
+<div id="log">변경 기록을 읽는 중…</div></section>
+
+<div class="none" id="none">찾는 낱말이 설명서에 없습니다.</div>
+</main>
+<script>
+(function () {
+  var f = document.getElementById('f'), secs = [].slice.call(document.querySelectorAll('main section')), keep = secs.map(function (s) { return s.innerHTML; });
+  function run() {
+    var kw = f.value.trim(), shown = 0;
+    secs.forEach(function (s, i) {
+      if (s.querySelector('#log')) { s.style.display = kw ? 'none' : ''; return; }
+      s.innerHTML = keep[i];
+      if (!kw) { s.style.display = ''; shown++; return; }
+      var hit = false;
+      [].slice.call(s.querySelectorAll('li, p')).forEach(function (el) {
+        var on = el.textContent.toLowerCase().indexOf(kw.toLowerCase()) >= 0; el.style.display = on ? '' : 'none'; if (!on) return; hit = true;
+        var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), ns = []; while (w.nextNode()) ns.push(w.currentNode);
+        ns.forEach(function (n) { var k = n.nodeValue.toLowerCase().indexOf(kw.toLowerCase()); if (k < 0) return; var r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + kw.length); var m = document.createElement('mark'); r.surroundContents(m); });
+      });
+      [].slice.call(s.querySelectorAll('h3')).forEach(function (h) { var n = h.nextElementSibling; h.style.display = n && n.style.display !== 'none' ? '' : 'none'; });
+      s.style.display = hit ? '' : 'none'; if (hit) shown++;
+    });
+    document.getElementById('none').style.display = shown ? 'none' : 'block';
+  }
+  f.addEventListener('input', run);
+  var q = new URLSearchParams(location.search).get('q'); if (q) { f.value = q; run(); }
+  /* 변경 기록: 내 PC(start) 나 작업 저장소에서 열었을 때만 있음. 공개 사이트에는 올리지 않으므로 없으면 안내만 */
+  fetch('docs/변경-기록.md', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+    var i = secs.length - 1; document.getElementById('log').textContent = t.replace(/^# .*\n+/, '').replace(/\*\*/g, '').replace(/`/g, '').trim(); keep[i] = secs[i].innerHTML;
+  }).catch(function () { var i = secs.length - 1; document.getElementById('log').textContent = '변경 기록은 PC 에서 start 로 열었을 때 여기에 나옵니다.'; keep[i] = secs[i].innerHTML; });
+})();
+</script>
+</body>
+</html>

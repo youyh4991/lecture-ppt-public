@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>심전도 모니터 배경</title>
+<style>html, body { margin: 0; height: 100%; background: #0B0E16; overflow: hidden; } canvas { display: block; width: 100%; height: 100%; }</style>
+</head>
+<body><canvas id="c"></canvas>
+<script>
+/* 환자 감시 모니터처럼 심전도 선이 왼쪽에서 오른쪽으로 그려지는 배경 (라이브러리 없음, Canvas 2D)
+   주소 옵션: ?bpm=75 (심박수) &color=F0603F (선 색) &y=0.62 (선 세로 위치 0~1) &flat=1 (무수축: 평평한 선) &vf=1 (심실세동: 불규칙한 떨림)
+             &grid=0 (모눈 끄기) &dim=0.5 (전체 밝기) &still=1 (멈춘 한 장면) */
+(function () {
+  var q = new URLSearchParams(location.search);
+  var BPM = Math.max(30, Math.min(200, +q.get('bpm') || 75)), COL = '#' + (q.get('color') || 'F0603F').replace(/[^0-9a-f]/gi, '').slice(0, 6);
+  var Y = +(q.get('y') || 0.62), FLAT = q.get('flat') === '1', VF = q.get('vf') === '1', GRID = q.get('grid') !== '0', DIM = +(q.get('dim') || 1);
+  var STILL = q.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv = document.getElementById('c'), g = cv.getContext('2d'), W = 0, H = 0, DPR = Math.min(1.5, devicePixelRatio || 1);
+  function size() { W = cv.width = Math.round(innerWidth * DPR); H = cv.height = Math.round(innerHeight * DPR); }
+  addEventListener('resize', size); size();
+  /* 한 박동의 모양: 0~1 사이 위치 → 높이(-1~1). P파 · QRS · T파 */
+  function beat(p) {
+    var v = 0, G = function (c, w, a) { var d = (p - c) / w; return a * Math.exp(-d * d); };
+    v += G(0.18, 0.035, 0.12);            // P
+    v += G(0.335, 0.012, -0.14);          // Q
+    v += G(0.36, 0.012, 1.0);             // R
+    v += G(0.385, 0.014, -0.26);          // S
+    v += G(0.58, 0.06, 0.24);             // T
+    return v;
+  }
+  var seed = 3; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  var noise = []; for (var i = 0; i < 512; i++) noise.push(rnd() * 2 - 1);
+  function wave(t) { // t: 초
+    if (FLAT) return 0.01 * Math.sin(t * 3);
+    if (VF) { var a = t * 5.3, k = Math.floor(a) & 511, f = a - Math.floor(a), n = noise[k] * (1 - f) + noise[(k + 1) & 511] * f; return 0.38 * Math.sin(t * 31 + n * 3) * (0.55 + 0.45 * Math.sin(t * 2.1)); }
+    var per = 60 / BPM, p = (t % per) / per; return beat(p);
+  }
+  var SPEED = 0.18;   // 화면 너비를 1 로 볼 때 1초에 지나가는 거리
+  function draw(now) {
+    var t = now / 1000, amp = H * 0.2, base = H * Y, head = (t * SPEED) % 1, gap = 0.06;
+    g.fillStyle = '#0B0E16'; g.fillRect(0, 0, W, H);
+    if (GRID) {
+      var s = Math.round(H / 18); g.lineWidth = 1;
+      for (var x = 0; x < W; x += s) { g.strokeStyle = (Math.round(x / s) % 5 === 0) ? 'rgba(120,140,190,' + 0.11 * DIM + ')' : 'rgba(120,140,190,' + 0.045 * DIM + ')'; g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+      for (var y = 0; y < H; y += s) { g.strokeStyle = (Math.round(y / s) % 5 === 0) ? 'rgba(120,140,190,' + 0.11 * DIM + ')' : 'rgba(120,140,190,' + 0.045 * DIM + ')'; g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+    }
+    /* 선: 머리(지금 그리는 곳) 바로 뒤가 가장 밝고, 한 바퀴 전 흔적은 흐려짐. 머리 앞의 작은 틈은 비움 */
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    var N = Math.round(W / (2 * DPR));
+    for (var pass = 0; pass < 2; pass++) {
+      g.lineWidth = (pass ? 3 : 10) * DPR; g.shadowColor = COL; g.shadowBlur = pass ? 0 : 0;
+      for (var i = 1; i < N; i++) {
+        var x0 = (i - 1) / N, x1 = i / N, age = (head - x1 + 1) % 1;   // 0 = 방금 그림, 1 = 한 바퀴 전
+        if (age > 1 - gap) continue;
+        var a = Math.pow(1 - age, 1.6) * (pass ? 0.95 : 0.16) * DIM; if (a < 0.01) continue;
+        var t0 = t - ((head - x0 + 1) % 1) / SPEED, t1 = t - age / SPEED;
+        g.strokeStyle = COL; g.globalAlpha = a;
+        g.beginPath(); g.moveTo(x0 * W, base - wave(t0) * amp); g.lineTo(x1 * W, base - wave(t1) * amp); g.stroke();
+      }
+    }
+    g.globalAlpha = DIM; g.fillStyle = COL; g.beginPath(); g.arc(head * W, base - wave(t) * amp, 5 * DPR, 0, 6.3); g.fill(); g.globalAlpha = 1;
+    /* 가장자리를 어둡게 (글자가 올라갈 자리) */
+    var vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(11,14,22,0.55)'); vg.addColorStop(0.45, 'rgba(11,14,22,0)'); vg.addColorStop(1, 'rgba(11,14,22,0.35)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if (!STILL) requestAnimationFrame(draw);
+  }
+  if (STILL) draw(4200); else requestAnimationFrame(draw);
+  /* ctl=1: 리듬을 바꾸는 단추 (정상 · 심실세동 · 무수축) — 발표 화면에서 눌러 비교 */
+  if (q.get('ctl') === '1') {
+    var bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:0;right:0;bottom:5%;display:flex;gap:12px;justify-content:center;font:700 clamp(14px,2.6vmin,28px) "Pretendard Variable","Malgun Gothic",sans-serif';
+    [['정상 리듬', 0, 0], ['심실세동', 0, 1], ['무수축', 1, 0]].forEach(function (x) {
+      var b = document.createElement('button'); b.textContent = x[0]; b.style.cssText = 'font:inherit;padding:.5em 1.1em;border-radius:.6em;border:2px solid ' + COL + ';background:rgba(0,0,0,.45);color:#fff;cursor:pointer';
+      b.onclick = function () { FLAT = !!x[1]; VF = !!x[2]; Array.prototype.forEach.call(bar.children, function (c) { c.style.background = c === b ? COL : 'rgba(0,0,0,.45)'; }); };
+      bar.appendChild(b);
+    });
+    document.body.appendChild(bar); bar.children[FLAT ? 2 : VF ? 1 : 0].style.background = COL;
+  }
+})();
+</script>
+</body>
+</html>

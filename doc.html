@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유인물 · RyuPT</title>
+<style>
+  /* 유인물 보기: handouts/ 폴더의 문서(요약 · 수업 지도안)를 어디서든 엽니다. 웹 주소 방식에서는 GitHub 연결로 비공개 저장소에서 읽어 옵니다.
+     여는 법: doc.html?f=handouts/파일이름.html  (목록의 [유인물] 단추) */
+  html, body { height: 100%; margin: 0; font-family: "Pretendard Variable", "Malgun Gothic", sans-serif; }
+  .top { height: 48px; display: flex; gap: 8px; align-items: center; padding: 0 12px; background: #121826; color: #fff; box-sizing: border-box; }
+  .top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; }
+  .top a, .top button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 7px 12px; border-radius: 8px; border: 0; background: #fff; color: #121826; text-decoration: none; cursor: pointer; }
+  iframe { width: 100%; height: calc(100% - 48px); border: 0; background: #fff; display: block; }
+  #msg { padding: 30px; text-align: center; color: #566070; }
+</style>
+</head>
+<body>
+<div class="top"><a href="gyoan.html">←</a><b id="t">유인물</b><button id="pr">인쇄</button></div>
+<div id="msg">여는 중…</div>
+<iframe id="fr" hidden title="유인물"></iframe>
+<script src="app/common.js"></script>
+<script src="app/access.js"></script>
+<script>
+(async function () {
+  var f = qs('f') || '', msg = document.getElementById('msg'), fr = document.getElementById('fr');
+  if (!/^handouts\/[^\\?#]+\.html$/.test(f) || f.indexOf('..') >= 0) { msg.textContent = '열 수 있는 유인물 주소가 아닙니다.'; return; }
+  document.getElementById('t').textContent = f.replace(/^handouts\//, '').replace(/\.html$/, '');
+  try {
+    await API.init();
+    var html = null;
+    try { var r = await fetch(f, { cache: 'no-store' }); if (r.ok) html = await r.text(); } catch (e) { }
+    if (html == null && API.mode === 'github' && GH.token) { var u = await GH.blobUrl(f); html = await (await fetch(u)).text(); }
+    if (html == null) throw new Error(API.mode === 'github' && !GH.token ? '이 기기에는 GitHub 연결이 없습니다. 관리자로 들어가 연결한 뒤 다시 열어 주세요.' : '파일을 찾지 못했습니다.');
+    fr.srcdoc = html; fr.hidden = false; msg.remove();
+    document.getElementById('pr').onclick = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.print(); } };
+  } catch (e) { msg.textContent = '유인물을 열지 못했습니다: ' + e.message; }
+})();
+</script>
+</body>
+</html>
