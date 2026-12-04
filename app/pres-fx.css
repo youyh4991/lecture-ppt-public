@@ -271,3 +271,15 @@ body.pf-portrait .pf-notes { top: calc(max(44px, env(safe-area-inset-top)) + 56.
 body.pf-portrait .pf-notes[hidden] { display: none; }
 body.pf-portrait .pmenu { top: 4px; right: 4px; }
 body.pf-portrait .pf-dock { bottom: max(8px, env(safe-area-inset-bottom)); }
+
+/* ===== 눕혀 보기 (present.js 의 ROT): 가로로 돌아가지 않는 휴대폰에서 공유 링크를 열면 화면 전체를 90도 돌려 가로처럼 채움 =====
+   body 가 돌아간 상자가 되고(크기 · 자리는 present.js 가 px 로 넣음), 그 안의 fixed 요소는 이 상자를 기준으로 놓인다. --rw · --rh = 돌린 뒤의 너비 · 높이 */
+html:has(body.pf-rot) { background: #000; overflow: hidden; }
+body.pf-rot { position: fixed; top: 0; margin: 0; transform-origin: 0 0; transform: rotate(90deg); overflow: hidden; }
+body.pf-rot .pf-dock { max-width: calc(var(--rw) - 24px); }
+body.pf-rot .pf-cue { max-width: min(560px, calc(var(--rw) - 48px)); }
+body.pf-rot .pf-pop { max-width: min(360px, calc(var(--rw) - 16px)); }
+body.pf-rot .pf-notes { max-height: calc(var(--rh) * .42); }
+body.pf-rot .pf-cd.big { transform: translate(calc(var(--rw) * .5 - 50% - 12px), calc(var(--rh) * .5 - 50% - 12px)) scale(1.7); }
+body.pf-rot .pend .pf-end { max-width: min(960px, calc(var(--rw) * .92)); }
+body.pf-rot .pf-end-t { font-size: clamp(48px, calc(var(--rw) * .08), 112px); }
