@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영상 멈춤 지점</title>
+<style>
+  /* 영상을 그냥 틀지 않고, 정해 둔 장면에서 스스로 멈추고 "여기서 볼 것"을 띄우는 화면입니다.
+     아래 띠에는 장면 표시가 찍혀 있어 누르면 그 장면으로 갑니다. 뉴스 자막처럼 아래에 한 줄이 깔립니다.
+     주소 옵션:
+       ?src=assets/영상.mp4      영상 파일 (광고 없음 · 인터넷 없이 재생)
+       &yt=영상ID                 YouTube 영상 (src 가 없거나 못 열면 이것으로)
+       &marks=12:볼 것|42:볼 것   장면 표시 (초 또는 분:초, 뒤에 한 줄)
+       &pause=1(표시마다 멈춤, 기본) · 0(멈추지 않고 자막만)
+       &t0=10&t0label=발화 후     기준 시각. 오른쪽 위에 "발화 후 +32초" 처럼 지난 시간을 크게 보여 줌
+       &start=5&end=60            재생 범위(초)   &rate=0.5 느리게   &muted=1 소리 끔   &title=맨 위 한 줄
+       &edit=1  장면 표시 찍기 도우미: 영상을 보다가 M 을 누르면(또는 [표시] 단추) 그 시각이 찍히고, 주소에 넣을 marks= 줄이 나옵니다 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  body { font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; }
+  #v, #yt, #yt iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 9vmin); background: #000; border: 0; }
+  #v { object-fit: contain; }
+  #title { position: absolute; left: 2.4vmin; top: 2vmin; padding: .8vmin 2vmin; border-radius: 1vmin; background: rgba(8, 10, 16, .7); font-size: 2.8vmin; font-weight: 800; pointer-events: none; }
+  #clock { position: absolute; right: 2.4vmin; top: 2vmin; padding: .8vmin 2.2vmin; border-radius: 1vmin; background: rgba(209, 42, 20, .92); font-size: 4.4vmin; font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: none; display: none; }
+  #clock small { font-size: 2.4vmin; font-weight: 700; margin-right: 1.2vmin; opacity: .9; }
+  #low { position: absolute; left: 0; right: 0; bottom: 9vmin; padding: 1.8vmin 3vmin; display: flex; align-items: center; gap: 2vmin; background: linear-gradient(90deg, rgba(8, 10, 16, .94) 70%, rgba(8, 10, 16, .6)); border-left: 1.2vmin solid #FF6A2B; font-size: 3.8vmin; font-weight: 800; letter-spacing: -.01em; transform: translateY(120%); transition: transform .45s cubic-bezier(.2, .7, .2, 1); pointer-events: none; }
+  #low.on { transform: none; }
+  #low em { font-style: normal; font-size: 2.4vmin; font-weight: 800; padding: .4vmin 1.4vmin; border-radius: .6vmin; background: #FF6A2B; white-space: nowrap; }
+  #low.stop em { background: #FFD23F; color: #10131A; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 9vmin; background: #0D0F14; display: flex; align-items: center; gap: 2vmin; padding: 0 2.4vmin; box-sizing: border-box; }
+  #play { width: 6vmin; height: 6vmin; border-radius: 50%; border: 0; background: #fff; color: #10131A; font-size: 2.8vmin; font-weight: 900; cursor: pointer; flex: none; }
+  #track { position: relative; flex: 1; height: 1.2vmin; border-radius: 99vmin; background: rgba(255, 255, 255, .16); cursor: pointer; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 99vmin; background: #FF6A2B; }
+  .mk { position: absolute; top: 50%; width: 2.8vmin; height: 2.8vmin; margin: -1.4vmin 0 0 -1.4vmin; border-radius: 50%; background: #FFD23F; color: #10131A; font-size: 1.7vmin; font-weight: 900; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 0 .3vmin #0D0F14; }
+  .mk.past { background: #8C96AA; }
+  #time { font-size: 2.4vmin; font-weight: 700; color: #9AA3B5; font-variant-numeric: tabular-nums; flex: none; min-width: 13vmin; text-align: right; }
+  #ed { position: absolute; left: 0; right: 0; top: 0; padding: 1.4vmin 2.4vmin; background: rgba(5, 6, 10, .92); font: 600 2.3vmin/1.5 ui-monospace, Consolas, monospace; color: #FFD23F; user-select: text; -webkit-user-select: text; display: none; word-break: break-all; z-index: 5; }
+  #ed b { color: #fff; } #ed button { font: inherit; margin-right: 1.4vmin; padding: .3vmin 1.6vmin; border-radius: .8vmin; border: 0; background: #FFD23F; color: #10131A; font-weight: 800; cursor: pointer; }
+  #msg { position: absolute; inset: 0 0 9vmin 0; display: none; align-items: center; justify-content: center; text-align: center; font-size: 3.4vmin; font-weight: 700; color: #C9D0DC; padding: 6vmin; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <video id="v" playsinline preload="metadata"></video><div id="yt"></div>
+  <div id="msg"></div><div id="ed"></div>
+  <div id="title"></div><div id="clock"></div>
+  <div id="low"><em id="lowtag"></em><span id="lowtxt"></span></div>
+  <div id="bar"><button id="play" type="button" aria-label="재생">▶</button><div id="track"><div id="fill"></div></div><div id="time">0:00</div></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var clock = function (s) { s = String(s == null ? '' : s).trim(); if (!s) return 0; return s.split(':').reduce(function (a, b) { return a * 60 + (parseFloat(b) || 0); }, 0); };
+  var fmt = function (t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+  /* "42:볼 것" · "1:02:볼 것" → 시각(초)과 한 줄 */
+  var marks = (q.get('marks') || '').split('|').filter(Boolean).map(function (m) { var p = m.match(/^\s*(\d+(?::\d{1,2})?(?:\.\d+)?)\s*[:,]?\s*(.*)$/); return p ? { t: clock(p[1]), txt: p[2] } : null; }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+  var START = clock(q.get('start')), END = clock(q.get('end')), T0 = q.get('t0') != null ? clock(q.get('t0')) : null, PAUSE = q.get('pause') !== '0', RATE = +(q.get('rate') || 1) || 1;
+  var P = null, dur = 0, nextMark = 0, lowTimer = 0, held = -1;
+  if (q.get('title')) $('title').textContent = q.get('title'); else $('title').style.display = 'none';
+  function back() { try { if (parent !== window) parent.focus(); } catch (e) { } }
+  function low(tag, txt, stop) { clearTimeout(lowTimer); $('lowtag').textContent = tag; $('lowtxt').textContent = txt; $('low').classList.toggle('stop', !!stop); $('low').classList.add('on'); if (!stop) lowTimer = setTimeout(function () { $('low').classList.remove('on'); }, 6000); }
+  function layoutMarks() {
+    var tr = $('track'); Array.prototype.slice.call(tr.querySelectorAll('.mk')).forEach(function (e) { e.remove(); });
+    var a = START, b = END || dur; if (!(b > a)) return;
+    marks.forEach(function (m, i) { if (m.t < a || m.t > b) return; var d = document.createElement('div'); d.className = 'mk'; d.textContent = i + 1; d.title = m.txt; d.style.left = ((m.t - a) / (b - a) * 100) + '%'; d.addEventListener('click', function (ev) { ev.stopPropagation(); jump(i); }); tr.appendChild(d); m.el = d; });
+  }
+  function jump(i) { held = -1; nextMark = i; P.seek(Math.max(0, marks[i].t - 2)); P.play(); back(); }
+  function tick() {
+    if (!P) return; var t = P.time(), a = START, b = END || dur;
+    $('time').textContent = fmt(t - a) + ' / ' + fmt(Math.max(0, b - a));
+    if (b > a) $('fill').style.width = Math.max(0, Math.min(100, (t - a) / (b - a) * 100)) + '%';
+    if (T0 != null) { var d = t - T0; $('clock').style.display = d >= 0 ? 'block' : 'none'; $('clock').innerHTML = '<small>' + (q.get('t0label') || '시작 후').replace(/</g, '') + '</small>+' + Math.floor(d) + '초'; }
+    marks.forEach(function (m, i) { if (m.el) m.el.classList.toggle('past', t > m.t + .3); });
+    while (nextMark < marks.length && marks[nextMark].t < t - 1.5) nextMark++;         /* 건너뛴 표시는 지나감 */
+    var m = marks[nextMark];
+    if (m && t >= m.t && !P.paused()) {
+      if (PAUSE) { held = nextMark; P.pause(); low('멈춤 ' + (nextMark + 1) + ' / ' + marks.length, m.txt || '이 장면을 봅니다', true); } else if (m.txt) low('장면 ' + (nextMark + 1), m.txt, false);
+      nextMark++;
+    }
+    if (END && t >= END && !P.paused()) P.pause();
+    $('play').textContent = P.paused() ? '▶' : '❚❚';
+  }
+  function toggle() { if (!P) return; if (P.paused()) { if (held >= 0) { held = -1; $('low').classList.remove('on'); } if (END && P.time() >= END - .2) { P.seek(START); nextMark = 0; } P.play(); } else P.pause(); back(); }
+  $('play').addEventListener('click', toggle);
+  $('track').addEventListener('click', function (ev) { if (!P) return; var r = this.getBoundingClientRect(), a = START, b = END || dur, t = a + (ev.clientX - r.left) / r.width * (b - a); held = -1; $('low').classList.remove('on'); nextMark = 0; while (nextMark < marks.length && marks[nextMark].t < t) nextMark++; P.seek(t); back(); });
+  addEventListener('keydown', function (ev) { if (ev.key === ' ' || ev.key === 'k') { ev.preventDefault(); toggle(); } });
+  /* 장면 표시 찍기 도우미 */
+  if (q.get('edit') === '1') {
+    var ed = $('ed'), got = []; PAUSE = false; ed.style.display = 'block'; $('title').style.display = 'none';
+    var put = function () { ed.innerHTML = '<button type="button" id="mk">표시 (M)</button><b>marks=</b>' + (got.length ? got.map(function (t) { return t + ':볼 것'; }).join('|') : '영상을 보다가 M 을 누르면 그 시각이 찍힙니다'); $('mk').onclick = add; };
+    var add = function () { if (!P) return; got.push(Math.round(P.time() * 10) / 10); got.sort(function (a, b) { return a - b; }); put(); };
+    addEventListener('keydown', function (ev) { if (ev.key === 'm' || ev.key === 'M') add(); }); put();
+  }
+
+  /* ----- 영상 파일 ----- */
+  function useFile(src) {
+    var v = $('v'); $('yt').style.display = 'none';
+    v.src = /^(blob:|data:|https?:)/i.test(src) ? src : new URL('../' + src, location.href).href; v.muted = q.get('muted') === '1';
+    v.addEventListener('loadedmetadata', function () { dur = v.duration || 0; v.playbackRate = RATE; if (START) v.currentTime = START; layoutMarks(); });
+    v.addEventListener('click', toggle);
+    v.addEventListener('error', function () { if (q.get('yt')) useYT(q.get('yt')); else say('영상 파일을 열지 못했습니다.<br>' + src.replace(/</g, '')); });
+    P = { time: function () { return v.currentTime; }, paused: function () { return v.paused; }, play: function () { var p = v.play(); if (p && p.catch) p.catch(function () { }); }, pause: function () { v.pause(); }, seek: function (t) { v.currentTime = t; } };
+    setInterval(tick, 120);
+  }
+  /* ----- YouTube (영상 파일이 없을 때) ----- */
+  function useYT(id) {
+    $('v').style.display = 'none'; P = null;
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = function () { say('인터넷에 연결되지 않아 YouTube 영상을 열 수 없습니다.'); }; document.head.appendChild(s);
+    window.onYouTubeIframeAPIReady = function () {
+      var pl = new YT.Player('yt', { host: 'https://www.youtube-nocookie.com', videoId: id, playerVars: { rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(START) || undefined, controls: 1, mute: q.get('muted') === '1' ? 1 : 0 },
+        events: { onReady: function () { dur = pl.getDuration() || 0; try { pl.setPlaybackRate(RATE); } catch (e) { } layoutMarks();
+          P = { time: function () { return pl.getCurrentTime() || 0; }, paused: function () { return pl.getPlayerState() !== 1; }, play: function () { pl.playVideo(); }, pause: function () { pl.pauseVideo(); }, seek: function (t) { pl.seekTo(t, true); } };
+          setInterval(function () { if (!dur) { dur = pl.getDuration() || 0; if (dur) layoutMarks(); } tick(); }, 150); } } });
+    };
+  }
+  function say(html) { $('msg').style.display = 'flex'; $('msg').innerHTML = html; }
+  if (q.get('src')) useFile(q.get('src')); else if (q.get('yt')) useYT(q.get('yt')); else say('주소에 src=영상 파일 또는 yt=YouTube 영상 ID 를 넣으세요.');
+})();
+</script>
+</body>
+</html>

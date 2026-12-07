@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대피 모의</title>
+<style>
+  /* 같은 층, 같은 인원이 대피하는 모습을 두 경우로 나란히 보여 주는 개념 그림입니다 (실제 측정값이 아님).
+     왼쪽: 유도 없이 모두가 평소 다니던 큰 출입구로 몰림 · 오른쪽: 유도원이 두 출구로 나눠 보냄.
+     주소 옵션: ?n=60(한쪽 인원) &la=왼쪽 이름 &lb=오른쪽 이름 &speed=1 &seed=7 &autostart=1 &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0D0F14; }
+  body { font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #E6E9F0; user-select: none; cursor: pointer; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #note { position: absolute; left: 0; right: 0; bottom: 1.2vmin; text-align: center; font-size: 2.1vmin; color: #9AA3B5; }
+  #hint { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); white-space: nowrap; padding: 1.2vmin 3vmin; border-radius: 99vmin; background: rgba(8, 10, 16, .82); border: .25vmin solid rgba(255, 255, 255, .28); font-size: 3.4vmin; font-weight: 800; pointer-events: none; transition: opacity .4s; }
+  .run #hint { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hint">화면을 누르면 대피가 시작됩니다</div>
+<div id="note">개념을 보여 주는 모의 그림입니다. 숫자는 실제 측정값이 아닙니다.</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), cv = document.getElementById('cv'), g = cv.getContext('2d');
+  var N = Math.max(10, Math.min(140, +(q.get('n') || 60))), SPEED = Math.max(.3, Math.min(4, +(q.get('speed') || 1)));
+  var LA = q.get('la') || '유도 없음: 다니던 문으로 몰림', LB = q.get('lb') || '유도 있음: 두 출구로 나눔';
+  var seed = +(q.get('seed') || 7), rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  /* 방 하나: 가로 100 · 세로 60 (가상 단위). 출구 A = 왼쪽 벽 가운데(주 출입구), 출구 B = 오른쪽 벽 아래(비상구). 불 = 위쪽 가운데 */
+  var RW = 100, RH = 60, EXA = { x: 0, y: 30 }, EXB = { x: 100, y: 48 }, FIRE = { x: 62, y: 6 }, DOOR = 3.2, R = 1.05;
+  var start = []; for (var i = 0; i < N; i++) start.push({ x: 8 + rnd() * 84, y: 14 + rnd() * 40, v: .85 + rnd() * .3, lag: rnd() });
+  function makeRoom(guided) {
+    return { guided: guided, t: 0, out: 0, done: 0, P: start.map(function (s) {
+      /* 유도 없음: 모두 주 출입구로, 상황을 알아차리기까지 0~6초 머뭇거림. 유도 있음: 가까운 출구로, 1초 안에 출발 */
+      var toB = guided && (Math.hypot(s.x - EXB.x, s.y - EXB.y) < Math.hypot(s.x - EXA.x, s.y - EXA.y) * 1.05);
+      return { x: s.x, y: s.y, v: s.v, wait: guided ? s.lag * 1 : 1 + s.lag * 5, ex: toB ? EXB : EXA, gone: false };
+    }) };
+  }
+  var rooms, on = false, lastT = 0, smoke = 0;
+  function reset() { seed = +(q.get('seed') || 7); rooms = [makeRoom(false), makeRoom(true)]; smoke = 0; }
+  function step(room, dt) {
+    room.t += dt; var P = room.P, i, j, a, b;
+    for (i = 0; i < P.length; i++) {
+      a = P[i]; if (a.gone || room.t < a.wait) continue;
+      var dx = a.ex.x - a.x, dy = a.ex.y - a.y, d = Math.hypot(dx, dy) || 1, sp = 9 * a.v * dt;
+      a.x += dx / d * sp; a.y += dy / d * sp;
+    }
+    /* 서로 밀어내기: 문 앞에 사람이 몰리면 줄이 생겨 한 번에 조금씩만 빠져나감 */
+    for (var k = 0; k < 2; k++) for (i = 0; i < P.length; i++) { a = P[i]; if (a.gone) continue;
+      for (j = i + 1; j < P.length; j++) { b = P[j]; if (b.gone) continue;
+        var ex = b.x - a.x, ey = b.y - a.y, dd = Math.hypot(ex, ey) || .01, ov = R * 2 - dd;
+        if (ov > 0) { ex /= dd; ey /= dd; a.x -= ex * ov / 2; a.y -= ey * ov / 2; b.x += ex * ov / 2; b.y += ey * ov / 2; } }
+      /* 벽: 문 너비 안쪽에서만 밖으로 나갈 수 있음 */
+      var inA = Math.abs(a.y - EXA.y) < DOOR, inB = Math.abs(a.y - EXB.y) < DOOR;
+      if (a.x < R && !(a.ex === EXA && inA)) a.x = R; if (a.x > RW - R && !(a.ex === EXB && inB)) a.x = RW - R;
+      a.y = Math.max(R, Math.min(RH - R, a.y));
+      if (a.x <= .2 || a.x >= RW - .2) { a.gone = true; room.out++; if (room.out === P.length) room.done = room.t; }
+    }
+  }
+  function drawRoom(room, ox, oy, s, label) {
+    var w = RW * s, h = RH * s;
+    g.fillStyle = '#171B24'; g.fillRect(ox, oy, w, h);
+    /* 연기: 불에서 퍼져 나옴 */
+    var sm = g.createRadialGradient(ox + FIRE.x * s, oy + FIRE.y * s, 0, ox + FIRE.x * s, oy + FIRE.y * s, (20 + smoke * 9) * s);
+    sm.addColorStop(0, 'rgba(70,70,76,' + Math.min(.85, .25 + smoke * .05) + ')'); sm.addColorStop(1, 'rgba(70,70,76,0)');
+    g.save(); g.beginPath(); g.rect(ox, oy, w, h); g.clip(); g.fillStyle = sm; g.fillRect(ox, oy, w, h); g.restore();
+    g.strokeStyle = '#5A6478'; g.lineWidth = Math.max(2, s * .7); g.strokeRect(ox, oy, w, h);
+    /* 출구 */
+    g.strokeStyle = '#2FD27A'; g.lineWidth = Math.max(4, s * 1.4);
+    g.beginPath(); g.moveTo(ox, oy + (EXA.y - DOOR) * s); g.lineTo(ox, oy + (EXA.y + DOOR) * s); g.moveTo(ox + w, oy + (EXB.y - DOOR) * s); g.lineTo(ox + w, oy + (EXB.y + DOOR) * s); g.stroke();
+    g.fillStyle = '#2FD27A'; g.font = '700 ' + (s * 2.6) + 'px sans-serif'; g.textBaseline = 'middle';
+    g.textAlign = 'left'; g.fillText('주 출입구', ox + s * 1.6, oy + (EXA.y - DOOR - 2.4) * s); g.textAlign = 'right'; g.fillText('비상구', ox + w - s * 1.6, oy + (EXB.y - DOOR - 2.4) * s);
+    /* 불 */
+    var fl = 3.2 + Math.sin(performance.now() / 130) * .5; g.fillStyle = '#FF6A2B'; g.beginPath(); g.arc(ox + FIRE.x * s, oy + FIRE.y * s, fl * s, 0, 7); g.fill();
+    g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(ox + FIRE.x * s, oy + FIRE.y * s, fl * s * .5, 0, 7); g.fill();
+    /* 유도원 (오른쪽 방만): 방 가운데에서 두 쪽으로 가리킴 */
+    if (room.guided) { g.fillStyle = '#FFD23F'; g.beginPath(); g.arc(ox + 50 * s, oy + 34 * s, R * 1.5 * s, 0, 7); g.fill(); g.font = '800 ' + (s * 2.4) + 'px sans-serif'; g.textAlign = 'center'; g.fillText('유도원', ox + 50 * s, oy + 38.4 * s); }
+    /* 사람 */
+    room.P.forEach(function (p) { if (p.gone) return; g.fillStyle = room.t < p.wait ? '#8C96AA' : '#EAF0FF'; g.beginPath(); g.arc(ox + p.x * s, oy + p.y * s, R * s * .86, 0, 7); g.fill(); });
+    /* 제목 · 숫자 */
+    g.textAlign = 'left'; g.fillStyle = room.guided ? '#FFB020' : '#C9D0DC'; g.font = '800 ' + (s * 3.5) + 'px sans-serif'; g.fillText(label, ox, oy - s * 3.4);
+    var left = room.P.length - room.out, tt = (room.done || room.t).toFixed(0);
+    g.font = '800 ' + (s * 6) + 'px sans-serif'; g.fillStyle = '#fff'; g.fillText('남은 사람 ' + left + '명', ox, oy + h + s * 5.4);
+    g.textAlign = 'right'; g.fillStyle = room.done ? '#2FD27A' : '#9AA3B5'; g.fillText((room.done ? '모두 대피 ' : '') + tt + '초', ox + w, oy + h + s * 5.4);
+  }
+  function draw() {
+    var dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var s = Math.min((W * .94 - W * .05) / 2 / RW, H * .66 / RH), gap = W * .05, tw = RW * s * 2 + gap, ox = (W - tw) / 2, oy = (H - RH * s) / 2 - s * 1;
+    drawRoom(rooms[0], ox, oy, s, LA); drawRoom(rooms[1], ox + RW * s + gap, oy, s, LB);
+  }
+  function loop(now) {
+    var dt = Math.min(.05, (now - lastT) / 1000) * SPEED; lastT = now;
+    if (on) { rooms.forEach(function (r) { if (!r.done) for (var i = 0; i < 2; i++) step(r, dt / 2); }); smoke += dt; if (rooms[0].done && rooms[1].done) on = false; }
+    draw(); requestAnimationFrame(loop);
+  }
+  reset();
+  if (q.get('still') === '1') { document.body.classList.add('run'); for (var i = 0; i < 520; i++) { rooms.forEach(function (r) { if (!r.done) step(r, .025); }); smoke += .025; } draw(); return; }
+  addEventListener('click', function () {
+    if (!on && (rooms[0].t > 0)) { reset(); document.body.classList.remove('run'); } else if (!on) { on = true; document.body.classList.add('run'); } else { on = false; }
+    try { if (parent !== window) parent.focus(); } catch (e) { }
+  });
+  if (q.get('autostart') === '1') setTimeout(function () { on = true; document.body.classList.add('run'); }, 900);
+  lastT = performance.now(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가슴압박 박자 연습</title>
+<style>
+  /* 교안에 넣어 쓰는 가슴압박 박자 연습 화면: 분당 110회로 30회 압박, 인공호흡 2회, 반복 */
+  html, body { margin: 0; height: 100%; }
+  body { background: #FDEDE9; color: #121826; font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; cursor: pointer; user-select: none;
+    box-sizing: border-box; border: 0.5vw solid #C4321A; border-radius: 2vw; overflow: hidden; }
+  .label { font-size: 5.2vw; font-weight: 700; color: #C4321A; }
+  .ring { width: 46vw; height: 46vw; max-height: 46vh; max-width: 46vh; border-radius: 50%; background: #fff; border: 1.2vw solid #C4321A;
+    display: flex; align-items: center; justify-content: center; transition: transform .09s ease-out, background .09s; }
+  .ring.hit { transform: scale(1.12); background: #C4321A; }
+  .ring.hit .num { color: #fff; }
+  .ring.breath { border-color: #0E7C70; }
+  .ring.breath.hit { background: #0E7C70; }
+  .num { font-size: 17vw; font-weight: 800; line-height: 1; color: #C4321A; font-variant-numeric: tabular-nums; }
+  .ring.breath .num { font-size: 7vw; color: #0E7C70; }
+  .ring.breath.hit .num { color: #fff; }
+  .phase { font-size: 5.6vw; font-weight: 700; min-height: 1.3em; }
+  .hint { font-size: 4vw; color: #566070; }
+  button { font: inherit; font-size: 4.6vw; font-weight: 700; padding: 1.6vw 6vw; border-radius: 99vw; border: 0; background: #121826; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="label">가슴압박 박자 연습</div>
+  <div class="ring" id="ring"><div class="num" id="num">30:2</div></div>
+  <div class="phase" id="phase">분당 110회</div>
+  <button id="btn" type="button">시작</button>
+  <div class="hint">화면을 누르면 시작하고, 다시 누르면 멈춥니다</div>
+<script>
+(function () {
+  /* 주소 옵션: ?bpm=110 (분당 100~120) &ratio=30 (둘이서 소아 · 영아를 할 때는 15) */
+  var Q = new URLSearchParams(location.search);
+  var BPM = Math.max(80, Math.min(140, +Q.get('bpm') || 110)), BEAT = 60000 / BPM, COMP = +Q.get('ratio') === 15 ? 15 : 30, BREATH_MS = 2000, BREATHS = 2;
+  var IDLE = COMP + ':2', RATE = '분당 ' + BPM + '회';
+  var ring = document.getElementById('ring'), num = document.getElementById('num'), phase = document.getElementById('phase'), btn = document.getElementById('btn');
+  var ctx = null, timer = 0, on = false, cycle = 0;
+
+  var SOUND = Q.get('sound') || 'beep', VOL = Math.max(0, Math.min(2, Q.get('vol') == null ? 1 : +Q.get('vol') || 0)); // sound=beep|tick|off, vol=0~2
+  var CUES = ['팔을 곧게', '체중을 실어 깊게', '완전히 올라오게', '멈추지 말고']; // 압박 다섯 번마다 바뀌는 안내 (cue=0 이면 끔)
+  function beep(freq, len, vol) {
+    if (SOUND === 'off' || !VOL) return; vol *= VOL; if (SOUND === 'tick') { freq = 1800; len = 0.025; }
+    try {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+      o.frequency.value = freq; o.type = 'sine';
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len);
+    } catch (e) { /* 소리를 낼 수 없는 환경이면 화면만 움직임 */ }
+  }
+  function flash() { ring.classList.add('hit'); setTimeout(function () { ring.classList.remove('hit'); }, 110); }
+
+  /* 한 주기: 압박 30회(박자마다) → 인공호흡 2회 → 다시 압박. 시각은 시작 시각 기준으로 계산해 밀리지 않게 한다 */
+  function run() {
+    var start = performance.now(), i = 0, total = COMP + BREATHS;
+    cycle++;
+    function at(k) { return k <= COMP ? k * BEAT : COMP * BEAT + (k - COMP) * BREATH_MS; }
+    function step() {
+      if (!on) return;
+      if (i < COMP) {
+        ring.classList.remove('breath'); num.textContent = String(i + 1); phase.textContent = '가슴압박 ' + (i + 1) + ' / ' + COMP + (Q.get('cue') === '0' ? '' : ' · ' + CUES[Math.floor(i / 5) % CUES.length]) + (cycle > 1 ? ' · ' + cycle + '번째 주기' : '');
+        beep((i + 1) % 10 === 0 ? 1320 : 880, 0.07, 0.5); flash();
+      } else if (i < total) {
+        ring.classList.add('breath'); num.textContent = '인공호흡 ' + (i - COMP + 1); phase.textContent = '가슴이 올라오는지 봅니다';
+        beep(440, 0.5, 0.25); flash();
+      } else { run(); return; }
+      i++;
+      timer = setTimeout(step, Math.max(0, start + at(i) - performance.now()));
+    }
+    step();
+  }
+  function toggle() {
+    on = !on; clearTimeout(timer);
+    if (on) { btn.textContent = '멈춤'; run(); }
+    else { btn.textContent = '시작'; ring.classList.remove('breath', 'hit'); num.textContent = IDLE; phase.textContent = RATE; }
+    /* 누른 뒤에도 방향키로 장을 넘길 수 있게 초점을 교안 화면으로 돌려준다 */
+    try { if (window.parent && window.parent !== window) window.parent.focus(); } catch (e) { }
+  }
+  num.textContent = IDLE; phase.textContent = RATE;
+  document.body.addEventListener('click', toggle);
+})();
+</script>
+</body>
+</html>

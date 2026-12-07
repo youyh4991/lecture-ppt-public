@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수업 도구 · RyuPT</title>
+<style>
+  /* 수업 도구 모음 — 교안에 삽입해 발표 화면에서 눌러 쓴다.  fx/class.html?tool=이름
+     standby 대기 화면 (title, at=14:00)   roster 이름 뽑기 · 조 편성 (명단은 이 기기에만 보관)
+     poll 손들기 집계 (q, opts=가|나|다)    score 조별 점수판 (teams=1조|2조|3조)
+     switch 2분 교대 타이머 (sec=120)       aed 제세동기 순서 맞추기
+     check 실습 평가표 (title, items=가|나|다) — 이름을 적고 [기록] 하면 사람별 결과가 이 기기에 남음
+     case 상황 훈련 (s=상황::*맞는 선택=>결과::틀린 선택=>결과;;다음 상황::…)
+     공통: dark=1 (어두운 바탕) */
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; background: #fff; color: #121826; display: flex; align-items: center; justify-content: center; font-size: clamp(14px, 4.4vmin, 64px); /* 슬라이드 안에 넣으면 장과 함께 줄어들므로 넉넉하게 */ overflow: hidden; }
+  body.dark { background: #0B0E16; color: #fff; }
+  .wrap { width: 92%; max-height: 94%; display: flex; flex-direction: column; gap: .7em; align-items: center; text-align: center; }
+  h1 { font-size: 1.7em; margin: 0; letter-spacing: -.02em; } .sub { opacity: .65; font-size: .9em; }
+  button { font: inherit; font-weight: 700; cursor: pointer; border: 0; border-radius: .6em; padding: .5em 1em; background: #121826; color: #fff; }
+  body.dark button { background: #2A3245; } button.acc { background: #C4321A; } button.ghost { background: transparent; color: inherit; border: 2px solid currentColor; opacity: .7; }
+  button:disabled { opacity: .35; cursor: default; }
+  .big { font-size: 5em; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .row { display: flex; gap: .5em; flex-wrap: wrap; justify-content: center; align-items: center; }
+  textarea, input { font: inherit; padding: .4em .6em; border-radius: .5em; border: 2px solid #C9CFDA; background: transparent; color: inherit; }
+  .bars { width: 100%; display: flex; flex-direction: column; gap: .5em; }
+  .bar { display: grid; grid-template-columns: 7em 1fr 6.5em; gap: .5em; align-items: center; text-align: left; }
+  .bar i { display: block; height: 1.7em; border-radius: .4em; background: #C4321A; min-width: 4px; transition: width .35s; }
+  .bar b { font-variant-numeric: tabular-nums; } .bar .pm { display: flex; gap: .25em; } .bar .pm button { padding: .2em .65em; }
+  .cards { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; }
+  .card { border: 2px solid #C9CFDA; border-radius: .7em; padding: .5em .8em; min-width: 7em; text-align: left; }
+  body.dark .card, body.dark textarea, body.dark input { border-color: #2A3245; }
+  .card h3 { margin: 0 0 .2em; font-size: .9em; color: #C4321A; } .card div { font-size: .85em; line-height: 1.5; }
+  .steps { display: flex; flex-direction: column; gap: .45em; width: min(100%, 26em); }
+  .steps button { text-align: left; padding: .6em .9em; } .steps button.ok { background: #0E7C70; } .steps button.no { background: #C4321A; animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .chk { width: min(100%, 30em); display: flex; flex-direction: column; gap: .3em; text-align: left; max-height: 62vh; overflow: auto; }
+  .chk label { display: flex; gap: .6em; align-items: center; padding: .4em .7em; border-radius: .5em; border: 2px solid #C9CFDA; cursor: pointer; }
+  body.dark .chk label { border-color: #2A3245; } .chk input { width: 1.2em; height: 1.2em; } .chk label.on { border-color: #0E7C70; background: rgba(14,124,112,.12); }
+  .flash { animation: fl 1s 3; } @keyframes fl { 50% { background: #C4321A; color: #fff; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="w"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), tool = q.get('tool') || 'standby', w = document.getElementById('w');
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var list = function (k, d) { var v = (q.get(k) || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean); return v.length ? v : d; };
+  var p2 = function (n) { return String(n).padStart(2, '0'); };
+  var beep = function (f, ms) { try { var A = window.AudioContext || window.webkitAudioContext, a = beep.a || (beep.a = new A()), o = a.createOscillator(), g = a.createGain(); o.frequency.value = f || 880; g.gain.value = .15; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + (ms || 300) / 1000); } catch (e) { } };
+  var shuffle = function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+
+  if (tool === 'standby') { // 수업 시작 전 대기 화면
+    var at = /^(\d{1,2}):(\d{2})$/.exec(q.get('at') || '');
+    w.innerHTML = '<div class="sub">곧 시작합니다</div><h1>' + esc(q.get('title') || '강의') + '</h1><div class="big" id="clk"></div><div class="sub" id="left"></div>';
+    var tick = function () {
+      var n = new Date(); document.getElementById('clk').textContent = p2(n.getHours()) + ':' + p2(n.getMinutes()) + ':' + p2(n.getSeconds());
+      if (at) { var t = new Date(n); t.setHours(+at[1], +at[2], 0, 0); var s = Math.round((t - n) / 1000); document.getElementById('left').textContent = s > 0 ? '시작 ' + at[0] + ' · ' + (s >= 3600 ? Math.floor(s / 3600) + '시간 ' + Math.floor(s % 3600 / 60) + '분 남음' : Math.floor(s / 60) + '분 ' + p2(s % 60) + '초 남음') : '시작 시각 ' + at[0] + ' 이 되었습니다'; }
+    }; tick(); setInterval(tick, 1000);
+  }
+
+  else if (tool === 'roster') { // 이름 뽑기 · 조 편성
+    var KEY = 'ryu:roster' + (q.get('class') ? ':' + q.get('class') : ''), names = []; // class=반 이름 을 붙이면 반마다 따로 보관 try { names = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { }
+    var used = [];
+    var paint = function (edit) {
+      if (edit || !names.length) {
+        w.innerHTML = '<h1>명단 넣기</h1><div class="sub">한 줄에 한 명. 이 기기에만 보관되고 교안 파일에는 들어가지 않습니다.</div><textarea id="ta" rows="9" style="width:min(100%,22em)">' + esc(names.join('\n')) + '</textarea><div class="row"><button class="acc" id="ok">저장</button></div>';
+        document.getElementById('ok').onclick = function () { names = document.getElementById('ta').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); try { localStorage.setItem(KEY, JSON.stringify(names)); } catch (e) { } used = []; paint(); };
+        return;
+      }
+      w.innerHTML = '<div class="sub">' + (q.get('class') ? esc(q.get('class')) + ' · ' : '') + names.length + '명 · 남은 사람 <span id="rem"></span>명</div><div class="big" id="who" style="font-size:3.6em">?</div><div class="row"><button class="acc" id="pick">이름 뽑기</button><button id="grp">조 편성</button><input id="gn" type="number" min="2" max="20" value="4" style="width:3.4em" aria-label="한 조 인원">명씩<button class="ghost" id="ed">명단 고치기</button></div><div class="cards" id="out"></div>';
+      var rem = function () { document.getElementById('rem').textContent = names.length - used.length; }; rem();
+      document.getElementById('pick').onclick = function () {
+        if (used.length >= names.length) used = [];
+        var pool = names.filter(function (n) { return used.indexOf(n) < 0; }), who = document.getElementById('who'), k = 0;
+        var iv = setInterval(function () { who.textContent = pool[Math.floor(Math.random() * pool.length)]; if (++k > 14) { clearInterval(iv); var n = pool[Math.floor(Math.random() * pool.length)]; who.textContent = n; used.push(n); rem(); beep(880, 200); } }, 70);
+      };
+      document.getElementById('grp').onclick = function () {
+        var n = Math.max(2, +document.getElementById('gn').value || 4), s = shuffle(names), g = []; for (var i = 0; i < s.length; i += n) g.push(s.slice(i, i + n));
+        if (g.length > 1 && g[g.length - 1].length === 1) g[g.length - 2].push(g.pop()[0]); // 혼자 남는 조가 없게
+        document.getElementById('out').innerHTML = g.map(function (m, i) { return '<div class="card"><h3>' + (i + 1) + '조</h3><div>' + m.map(esc).join('<br>') + '</div></div>'; }).join('');
+      };
+      document.getElementById('ed').onclick = function () { paint(true); };
+    }; paint();
+  }
+
+  else if (tool === 'poll' || tool === 'score') { // 손들기 집계 · 조별 점수판
+    var isPoll = tool === 'poll', opts = isPoll ? list('opts', ['1번', '2번', '3번', '4번']) : list('teams', ['1조', '2조', '3조', '4조']), v = opts.map(function () { return 0; });
+    /* 센 숫자는 이 기기에 남겨, 다른 장에 갔다 와도 그대로 ([0 으로] 를 누르면 지움) */
+    var PK = 'ryu:count:' + tool + ':' + (q.get('q') || '') + ':' + opts.join('|'); try { var sv = JSON.parse(localStorage.getItem(PK) || 'null'); if (sv && sv.length === v.length) v = sv; } catch (e) { }
+    w.innerHTML = '<h1>' + esc(q.get('q') || (isPoll ? '손을 들어 주세요' : '점수판')) + '</h1><div class="bars" id="bars"></div><div class="row"><span class="sub" id="sum"></span><button class="ghost" id="rst">0 으로</button></div>';
+    var draw = function () {
+      var mx = Math.max.apply(null, v.concat([1])), tot = v.reduce(function (a, b) { return a + b; }, 0);
+      document.getElementById('bars').innerHTML = opts.map(function (o, i) { return '<div class="bar"><span>' + esc(o) + '</span><i style="width:' + (v[i] / mx * 100) + '%"></i><span class="pm"><b style="min-width:2em;text-align:right">' + v[i] + '</b><button data-i="' + i + '" data-d="-1">−</button><button class="acc" data-i="' + i + '" data-d="1">+</button></span></div>'; }).join('');
+      try { localStorage.setItem(PK, JSON.stringify(v)); } catch (e) { }
+      document.getElementById('sum').textContent = isPoll ? '모두 ' + tot + '명' + (tot ? ' · ' + opts.map(function (o, i) { return Math.round(v[i] / tot * 100) + '%'; }).join(' / ') : '') : '';
+    }; draw();
+    w.addEventListener('click', function (ev) { var b = ev.target.closest('[data-i]'); if (b) { var i = +b.dataset.i; v[i] = Math.max(0, v[i] + (+b.dataset.d)); draw(); } else if (ev.target.id === 'rst') { v = v.map(function () { return 0; }); draw(); } });
+  }
+
+  else if (tool === 'switch') { // 압박자 교대 타이머
+    var SEC = Math.max(10, Math.min(600, +q.get('sec') || 120)), left = SEC, run = false, rounds = 0, iv2 = null;
+    w.innerHTML = '<div class="sub">교대까지</div><div class="big" id="t"></div><div class="sub" id="r">교대 0번</div><div class="row"><button class="acc" id="go">시작</button><button class="ghost" id="re">처음으로</button></div>';
+    var show = function () { document.getElementById('t').textContent = Math.floor(left / 60) + ':' + p2(left % 60); document.getElementById('r').textContent = '교대 ' + rounds + '번'; };
+    show();
+    document.getElementById('go').onclick = function () {
+      run = !run; this.textContent = run ? '멈춤' : '계속'; beep(660, 80);
+      clearInterval(iv2); if (run) iv2 = setInterval(function () {
+        left--; if (left <= 5 && left > 0) beep(660, 90);
+        if (left <= 0) { rounds++; left = SEC; beep(990, 700); document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); }
+        show();
+      }, 1000);
+    };
+    document.getElementById('re').onclick = function () { clearInterval(iv2); run = false; left = SEC; rounds = 0; document.getElementById('go').textContent = '시작'; show(); };
+  }
+
+  else if (tool === 'aed') { // 순서 맞추기
+    var STEPS = list('steps', ['전원을 켠다', '패드를 붙인다', '분석 중에는 모두 물러난다', '충격이 필요하면 단추를 누른다', '바로 가슴압박을 다시 시작한다']);
+    var start = function () {
+      var next = 0, miss = 0;
+      w.innerHTML = '<h1>' + esc(q.get('title') || '자동심장충격기, 순서대로 누르세요') + '</h1><div class="steps" id="st">' + shuffle(STEPS.map(function (s, i) { return [s, i]; })).map(function (x) { return '<button data-k="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div><div class="sub" id="msg">첫 번째부터 차례로</div>';
+      document.getElementById('st').onclick = function (ev) {
+        var b = ev.target.closest('button'); if (!b || b.disabled) return;
+        if (+b.dataset.k === next) { next++; b.classList.remove('no'); b.classList.add('ok'); b.disabled = true; b.textContent = next + '. ' + b.textContent; beep(880, 120);
+          if (next === STEPS.length) { document.getElementById('msg').innerHTML = '모두 맞았습니다' + (miss ? ' (틀린 횟수 ' + miss + ')' : ' (한 번에!)') + ' &nbsp;<button class="ghost" id="again">다시</button>'; document.getElementById('again').onclick = start; } }
+        else { miss++; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); beep(220, 200); document.getElementById('msg').textContent = '순서가 아닙니다. 다시 생각해 보세요'; }
+      };
+    }; start();
+  }
+
+  else if (tool === 'check') { // 실습 평가표
+    var ITEMS = list('items', ['반응을 확인했다', '도움을 요청하고 119 신고 · 자동심장충격기를 부탁했다', '호흡을 10초 안에 확인했다', '가슴압박 위치가 맞다', '압박 속도가 분당 100~120회다', '압박 깊이가 충분하다', '압박 뒤 가슴이 완전히 올라오게 했다', '압박을 멈춘 시간이 짧다', '자동심장충격기를 도착 즉시 썼다', '충격 뒤 바로 가슴압박을 다시 했다']);
+    w.innerHTML = '<h1>' + esc(q.get('title') || '실습 평가표') + '</h1><div class="chk" id="ck">' + ITEMS.map(function (t) { return '<label><input type="checkbox"><span>' + esc(t) + '</span></label>'; }).join('') + '</div><div class="row"><b id="sc" style="font-size:1.4em"></b><input id="nm" placeholder="이름" style="width:6em"><button class="acc" id="sv">기록</button><button class="ghost" id="cl">지우기</button><button class="ghost" id="ls">기록 보기</button></div><div id="rec" style="font-size:.8em;max-height:30vh;overflow:auto;width:min(100%,30em);text-align:left"></div>';
+    var sc = function () { var c = w.querySelectorAll('input:checked').length; document.getElementById('sc').textContent = c + ' / ' + ITEMS.length + ' (' + Math.round(c / ITEMS.length * 100) + '점)'; w.querySelectorAll('label').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); }); };
+    sc(); w.addEventListener('change', sc);
+    document.getElementById('cl').onclick = function () { w.querySelectorAll('.chk input').forEach(function (i) { i.checked = false; }); document.getElementById('nm').value = ''; sc(); };
+    /* 사람별 기록: 이 기기에만 남음 (교안 파일 · 저장소에는 들어가지 않음) */
+    var RK = 'ryu:check:' + (q.get('title') || ''), recs = function () { try { return JSON.parse(localStorage.getItem(RK) || '[]'); } catch (e) { return []; } };
+    var showRec = function () { var r = recs(), el = document.getElementById('rec'); el.innerHTML = r.length ? r.map(function (x) { return '<div>' + esc(x.n) + ' — ' + x.c + ' / ' + x.t + ' (' + Math.round(x.c / x.t * 100) + '점)' + (x.miss.length ? ' · 빠진 것: ' + x.miss.map(esc).join(', ') : '') + '</div>'; }).join('') + '<div class="row" style="margin-top:.4em"><button class="ghost" id="cp">복사</button><button class="ghost" id="rm">기록 모두 지우기</button></div>' : '<div class="sub">기록이 없습니다</div>';
+      var cp = document.getElementById('cp'); if (cp) cp.onclick = function () { var t = r.map(function (x) { return x.n + '\t' + x.c + '/' + x.t + '\t' + x.miss.join(', '); }).join('\n'); try { navigator.clipboard.writeText(t); cp.textContent = '복사했습니다'; } catch (e) { } };
+      var rm = document.getElementById('rm'); if (rm) rm.onclick = function () { if (confirm('이 평가표의 기록을 모두 지울까요?')) { localStorage.removeItem(RK); showRec(); } }; };
+    document.getElementById('sv').onclick = function () { var n = document.getElementById('nm').value.trim(); if (!n) { document.getElementById('nm').focus(); return; } var miss = []; w.querySelectorAll('.chk label').forEach(function (l) { if (!l.querySelector('input').checked) miss.push(l.textContent.trim()); }); var r = recs(); r.push({ n: n, c: ITEMS.length - miss.length, t: ITEMS.length, miss: miss, at: Date.now() }); try { localStorage.setItem(RK, JSON.stringify(r)); } catch (e) { } document.getElementById('cl').click(); showRec(); };
+    document.getElementById('ls').onclick = showRec;
+  }
+  else if (tool === 'case') { // 상황 훈련: s=상황::*맞는 선택=>결과::틀린 선택=>결과;;다음 상황::…
+    var raw = q.get('s') || '식당에서 옆 사람이 갑자기 목을 잡고 말을 못 합니다. 가장 먼저 할 일은?::*기침할 수 있는지 묻고 119 신고를 부탁한다=>맞습니다. 말이나 기침을 못 하면 심한 막힘입니다.::물을 마시게 한다=>아닙니다. 삼킬 수 없고 더 막힐 수 있습니다.::눕히고 기다린다=>아닙니다. 지체하면 의식을 잃습니다.';
+    var steps = raw.split(';;').map(function (b) { var p = b.split('::'); return { t: p[0], o: p.slice(1).map(function (x) { var k = x.split('=>'); return { ok: k[0].charAt(0) === '*', t: k[0].replace(/^\*/, ''), r: k[1] || '' }; }) }; }), si = 0, miss = 0;
+    var showStep = function () {
+      var st = steps[si];
+      w.innerHTML = '<div class="sub">상황 ' + (si + 1) + ' / ' + steps.length + '</div><h1 style="font-size:1.35em;line-height:1.4">' + esc(st.t) + '</h1><div class="steps" id="st" style="width:min(100%,30em)">' + shuffle(st.o.map(function (o, i) { return [o, i]; })).map(function (x) { return '<button data-i="' + x[1] + '">' + esc(x[0].t) + '</button>'; }).join('') + '</div><div id="msg" style="min-height:3em;line-height:1.5"></div>';
+      document.getElementById('st').onclick = function (ev) {
+        var b = ev.target.closest('button'); if (!b || b.disabled) return; var o = st.o[+b.dataset.i], m = document.getElementById('msg');
+        if (o.ok) { b.classList.add('ok'); beep(880, 150); w.querySelectorAll('#st button').forEach(function (x) { x.disabled = true; }); m.innerHTML = esc(o.r) + ' &nbsp;<button class="acc" id="nx">' + (si + 1 < steps.length ? '다음 상황' : '처음부터') + '</button>'; document.getElementById('nx').onclick = function () { if (si + 1 < steps.length) si++; else { si = 0; miss = 0; } showStep(); }; if (si + 1 === steps.length) m.innerHTML += '<div class="sub">틀린 횟수 ' + miss + '</div>'; }
+        else { miss++; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); b.disabled = true; beep(220, 200); m.textContent = o.r || '다시 생각해 보세요'; }
+      };
+    }; showStep();
+  }
+  else w.textContent = '없는 도구입니다: ' + tool;
+})();
+</script>
+</body>
+</html>

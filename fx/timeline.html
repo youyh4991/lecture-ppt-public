@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사고 경과</title>
+<style>
+  /* 사고나 훈련의 경과를 시간 순서로 한 칸씩 여는 띠. 화면을 누를 때마다 다음 칸이 열리고, 열린 칸까지 선이 자랍니다.
+     주소 옵션: ?items=시각::내용|시각::내용|…  (내용 앞에 ! 를 붙이면 붉게 강조)
+       &title=맨 위 한 줄 &dark=1 &auto=3(몇 초마다 스스로 열림) &all=1(처음부터 모두 열림) &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { --bg: #F4F5F7; --fg: #121826; --mut: #566070; --line: #D5DAE2; --acc: #C4321A; --card: #fff; background: var(--bg); color: var(--fg);
+    font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; user-select: none; cursor: pointer; display: flex; flex-direction: column; justify-content: center; }
+  body.dark { --bg: #0D0F14; --fg: #fff; --mut: #9AA3B5; --line: #2A3140; --acc: #FF6A2B; --card: #171B24; }
+  h1 { margin: 0 6vmin 3vmin; font-size: 4.4vmin; font-weight: 800; letter-spacing: -.01em; }
+  #row { position: relative; display: flex; gap: 2vmin; padding: 0 6vmin; align-items: stretch; }
+  #rail { position: absolute; left: 6vmin; right: 6vmin; top: 5.6vmin; height: .6vmin; border-radius: 99vmin; background: var(--line); }
+  #grow { height: 100%; width: 0; border-radius: 99vmin; background: var(--acc); transition: width .7s cubic-bezier(.3, .1, .2, 1); }
+  .it { flex: 1; min-width: 0; position: relative; padding-top: 9.4vmin; opacity: .18; transform: translateY(2vmin); transition: opacity .6s, transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .it.on { opacity: 1; transform: none; }
+  .it::before { content: ""; position: absolute; left: 0; top: 4.3vmin; width: 3.2vmin; height: 3.2vmin; border-radius: 50%; background: var(--bg); border: .6vmin solid var(--line); box-sizing: border-box; transition: border-color .4s, background .4s; }
+  .it.on::before { border-color: var(--acc); background: var(--acc); }
+  .it.now::after { content: ""; position: absolute; left: -1vmin; top: 3.3vmin; width: 5.2vmin; height: 5.2vmin; border-radius: 50%; border: .4vmin solid var(--acc); animation: ring 1.5s ease-out infinite; box-sizing: border-box; }
+  @keyframes ring { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  .t { position: absolute; left: 0; top: 0; font-size: 3.4vmin; font-weight: 900; color: var(--acc); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .c { background: var(--card); border-radius: 1.8vmin; padding: 2.2vmin 2.4vmin; font-size: 3.1vmin; font-weight: 700; line-height: 1.4; box-shadow: 0 .6vmin 2vmin rgba(0, 0, 0, .12); word-break: keep-all; min-height: 16vmin; box-sizing: border-box; }
+  .it.hot .c { background: var(--acc); color: #fff; }
+  #hint { margin: 3vmin 6vmin 0; font-size: 2.3vmin; color: var(--mut); transition: opacity .4s; }
+</style>
+</head>
+<body>
+  <h1 id="title"></h1>
+  <div id="row"><div id="rail"><div id="grow"></div></div></div>
+  <div id="hint">화면을 누르면 다음 칸이 열립니다</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  if (q.get('title')) $('title').textContent = q.get('title'); else $('title').style.display = 'none';
+  var items = (q.get('items') || '0초::불이 남|1분::경보가 울림|!3분::경보를 끔|5분::연기가 복도에 참').split('|').filter(Boolean).slice(0, 7).map(function (s) { var i = s.indexOf('::'); var t = i < 0 ? '' : s.slice(0, i), c = i < 0 ? s : s.slice(i + 2), hot = false; if (t.charAt(0) === '!') { hot = true; t = t.slice(1); } if (c.charAt(0) === '!') { hot = true; c = c.slice(1); } return { t: t, c: c, hot: hot }; });
+  var els = items.map(function (o) { var d = document.createElement('div'); d.className = 'it' + (o.hot ? ' hot' : ''); var t = document.createElement('div'); t.className = 't'; t.textContent = o.t; var c = document.createElement('div'); c.className = 'c'; c.textContent = o.c; d.appendChild(t); d.appendChild(c); $('row').appendChild(d); return d; });
+  var cur = -1, timer = 0;
+  function show() {
+    els.forEach(function (e, i) { e.classList.toggle('on', i <= cur); e.classList.toggle('now', i === cur && cur < els.length - 1); });
+    var last = els[Math.max(0, cur)], row = $('rail').getBoundingClientRect(), r = last.getBoundingClientRect();
+    $('grow').style.width = cur < 0 ? '0' : Math.min(100, (r.left - row.left + r.width * (cur >= els.length - 1 ? 1 : .06)) / row.width * 100) + '%';
+    $('hint').style.opacity = cur >= els.length - 1 ? 0 : 1;
+  }
+  function next() { cur = cur >= els.length - 1 ? -1 : cur + 1; show(); if (timer && cur >= els.length - 1) { clearInterval(timer); timer = 0; } }
+  if (q.get('still') === '1' || q.get('all') === '1') { cur = els.length - 1; show(); if (q.get('still') === '1') return; } else show();
+  addEventListener('resize', show);
+  addEventListener('contextmenu', function (ev) { ev.preventDefault(); clearInterval(timer); timer = 0; cur = cur < 0 ? els.length - 1 : cur - 1; show(); });
+  addEventListener('click', function () { clearInterval(timer); timer = 0; next(); try { if (parent !== window) parent.focus(); } catch (e) { } });
+  if (+q.get('auto') > 0 && cur < 0) timer = setInterval(next, +q.get('auto') * 1000);
+})();
+</script>
+</body>
+</html>

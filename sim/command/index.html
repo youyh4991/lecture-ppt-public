@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A0B0D">
+<meta name="robots" content="noindex">
+<title>현장지휘 롤플레잉</title>
+<style>
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+/* ===== 전술 HUD(시안 ② B) — 색 · 모양 · 글자 규칙
+   패널 #0D0F12 95% · 글 #F4F5F7 / 흐림 #9AA1AA · 가는 선 rgba(255,255,255,.14) · 강조색 하나: 안전 노랑 #F5C400 · 위험 #E5484D / #FF6B6B
+   모서리 0 · 주요 판은 오른쪽 위 22px 깎음 + 위쪽 노랑 2px · 그림자 · 그라데이션 · 흐림 · 글자 빛 없음
+   글자 Pretendard · 12/14/16/20/28/40 · 400/600/700 · 숫자 tnum
+   움직임 150~200ms cubic-bezier(.2,0,0,1), 목록 35ms 차례. 무한 반복은 테두리 빛(카운트다운)만 ===== */
+:root{
+  --bg:#0A0B0D; --pn:rgba(13,15,18,.95); --pn-s:#0D0F12; --tx:#F4F5F7; --mu:#9AA1AA;
+  --ln:rgba(255,255,255,.14); --ln2:rgba(255,255,255,.07); --fill:rgba(255,255,255,.04);
+  --y:#F5C400; --y-ink:#000; --yt:rgba(245,196,0,.08); --bad:#E5484D; --bad2:#FF6B6B;
+  --ease:cubic-bezier(.2,0,0,1); --cut:22px; --gut:16px;
+  --clip:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%);
+  font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-feature-settings:"tnum";
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased;overflow:hidden}
+body{font-size:16px;line-height:1.5;font-weight:400;word-break:keep-all;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;color:inherit;font-feature-settings:"tnum"}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.small{font-size:14px;color:var(--mu)}
+b,strong{font-weight:700}
+
+/* 주요 판(카드 · 지령서 · 지도 · 역할 카드 · 강평): 깎은 모서리 + 노랑 위 테두리 */
+.panel{position:relative;background:var(--pn);border-top:2px solid var(--y);clip-path:var(--clip)}
+.panel.bm-live{border-top-color:rgba(245,196,0,.22)}
+/* 테두리 빛(fx.js beam): 깎은 모서리를 따라가는 SVG 선. stroke-dashoffset 만 바뀜 */
+.panel > svg.bm,.bmx > svg.bm{position:absolute;left:0;top:0;margin:0;border:0;max-height:none;pointer-events:none;z-index:3;display:none;overflow:visible}
+.panel > svg.bm.on,.bmx > svg.bm.on{display:block}
+.bmx.bm-live{border-top-color:rgba(245,196,0,.22)}
+.bm path{fill:none;stroke:var(--y);stroke-linejoin:miter;display:none}
+/* 들어올 때 한 바퀴(sweep): 꼬리가 자라며 테두리를 그림 */
+.bm.sweep .bm-t{display:inline;stroke-width:2;stroke-dasharray:1000 1000;opacity:.9}
+/* 카드가 열린 동안 계속 도는 빛(loop): 밝은 머리 + 옅어지는 꼬리(둘레 13%). 주기 1000 = 경로 길이라 모서리를 넘어 이어짐 */
+.bm.loop .bm-a,.bm.loop .bm-b,.bm.loop .bm-h{display:inline}
+.bm .bm-a{stroke-width:2;stroke-dasharray:130 870;opacity:.28}
+.bm .bm-b{stroke-width:2.5;stroke-dasharray:70 930;opacity:.55}
+.bm .bm-h{stroke-width:3.5;stroke-dasharray:22 978;stroke:#FFF0A6}
+.bm.low path{stroke:var(--bad)} .bm.low .bm-h{stroke:#FFB3B3}
+.bm.mute path{stroke:rgba(244,245,247,.6)} .bm.mute .bm-h{stroke:#fff}
+
+/* 장면 */
+#view{position:fixed;inset:0;z-index:0}
+#cv{position:absolute;inset:0}
+#liteBg{position:absolute;inset:0;display:none;background:#0D0F12}
+body.lite #cv{display:none} body.lite #liteBg{display:block}
+#liteBg .bld{position:absolute;left:8%;bottom:18%;width:42%;max-width:320px;height:52%;background:#1B1E23}
+#liteBg .bld i{position:absolute;left:10%;right:10%;height:9%;top:46%;background:rgba(229,72,77,var(--glow,.25))}
+#view::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent 18%,transparent 55%,rgba(0,0,0,.6))}
+
+/* 상단 상태 줄: 단계 · 경과 · 판단 · 구조대상자 */
+#hud{position:fixed;left:0;right:0;top:0;z-index:5;padding:max(10px,env(safe-area-inset-top)) 40px 0;pointer-events:none}
+#hud > *{pointer-events:auto}
+.tb{display:flex;align-items:flex-end;gap:34px;min-height:52px}
+.ti{min-width:0;display:grid}
+.ti > span{font-size:12px;color:var(--mu);white-space:nowrap;display:flex;gap:6px;align-items:baseline}
+.ti > b{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.ti > b small{font-size:14px;color:var(--mu);font-weight:400;margin-left:6px}
+.ti.y > b{color:var(--tx)}
+#roleTag{font-style:normal;color:var(--mu);font-weight:600}
+#roleTag[data-r="지휘대"]{color:var(--y)}
+#roleTag:empty{display:none}
+#roleTag::before{content:"· "}
+.tb .ibtn{margin-left:auto}
+.tb #btnSet{margin-left:8px}
+#btnFs .fs-out{display:none} #btnFs.on .fs-in{display:none} #btnFs.on .fs-out{display:inline}
+.no-fs #btnFs,.no-fs .fs-only{display:none!important}
+.ibtn{min-width:44px;height:44px;border:1px solid var(--ln);background:var(--pn);display:inline-grid;place-items:center;padding:0 10px;font-size:14px;font-weight:600;transition:border-color .15s var(--ease)}
+.ibtn:hover{border-color:var(--y)}
+.ibtn svg{width:20px;height:20px}
+#chips,#comm{display:none!important}
+/* 왼쪽 20칸 계기 */
+/* 진행 단추(상단 줄 첫 칸): 「단계 3/8 · 역할」 + 단계 이름 + 단계 막대. 누르면 단계 판 */
+.ti.prog{background:none;border:0;padding:0 4px 0 0;text-align:left;color:inherit;min-height:44px;cursor:pointer;align-content:center}
+.ti.prog:disabled{cursor:default}
+.ti.prog > b::after{content:" ▾";font-size:12px;color:var(--mu)}
+.ti.prog:disabled > b::after{content:""}
+@media (hover:hover){ .ti.prog:not(:disabled):hover > b{text-decoration:underline;text-decoration-color:var(--ln);text-underline-offset:4px} }
+#progNo{font-style:normal;color:var(--tx);font-weight:600}
+.pbar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;height:3px;margin-top:3px;max-width:140px}
+.pbar i{background:rgba(255,255,255,.2)} .pbar i.d{background:var(--tx)} .pbar i.c{background:var(--y)}
+#progPanel{position:fixed;left:40px;top:calc(68px + env(safe-area-inset-top));z-index:9;width:min(380px,calc(100% - 2*var(--gut)));max-height:calc(100% - 90px);overflow:auto;padding:12px 16px 14px;animation:popIn .18s var(--ease)}
+.pp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pp-hd b{font-size:16px}
+#progList{list-style:none;margin:0;padding:0;border-top:1px solid var(--ln)}
+.pp-st{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 4px;border:0;border-bottom:1px solid var(--ln);background:transparent;text-align:left;color:var(--tx)}
+.pp-st .n{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--ln);font-size:14px;font-weight:700;color:var(--mu)}
+.pp-st .pp-t{flex:1;min-width:0;display:grid}
+.pp-st .pp-t b{font-size:16px;font-weight:600} .pp-st .pp-t small{font-size:12px;color:var(--mu)}
+.pp-st em{font-style:normal;font-size:12px;color:var(--mu);white-space:nowrap}
+.pp-st.done .n{background:rgba(255,255,255,.14);color:var(--tx)}
+.pp-st.cur{background:var(--yt)} .pp-st.cur .n{background:var(--y);border-color:var(--y);color:var(--y-ink)} .pp-st.cur em{color:var(--y)}
+@media (hover:hover){ .pp-st:hover{background:rgba(255,255,255,.05)} }
+.pp-st:focus-visible{outline-offset:-2px}
+#progPanel{background:var(--pn-s)} /* 뒤 카드 글이 비치지 않게 불투명 */
+#progConfirm{position:sticky;bottom:-14px;margin-top:12px;padding:12px;border:1px solid var(--ln);border-left:2px solid var(--y);background:var(--pn-s)} /* 확인 칸은 판 아래에 붙음(휴대폰 시트에서도 보임) */
+#progConfirm p{margin:0 0 4px;font-size:14px}
+#progConfirm .row{margin-top:10px}
+/* 계기: 장면을 덜 가리도록 작고 반투명(흐림 없음). 밝은 불길 위에서도 읽히게 옅은 글자 그림자 */
+#gauges{position:absolute;left:40px;top:calc(max(10px,env(safe-area-inset-top)) + 72px);width:208px;display:grid;gap:8px;background:rgba(13,15,18,.55);padding:8px 10px}
+#hud{text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.gh b small{font-size:12px;font-weight:400;color:var(--mu);margin-left:1px}
+.g{min-width:0}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:#D5D9DE;margin-bottom:3px;white-space:nowrap}
+.gh span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gh b{flex:none}
+.gh b{color:var(--tx);font-size:14px}
+.g.hot .gh b{color:var(--bad2)}
+.seg20{display:grid;grid-template-columns:repeat(20,1fr);gap:2px}
+.seg20 i{height:6px;background:rgba(255,255,255,.18);transition:background-color .2s var(--ease)}
+.seg20 i.f{background:var(--tx)} .seg20 i.f.r{background:var(--bad)}
+
+/* 무전 자막(도입 무전): 시각 │ 보낸 이 │ 글 */
+#banner{display:none}
+#caption{visibility:hidden;opacity:0;transition:opacity .2s var(--ease);position:fixed;left:40px;right:40px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:6;pointer-events:none}
+#caption.on{visibility:visible;opacity:1}
+#caption .ln{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:16px;width:fit-content;max-width:760px;padding:10px 16px;background:var(--pn);border-top:1px solid var(--ln);font-size:16px;line-height:1.5}
+#caption .tm{color:var(--mu)}
+/* 무전 자막: 노란 윗선 + 깎은 모서리 + 새 무전마다 들어오는 움직임(테두리 빛은 fx.js beam.sweep) */
+#caption .ln{position:relative;border-top:2px solid var(--y);--cut:12px;clip-path:var(--clip)}
+#caption .ln.in{animation:capIn .22s var(--ease)}
+@keyframes capIn{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+#caption #capWho{color:var(--y);font-weight:600}
+/* 카드 안 무전 줄: 왼쪽 빛 막대가 위→아래로 한 번 그어짐 */
+#card .rb.cue::after{content:"";position:absolute;left:0;top:0;width:2px;height:100%;background:var(--rc);transform-origin:top;animation:rbCue .45s var(--ease) both;pointer-events:none}
+@keyframes rbCue{from{transform:scaleY(0);opacity:1}70%{opacity:1}to{transform:scaleY(1);opacity:.35}}
+#caption em{font-style:normal;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+
+/* 판단 카드 */
+#card{position:fixed;z-index:7;right:40px;bottom:calc(40px + env(safe-area-inset-bottom));width:clamp(480px,42vw,680px);max-height:calc(100% - 140px);display:flex;flex-direction:column;
+  animation:cardIn .2s var(--ease)}
+#card{background:rgba(13,15,18,.72);--mu:#C9CED4} /* 반투명 카드 위 흐린 글은 밝게(밝은 장면에서도 읽히게) */
+#card.paused #choices{visibility:hidden} /* 단계 판을 연 동안 보기를 가림 */
+body.lite .panel > svg.bm,body.lite .bmx > svg.bm{display:none} /* 반투명 카드: 장면이 비침. 글은 옅은 그림자로 읽힘 */
+#card .cin{text-shadow:0 1px 2px rgba(0,0,0,.6);overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:18px 24px 20px}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.ctop{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mu);min-height:28px}
+.clbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kind{color:var(--tx);font-weight:600}
+#tsec{margin-left:auto;font-size:40px;font-weight:700;color:var(--y);line-height:1;transition:color .15s var(--ease)}
+#tsec.low{color:var(--bad2)}
+#card h2{margin:8px 0 6px;font-size:28px;line-height:1.3;font-weight:700}
+#sit{margin:0 0 16px;color:var(--mu);font-size:16px;line-height:1.55}
+.reveal{border-left:2px solid var(--y);background:var(--yt);padding:10px 14px;margin:0 0 14px;font-size:14px}
+.reveal b{color:var(--y);display:block;font-size:12px;font-weight:600}
+.choices{display:grid;margin:0 -24px}
+.ch{display:flex;gap:16px;align-items:center;text-align:left;min-height:56px;width:100%;padding:14px 24px;border:0;border-top:1px solid var(--ln);background:transparent;font-size:16px;line-height:1.45;color:var(--tx);
+  transition:background-color .15s var(--ease);animation:chIn .18s var(--ease) both;animation-delay:calc(var(--i,0) * 35ms)}
+.choices .ch:last-child{border-bottom:1px solid var(--ln)}
+@keyframes chIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ch .n{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--ln);font-size:14px;font-weight:700;color:var(--mu);transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+.ch:focus-visible,.ch.sel{background:var(--yt)}
+.ch:focus-visible .n,.ch.sel .n{background:var(--y);border-color:var(--y);color:var(--y-ink)}
+@media (hover:hover){ .ch:hover{background:var(--yt)} .ch:hover .n{background:var(--y);border-color:var(--y);color:var(--y-ink)} } /* 터치 기기에서 hover 가 남지 않게 */
+.ch:focus-visible{outline-offset:-2px}
+.ch.info{color:var(--mu)}
+.ch.info .n{border-style:dashed}
+.ch.info small{display:block;color:var(--mu);font-size:12px}
+mark.kw{background:none;color:var(--tx);font-weight:700;padding:0} /* 보기 핵심어: 굵은 흰색(노랑은 남은 시간 · 주 단추 · 선택 · 포커스 · 지도 경로에만) */
+.after .result{margin:0 0 12px;padding:10px 14px;border-left:2px solid var(--y);background:var(--fill);font-size:16px}
+.after .result.late{border-left-color:var(--bad)}
+.after label{display:block;font-size:14px;color:var(--mu);margin-bottom:4px}
+.after input{width:100%;min-height:44px;border:1px solid var(--ln);background:#000;padding:8px 12px;border-radius:0}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border:1px solid var(--ln);background:transparent;font-weight:600;font-size:16px;border-radius:0;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.btn:hover{border-color:var(--tx)}
+.btn.pri{background:var(--y);border-color:var(--y);color:var(--y-ink);font-weight:700;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.btn.pri:hover{background:#FFD21F}
+.btn.pri:focus-visible{outline:2px solid #000;outline-offset:-6px} /* 깎은 모서리(clip-path)가 바깥 테두리를 잘라서 안쪽에 그림 */
+.btn.grow{flex:1}
+.btn:disabled,.btn.pri:disabled{background:rgba(255,255,255,.08);border-color:transparent;color:var(--mu);cursor:not-allowed}
+.learn{margin:0 0 12px;padding:10px 14px;border:1px solid var(--ln);font-size:14px}
+.learn h3{margin:0 0 4px;font-size:14px;color:var(--y);font-weight:600}
+.learn p{margin:0}
+.learn .src{margin-top:6px;color:var(--mu);font-size:12px}
+.grade{display:inline-block;font-size:12px;font-weight:700;margin-right:8px;color:var(--tx)}
+.grade.g-허용{color:var(--mu);font-weight:600} .grade.g-위험,.grade.g-지연{color:var(--bad2)} .grade.g-확인{color:var(--mu)}
+.vtag{display:inline-block;font-size:12px;font-weight:600;color:var(--y);border:1px solid rgba(245,196,0,.4);padding:0 6px;margin-left:4px;white-space:nowrap}
+/* 먼저 예측(보기 전 10초) */
+.predict{display:grid;grid-template-columns:auto 1fr;gap:12px 16px;align-items:start;margin:0 0 4px;padding:14px 0 0;border-top:1px solid var(--ln)}
+.predict .prRing small{display:block;font-size:12px;color:var(--mu);margin-bottom:4px;white-space:nowrap}
+.predict .prRing b{display:block;min-width:56px;font-size:40px;font-weight:700;line-height:1;color:var(--tx);white-space:nowrap}
+.predict .prRing b i{font-style:normal;font-size:16px;font-weight:600;margin-left:2px}
+.predict .prTx strong{display:block;font-size:16px;margin-bottom:2px}
+.predict .prTx span{font-size:14px;color:var(--mu);line-height:1.5}
+.predict .btn{grid-column:1/-1}
+
+/* 무전 교신(판단 뒤): 시각 │ 보낸 이 → 받는 이 │ 글. 파형 · 하이퍼텍스트 · 글리치 · AI 핵심어는 그대로 */
+#card .radio{display:grid;margin:0 0 12px;border-top:1px solid var(--ln)}
+#card .rb{--rc:#C8FF3C;position:relative;overflow:hidden;display:grid;grid-template-columns:44px minmax(0,132px) minmax(0,1fr);column-gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--ln);font-size:14px;
+  opacity:0;transform:translateY(4px);transition:opacity .18s var(--ease),transform .18s var(--ease)}
+#card .rb.me{--rc:#FFB27F}
+#card .rb.on{opacity:1;transform:none}
+#card .rb .rtm{color:var(--mu);font-size:14px;line-height:1.5}
+#card .rh{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-size:14px;color:var(--mu);line-height:1.5}
+#card .rh b{font-weight:600;color:var(--mu);white-space:nowrap}
+#card .rh .rto{white-space:nowrap}
+#card .rh .chn{font-size:12px;font-weight:600;color:var(--mu);border:1px solid var(--ln);padding:0 4px;line-height:1.4}
+#card .rh .wv{width:60px;height:14px;color:var(--rc)}
+#card .rb .tx{grid-column:3;grid-row:1;display:block;font-size:14px;line-height:1.5;color:var(--rc)}
+#card .rb .tx mark.kw{color:#fff;font-weight:700;box-shadow:inset 0 -.45em 0 color-mix(in srgb,var(--rc) 35%,transparent)}
+#card .rb.typing .tx::after{content:"▌";margin-left:1px;animation:caret .6s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+#card .rb.typing::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 0,color-mix(in srgb,var(--rc) 14%,transparent) 50%,transparent 100%) 0 -40px/100% 40px no-repeat;animation:scan 1.1s linear infinite}
+@keyframes scan{to{background-position:0 140%}}
+#card .rb.glitch.on{animation:glitch .38s steps(2) 1}
+@keyframes glitch{0%{clip-path:inset(0 0 60% 0);transform:translateX(-3px)}40%{clip-path:inset(40% 0 20% 0);transform:translateX(3px)}80%{clip-path:inset(10% 0 50% 0);transform:translateX(-1px)}100%{clip-path:inset(0);transform:none}}
+#card .rb.done .wv{opacity:.45}
+#card .rb .ai{grid-column:3;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px;opacity:0;transform:translateY(3px);transition:opacity .2s var(--ease),transform .2s var(--ease)}
+#card .rb .ai.on{opacity:1;transform:none}
+#card .rb .ai i{font-size:12px;font-weight:700;font-style:normal;color:#0A0B0D;background:var(--rc);padding:0 5px;line-height:1.5}
+#card .rb .ai span{font-size:12px;font-weight:600;color:var(--rc);border:1px solid color-mix(in srgb,var(--rc) 50%,transparent);padding:0 6px;line-height:1.5}
+/* 레이더 스캔 */
+#card .fx-radar{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);opacity:0;transition:opacity .2s var(--ease)}
+#card .fx-radar.on{opacity:1}
+.fx-radar .rd{position:relative;width:56px;height:56px;border-radius:50%;flex:none;background:repeating-radial-gradient(circle,transparent 0 9px,rgba(200,255,60,.28) 9px 10px);border:1px solid rgba(200,255,60,.5);overflow:hidden}
+.fx-radar .sw{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(200,255,60,.5),transparent 70deg);animation:sweep 1s linear 3}
+.fx-radar .bl{position:absolute;left:66%;top:30%;width:8px;height:8px;border-radius:50%;background:#C8FF3C;opacity:0}
+.fx-radar.hit .bl{opacity:1;animation:blip .6s 3}
+.fx-radar .rl small{display:block;font-size:12px;font-weight:600;color:#C8FF3C}
+.fx-radar .rl strong{display:block;font-size:14px}
+.fx-radar .rl em{display:block;font-style:normal;font-size:14px;color:var(--mu)}
+.fx-radar.hit .rl em{color:#C8FF3C}
+@keyframes sweep{to{transform:rotate(360deg)}}
+@keyframes blip{50%{transform:scale(1.8);opacity:.5}}
+
+/* 역할 카드 */
+#roleCard{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.72)}
+#roleCard .rc{width:min(560px,100%);padding:22px 24px 20px;animation:popIn .2s var(--ease)}
+#roleCard small{display:block;font-weight:600;font-size:14px;color:var(--y)}
+#roleCard[data-r="선착대"] small{color:var(--mu)}
+#roleCard h2{margin:6px 0 12px;font-size:28px;line-height:1.3}
+#roleCard ul{list-style:none;margin:0 0 16px;padding:0;counter-reset:rc;border-top:1px solid var(--ln)}
+#roleCard li{position:relative;padding:10px 0 10px 44px;border-bottom:1px solid var(--ln);counter-increment:rc;font-size:16px}
+#roleCard li::before{content:counter(rc);position:absolute;left:0;top:10px;width:28px;height:28px;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--mu);border:1px solid var(--ln)}
+#roleCard .btn{width:100%}
+@keyframes popIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.plink{display:inline-flex;align-items:center;gap:6px;color:var(--y);font-weight:600;font-size:14px;text-decoration:none;border-bottom:1px solid currentColor;justify-self:start}
+
+/* 설정 판 */
+#setPanel{position:fixed;right:40px;top:calc(68px + env(safe-area-inset-top));z-index:9;width:min(320px,calc(100% - 2*var(--gut)));padding:14px 16px}
+.sets{display:grid;gap:10px}
+.set{display:flex;align-items:center;gap:10px;min-height:44px}
+.set > span{flex:1;font-weight:600;font-size:14px}
+.set > span .small{font-weight:400;font-size:12px}
+.tog{min-width:64px;height:44px;border:1px solid var(--ln);background:transparent;font-weight:600;font-size:14px;border-radius:0}
+.tog[aria-pressed="true"]{background:var(--y);border-color:var(--y);color:var(--y-ink)}
+.set.col{flex-direction:column;align-items:stretch;gap:6px}
+.slk{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.slk button{min-height:44px;border:1px solid var(--ln);background:transparent;font-weight:600;font-size:14px;border-radius:0}
+.slk button[aria-pressed="true"]{background:var(--y);border-color:var(--y);color:var(--y-ink)}
+.set input[type=range]{flex:1.4;accent-color:var(--y);min-height:44px;min-width:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.seg button{min-height:56px;border:1px solid var(--ln);background:transparent;text-align:left;padding:10px 12px;border-radius:0;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.seg button b{display:block;font-size:16px} .seg button small{color:var(--mu);font-size:12px;line-height:1.4;display:block}
+.seg button[aria-pressed="true"]{border-color:var(--y);background:var(--yt)}
+.err{border-top-color:var(--bad)!important}
+.err h2{color:var(--bad2)} .err ol{margin:0;padding-left:20px;font-size:14px;color:#FFD0D0}
+
+/* 시작 · 강평 화면 */
+.screen{position:fixed;inset:0;z-index:20;overflow:auto;background:rgba(10,11,13,.94);padding:max(24px,env(safe-area-inset-top)) var(--gut) 40px}
+.wrap{max-width:720px;margin:0 auto;display:grid;gap:14px}
+.eyebrow{color:var(--mu);font-weight:400;font-size:14px}
+h1{margin:0;font-size:40px;line-height:1.2;font-weight:700}
+.lead{margin:0;color:var(--mu);font-size:16px}
+.box{background:var(--pn);border-top:1px solid var(--ln);padding:14px 16px}
+.box h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.warn{border-top:2px solid var(--y)}
+.warn p{margin:0;font-size:14px}
+.warn strong{color:var(--y);font-weight:600}
+ul.tight{margin:0;padding-left:18px} ul.tight li{margin:2px 0}
+.big{min-height:56px;font-size:16px}
+#btnStart{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom))}
+/* 강평 */
+#aar .wrap{max-width:1200px}
+.aar-main{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:36px;padding:28px 32px 24px}
+.aar-l h1{margin:4px 0 18px}
+#aar h1[tabindex="-1"]:focus{outline:none}
+.aar-l > small{color:var(--mu);font-size:14px}
+.kpi{display:grid;gap:14px}
+.kpi > div{border-top:1px solid var(--ln);padding-top:10px;font-size:14px;color:var(--mu)}
+.kpi b{display:block;font-size:40px;color:var(--tx);font-weight:700;line-height:1.15}
+.kpi b.y{color:var(--y)} .kpi b.r{color:var(--bad2)} .kpi b.s{font-size:20px;line-height:1.4}
+.kpi em{display:block;font-style:normal;font-size:14px;color:var(--mu);margin-top:4px}
+.dist{display:flex;height:8px;gap:2px;margin-top:10px}
+.dist i{display:block;min-width:2px}
+.dist .d1{background:var(--tx)} .dist .d2{background:rgba(255,255,255,.35)} .dist .d3{background:var(--bad2)} .dist .d4{background:var(--bad)}
+.oc{margin:14px 0 0;font-size:14px;color:var(--mu);border-top:1px solid var(--ln);padding-top:10px}
+.aar-r h2{margin:0 0 4px;font-size:14px;color:var(--mu);font-weight:600}
+.tlt{width:100%;border-collapse:collapse;font-size:14px}
+.tlt th{color:var(--mu);font-weight:600;text-align:left;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--ln)}
+.tlt td{padding:10px;border-bottom:1px solid var(--ln2);vertical-align:top}
+.tlt td.tm{color:var(--mu);white-space:nowrap}
+.tlt td.st{color:var(--mu)}
+.tlt td.gr,.grade{white-space:nowrap}
+.tlt td.sec{color:var(--mu);white-space:nowrap;text-align:right}
+.tlt td .why{display:block;font-size:12px;color:var(--mu)}
+.tlt tr.inf td,.tlt tr.skip td{color:var(--mu)}
+.tlt tr.skip td{opacity:.7}
+.grade.g-건너뜀{color:var(--mu);font-weight:400}
+details.rv{border-top:1px solid var(--ln);padding:8px 0}
+details.rv:first-of-type{border-top:0}
+details.rv summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:600;list-style:none}
+details.rv summary::-webkit-details-marker{display:none}
+details.rv summary::before{content:"+";color:var(--y);font-weight:700;width:16px}
+details.rv[open] summary::before{content:"–"}
+.rv .opt{padding:6px 0 6px 12px;border-left:2px solid var(--ln);margin:6px 0 6px 6px;font-size:14px}
+.rv .opt.me{border-left-color:var(--y)}
+.rv .opt p{margin:2px 0 0;color:var(--mu)} .rv .opt .src{color:var(--mu);font-size:12px}
+.rv .dir{font-size:14px;margin:4px 0 6px 6px}
+.aarq label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
+.aarq label small{color:var(--mu);font-weight:400}
+.aarq textarea{width:100%;min-height:68px;border:1px solid var(--ln);background:#000;padding:8px 12px;resize:vertical;border-radius:0}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:30;background:var(--pn-s);border:1px solid var(--ln);border-left:2px solid var(--y);padding:10px 16px;font-size:14px;opacity:0;transition:opacity .2s var(--ease);pointer-events:none;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}
+
+/* 출동지령서 */
+#order{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.72);overflow:auto}
+#order .od{width:min(980px,100%);color:var(--tx);--cut:28px;animation:popIn .2s var(--ease)}
+#order .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:24px 32px 18px;border-bottom:1px solid var(--ln)}
+#order .hd small{color:var(--mu);font-size:14px;display:block;margin-bottom:6px}
+#order h2{margin:0;font-size:40px;line-height:1.15;font-weight:700}
+#order .t{text-align:right;color:var(--mu);font-size:14px;white-space:nowrap}
+#order .t b{display:block;color:var(--y);font-size:28px;line-height:1.2}
+#order .gr{display:grid;grid-template-columns:1fr 1fr}
+#order .cell{padding:14px 32px;border-bottom:1px solid var(--ln);font-size:16px;line-height:1.5;min-width:0}
+#order .cell:nth-child(odd){border-right:1px solid var(--ln)}
+#order .cell.w{grid-column:1/-1;border-right:0}
+#order .cell small{display:block;color:var(--mu);font-size:12px;margin-bottom:4px}
+#order .cell .y{color:var(--y)}
+#order .un{display:grid;grid-template-columns:72px 1fr;gap:2px 10px;font-size:14px}
+#order .un b{color:var(--mu);font-weight:600}
+#order .go{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 32px 20px}
+#order .go > span{color:var(--mu);font-size:14px}
+#order .btn{min-width:260px;font-size:16px}
+
+/* 상황 표시(가운데 글) */
+.fx-flash{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:8;text-align:left;pointer-events:none;opacity:0;transition:opacity .18s var(--ease),transform .18s var(--ease);
+  background:var(--pn);border-top:2px solid var(--y);clip-path:var(--clip);padding:16px 32px 18px;max-width:calc(100vw - 32px)}
+.fx-flash.on{opacity:1;transform:translate(-50%,-50%) translateY(-4px)}
+.fx-flash strong{display:block;font-size:40px;font-weight:700;line-height:1.2;color:var(--tx)}
+.fx-flash small{display:block;font-size:14px;font-weight:600;color:var(--y);margin-bottom:4px}
+.fx-flash small:empty{display:none}
+.fx-flash.t-red{border-top-color:var(--bad)} .fx-flash.t-red small{color:var(--bad2)}
+.fx-flash.t-amber small{color:var(--y)}
+/* 경보 · 위험(효과) */
+body.fx-alarm::after{content:"";position:fixed;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 120px 30px rgba(229,72,77,.55);animation:alarm .5s 5 alternate}
+body.fx-alarm #view{animation:shake .5s 2}
+@keyframes alarm{from{opacity:.2}to{opacity:1}}
+@keyframes shake{25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-4px)}75%{transform:translate(-3px,-2px)}}
+body.fx-hazard::before{content:"";position:fixed;left:0;right:0;top:0;height:8px;z-index:7;pointer-events:none;background:repeating-linear-gradient(45deg,var(--y) 0 14px,#000 14px 28px);animation:hz 1s linear 4}
+@keyframes hz{to{background-position:28px 0}}
+#fxWarp{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .2s;pointer-events:none;mix-blend-mode:screen}
+#fxWarp.on{opacity:.9}
+/* 출동 경로 지도 */
+#fxMap{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(0,0,0,.72)}
+.mp-card{width:min(900px,100%);padding:20px 24px;animation:popIn .2s var(--ease)}
+.mp-card:focus{outline:none}
+.mp-head small{display:block;font-size:14px;color:var(--mu)}
+.mp-head b{display:block;font-size:28px;margin:2px 0 12px}
+.mp-card > svg:not(.bm){width:100%;height:auto;max-height:calc(100dvh - 240px);display:block;margin:0 auto;border:1px solid var(--ln)}
+.mp-card .sea{fill:#0A0B0D} .mp-card .bk{fill:#16191D;stroke:#20242A} .mp-card .st{stroke:#1A1D22;stroke-width:6}
+.mp-card .rt-bg{fill:none;stroke:rgba(245,196,0,.16);stroke-width:12;stroke-linejoin:miter}
+.mp-card .rt{fill:none;stroke:var(--y);stroke-width:4;stroke-linejoin:miter;stroke-dasharray:100;stroke-dashoffset:100;animation:route 1.6s .3s var(--ease) forwards}
+@keyframes route{to{stroke-dashoffset:0}}
+.mp-card .stn{fill:var(--bad);stroke:#fff;stroke-width:2} .mp-card .stt{fill:#fff;font-size:9px;font-weight:700}
+.mp-card .lbl{fill:var(--tx);font-size:14px;font-weight:600;paint-order:stroke;stroke:#0A0B0D;stroke-width:4} .mp-card .lbl.hot{fill:var(--y)}
+.mp-card .pin{fill:var(--bad);stroke:#fff;stroke-width:2}
+.mp-card .pulse{fill:none;stroke:var(--bad);stroke-width:3;transform-box:fill-box;transform-origin:center;animation:ping 2s 3 ease-out both}
+.mp-card .p2{animation-delay:.66s}.mp-card .p3{animation-delay:1.33s}
+@keyframes ping{from{transform:scale(.6);opacity:.95}to{transform:scale(5);opacity:0}}
+.mp-card .ob{fill:var(--y)} .mp-card .obt{fill:#000;font-weight:700;font-size:12px} .mp-card .obl{fill:var(--y);font-size:12px;font-weight:600;paint-order:stroke;stroke:#0A0B0D;stroke-width:3}
+.mp-foot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:12px 0;font-size:14px;color:var(--mu)} .mp-foot b{color:var(--tx)}
+.mp-st{margin-left:auto;color:var(--y)} .mp-st.ok{color:var(--tx)}
+.mp-card .btn{width:100%}
+
+/* 강평: 1000px 이하는 한 단(표가 좁아져 글자가 세로로 쌓이지 않게) */
+@media (max-width:1000px){ .aar-main{grid-template-columns:1fr} }
+/* PC 넓은 화면 */
+@media (max-width:1100px) and (min-width:601px){ #gauges{width:184px} }
+/* 태블릿 · 좁은 PC: 카드 가운데 아래 */
+@media (max-width:899px){
+  #hud{padding-left:var(--gut);padding-right:var(--gut)}
+  .tb{gap:20px}
+  #gauges{left:var(--gut);width:184px;top:calc(max(10px,env(safe-area-inset-top)) + 64px)}
+  #card{right:var(--gut);left:var(--gut);bottom:calc(var(--gut) + env(safe-area-inset-bottom));width:auto;max-height:calc(100% - 200px)}
+  #caption{left:var(--gut);right:var(--gut);bottom:calc(var(--gut) + env(safe-area-inset-bottom))}
+  #setPanel{right:var(--gut)}
+}
+/* 휴대폰(≤600): 계기는 상단 줄로 접고, 카드는 아래 시트 */
+@media (max-width:600px){
+  #progPanel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:75%;padding-bottom:calc(14px + env(safe-area-inset-bottom));--cut:18px}
+  .pbar{max-width:none}
+  #hud{padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:rgba(13,15,18,.65);border-bottom:1px solid var(--ln)} /* 반투명 상단 줄 */
+  .tb{gap:12px;min-height:44px;align-items:center}
+  .ti{flex:1 1 0}
+  .ti:first-child{flex:1.6 1 0}
+  .ti > b{font-size:16px}
+  .ti > b small{display:none}
+  .ti > span{font-size:12px}
+  .tb .ibtn{flex:none;margin-left:0}
+  #btnFs{display:none} /* 세로 휴대폰은 칸이 좁아 설정 판에서만 켜고 끔 */
+  #gauges{position:static;width:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px;background:none;padding:0}
+  .gh{font-size:11px;gap:4px;letter-spacing:-.02em;margin-bottom:3px} .gh b{font-size:13px} .gh b small{font-size:10px}
+  .seg20{gap:1px} .seg20 i{height:6px}
+  #card{left:0;right:0;bottom:0;width:auto;max-height:calc(100% - 118px - max(0px, env(safe-area-inset-top) - 8px));--cut:18px}
+  #card .cin{padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+  #tsec{font-size:28px}
+  #card h2{font-size:20px;margin:6px 0 4px}
+  #sit{font-size:14px;margin-bottom:12px}
+  .choices{margin:0 -16px}
+  .ch{padding:12px 16px;gap:12px;font-size:16px;min-height:52px}
+  #card .rb{grid-template-columns:auto minmax(0,1fr);row-gap:2px}
+  #card .rb .tx,#card .rb .ai{grid-column:1/-1;grid-row:auto}
+  #caption{left:0;right:0;bottom:0}
+  #caption .ln{grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+  #caption #capText{grid-column:1/-1}
+  #setPanel{top:calc(110px + env(safe-area-inset-top))}
+  h1{font-size:28px}
+  .aar-main{grid-template-columns:1fr;gap:20px;padding:20px 16px}
+  .kpi{grid-template-columns:1fr 1fr;gap:12px}
+  .kpi b{font-size:28px}
+  .kpi > div.wd{grid-column:1/-1}
+  .tlt thead{display:none}
+  .tlt tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;padding:10px 0;border-bottom:1px solid var(--ln2)}
+  .tlt td{padding:0;border:0}
+  .tlt td.st{grid-column:2;grid-row:1}
+  .tlt td.q{grid-column:1/-1;font-weight:600}
+  .tlt td.a{grid-column:1/-1}
+  .tlt td.gr{grid-column:3;grid-row:1}
+  .tlt td.sec{display:none}
+  #order .hd{padding:18px 16px 14px;flex-wrap:wrap}
+  #order h2{font-size:28px}
+  #order .t{text-align:left}
+  #order .gr{grid-template-columns:1fr}
+  #order .cell{padding:12px 16px;border-right:0!important}
+  #order .go{padding:12px 16px 14px;flex-direction:column;align-items:stretch;gap:8px;position:sticky;bottom:0;z-index:2;background:var(--pn-s);border-top:1px solid var(--ln)} /* 출동 단추를 아래에 붙여 둠(#order 가 스크롤 칸) */
+  #order .btn{min-width:0;width:100%}
+  .mp-card{padding:16px}
+  .mp-head b{font-size:20px}
+  .fx-flash{padding:14px 20px 16px}
+  .fx-flash strong{font-size:28px}
+  #roleCard h2{font-size:20px}
+}
+/* 가로 휴대폰 */
+@media (max-height:500px) and (orientation:landscape){
+  /* 가로 휴대폰: 계기 3개를 상단 줄 오른쪽에 작게 */
+  #hud{padding-top:max(6px,env(safe-area-inset-top))}
+  .tb{min-height:44px;gap:16px;align-items:center}
+  .ti > b{font-size:16px} .ti > b small{display:none}
+  #gauges{left:auto;right:160px;top:max(6px,env(safe-area-inset-top));width:min(360px,43%);grid-template-columns:minmax(0,.85fr) minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:6px 10px}
+  .gh{font-size:11px;gap:4px;letter-spacing:-.02em;margin-bottom:2px} .gh b{font-size:13px} .gh b small{font-size:10px}
+  .seg20{gap:1px} .seg20 i{height:4px}
+  /* 상단 줄도 반투명(태블릿과 같은 떠 있는 느낌) */
+  #hud{background:rgba(13,15,18,.5);padding-bottom:4px}
+  /* 판단 카드: 오른쪽에 떠 있는 좁은 판 · 글과 여백을 줄여 보기 3~4개가 스크롤 없이 들어가게 */
+  #card{max-height:calc(100% - 60px - env(safe-area-inset-top));bottom:max(6px,env(safe-area-inset-bottom));left:auto;right:max(8px,env(safe-area-inset-right));width:min(440px,54%)}
+  #card .cin{padding:10px 14px 12px}
+  #card h2{font-size:17px;margin:4px 0 3px} #tsec{font-size:24px}
+  #sit{font-size:13px;line-height:1.45;margin:0 0 8px}
+  .choices{margin:0 -14px}
+  .ch{min-height:44px;padding:7px 14px;gap:10px;font-size:14px;line-height:1.35}
+  .ch .n{width:24px;height:24px;font-size:12px}
+  #card .rb{grid-template-columns:38px minmax(0,96px) minmax(0,1fr);column-gap:8px;padding:6px 0;font-size:13px}
+  #card .rb .tx,#card .rh,#card .rb .rtm{font-size:13px}
+  /* 무전 자막: 왼쪽 아래에 넓게, 시각 · 보낸 이는 윗줄 · 글은 아랫줄(좁은 칸에서 글이 잘게 끊기지 않게) */
+  #caption{left:max(8px,env(safe-area-inset-left));right:auto;bottom:max(8px,env(safe-area-inset-bottom));width:min(560px,calc(100% - 16px))}
+  body:has(#card:not([hidden])) #caption{width:calc(100% - min(440px,54%) - 28px)}
+  #caption .ln{grid-template-columns:auto minmax(0,1fr);gap:0 8px;width:auto;max-width:none;padding:7px 12px;font-size:14px;line-height:1.45}
+  #caption #capText{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){
+  #caption .ln.in,#card .rb.cue::after{animation:none}
+  *{animation:none!important;transition:none!important}
+  .mp-card .rt{stroke-dashoffset:0}
+  .panel > svg.bm,.bmx > svg.bm{display:none!important}
+  .panel.bm-live{border-top-color:var(--y)}
+}
+</style>
+</head>
+<body>
+<div id="view" aria-hidden="true"><div id="cv"></div><canvas id="fxWarp"></canvas><div id="liteBg"><div class="bld"><i></i></div></div></div>
+
+<header id="hud" hidden>
+  <div class="tb">
+    <button type="button" class="ti prog" id="btnProg" aria-haspopup="dialog" aria-expanded="false" aria-controls="progPanel" disabled><span>단계 <em id="progNo">0/8</em> <em id="roleTag"></em></span><b id="stageName">출동 중</b><i class="pbar" id="progBar" aria-hidden="true"></i></button>
+    <div class="ti"><span>경과</span><b id="clock">0분</b></div>
+    <div class="ti"><span>판단</span><b id="judge">0 / 0</b></div>
+    <div class="ti y"><span>구조대상자</span><b id="vict">확인 중</b></div>
+    <div id="chips" hidden></div><div id="comm" class="comm" aria-hidden="true" hidden></div>
+    <button class="ibtn" id="btnFs" aria-label="전체화면 (F)" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path class="fs-in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="fs-out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
+    <button class="ibtn" id="btnSet" aria-label="설정" aria-expanded="false" aria-controls="setPanel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><rect x="14" y="5" width="4" height="4"/><rect x="8" y="15" width="4" height="4"/></svg>
+    </button>
+  </div>
+  <div id="gauges" role="group" aria-label="현장 상태">
+    <div class="g" id="gF" data-th="60" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="화세"><div class="gh"><span>화세</span><b>0</b></div><div class="seg20" aria-hidden="true"></div></div>
+    <div class="g" id="gR" data-th="50" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="대원 위험"><div class="gh"><span>대원 위험</span><b>0</b></div><div class="seg20" aria-hidden="true"></div></div>
+    <div class="g" id="gV" data-th="60" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="구조대상자 위험"><div class="gh"><span>구조대상자 위험</span><b>0</b></div><div class="seg20" aria-hidden="true"></div></div>
+  </div>
+</header>
+
+<div id="setPanel" class="panel" hidden><div class="sets" data-sets></div></div>
+<section id="progPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="progTitle" hidden>
+  <div class="pp-hd"><b id="progTitle">진행 단계</b><button type="button" class="ibtn" id="progClose" aria-label="단계 판 닫기">닫기</button></div>
+  <ol id="progList"></ol>
+  <div id="progConfirm" role="alertdialog" aria-labelledby="pcWhere" aria-describedby="pcMsg" hidden>
+    <p><b id="pcWhere"></b>(으)로 이동</p>
+    <p class="small" id="pcMsg">이 단계로 이동하면 건너뛴 판단은 권장 답으로 자동 처리되고, 강평에 '건너뜀'으로 표시되며 점수에서 제외됩니다.</p>
+    <div class="row"><button type="button" class="btn" id="pcNo">취소</button><button type="button" class="btn pri grow" id="pcYes">이 단계로 이동</button></div>
+  </div>
+</section>
+
+<div id="fxFlash" class="fx-flash bmx" aria-hidden="true"><small id="fxFlashSub"></small><strong id="fxFlashMain"></strong></div>
+<section id="fxMap" role="dialog" aria-modal="true" aria-label="출동 경로 지도" hidden></section>
+<div id="banner" aria-hidden="true"><small id="bnNo">1단계</small><strong id="bnName">출동 중</strong></div>
+<section id="order" role="dialog" aria-modal="true" aria-labelledby="odTitle" aria-describedby="odList" hidden><div class="od panel">
+  <div class="hd"><div><small id="odNo">119 종합상황실</small><h2 id="odTitle">출동지령서</h2></div><div class="t" id="odTime"></div></div>
+  <div class="gr" id="odList"></div>
+  <div class="go"><span id="odFoot"></span><button class="btn pri big" id="odGo">확인 — 출동 경로 보기</button></div></div></section>
+<div id="roleCard" role="dialog" aria-modal="true" aria-labelledby="rcTitle" hidden><div class="rc panel"><small id="rcTag">내 역할</small><h2 id="rcTitle"></h2><ul id="rcLines"></ul><button class="btn pri big" id="rcOk">확인 — 계속</button></div></div>
+<div id="caption" aria-live="polite"><div class="ln bmx"><span class="tm" id="capTime"></span><em id="capWho">상황실</em><span id="capText"></span></div></div>
+
+<section id="card" class="panel" role="dialog" aria-labelledby="cTitle" aria-describedby="sit" hidden><div class="cin">
+  <div class="ctop"><span class="clbl"><span class="kind" id="cKind">무전</span> · <span id="cStage"></span></span><span id="tsec" aria-live="off"></span></div>
+  <div class="tbar sr" id="tbar" role="progressbar" aria-label="남은 시간" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <h2 id="cTitle"></h2>
+  <p id="sit"></p>
+  <div class="reveal" id="reveal" hidden></div>
+  <div class="predict" id="predict" hidden><div class="prRing" aria-hidden="true"><small>생각 시간</small><b><span id="prSec">10</span><i>초</i></b></div>
+    <div class="prTx"><strong>먼저 떠올려 보세요</strong><span>보기를 보기 전에 「나라면 어떻게 지휘할까?」를 머릿속으로 정해 보세요. 고르기만 하면 알아보는 연습, 떠올려야 꺼내는 연습이 됩니다.</span></div>
+    <button type="button" class="btn" id="prGo">보기 열기</button></div>
+  <div class="choices" id="choices"></div>
+  <div class="radio" id="radio" aria-live="polite" hidden></div>
+  <div class="after" id="after" hidden>
+    <p class="result" id="result"></p>
+    <div class="learn" id="learn" hidden></div>
+    <label for="reason" hidden>결정 이유 한 줄 <span class="small">(선택)</span></label>
+    <input id="reason" hidden maxlength="80" autocomplete="off" placeholder="예: 갇힌 사람이 많을 것 같아서">
+    <div class="row"><button class="btn" id="btnSkip" hidden>건너뛰기</button><button class="btn pri grow" id="btnNext">다음</button></div>
+  </div>
+</div></section>
+
+<section class="screen" id="start">
+  <div class="wrap">
+    <div class="eyebrow">현장지휘 의사결정 롤플레잉</div>
+    <h1 id="sTitle">상가 건물 노래연습장 화재</h1>
+    <p class="lead" id="sRole"></p>
+    <a class="plink" href="../../present.html?deck=305.%20%EC%A7%80%ED%9C%98%20%EA%B0%95%ED%99%94%20%EC%9B%8C%EA%B2%8C%EC%9E%84" target="_blank" rel="noopener" id="pLink">교안 305 · 지휘 강화 워게임(Pres)으로 보기 ↗</a>
+    <div class="box warn">
+      <p><strong id="sDisc">교육용 가상 훈련 · 실제 SOP 와 다를 수 있음 · 교관 검수 전 초안</strong></p>
+      <p id="sSource" style="margin-top:6px"></p>
+      <p class="small" id="sCase" style="margin-top:6px"></p>
+    </div>
+    <div class="box">
+      <h2>진행 방법</h2>
+      <ul class="tight small">
+        <li>출동지령서를 확인하고 출동합니다. 8단계: 출동 중 → 현장 도착 → 지휘대 도착 · 지휘권 → 후착대 · 특수차량 도착 → 현장 활동 → 초진 → 상황판단회의 → 완진</li>
+        <li>처음에는 <b>선착대</b>(선착 진압대장)입니다. 지휘대가 도착하면 <b>지휘대</b>(현장대응단장) 역할로 바뀌고 카드로 알려 줍니다.</li>
+        <li>상황 카드가 뜨면 제한시간 안에 고릅니다. 시간이 지나면 「결정 지연」으로 기록되고 상황이 나빠집니다.</li>
+        <li>선택지 순서는 판마다 바뀝니다. 숫자 키 1~4 로도 고를 수 있습니다. 카드 테두리를 도는 빛이 남은 시간입니다.</li>
+        <li>점선 번호 칸(?)은 「정보 확인」입니다. 숨은 정보를 볼 수 있지만 시간이 듭니다.</li>
+        <li>무전 내용은 화면 아래 글자로도 나옵니다. 끝나면 강평(AAR)으로 돌아봅니다.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2>진행 모드</h2>
+      <div class="seg" id="modeSeg">
+        <button data-mode="train" aria-pressed="true"><b>훈련 모드</b><small>설명 없이 끝까지. 강평에서 몰아서 봅니다.</small></button>
+        <button data-mode="learn" aria-pressed="false"><b>학습 모드</b><small>고를 때마다 「왜 중요한가」를 봅니다.</small></button>
+      </div>
+    </div>
+    <div class="box"><h2>소리 · 화면</h2><div class="sets" data-sets></div></div>
+    <div class="box warn err" id="valErr" hidden><h2>시나리오 데이터 오류</h2><p class="small" style="margin:0 0 6px;color:#ffd0d0">고친 뒤 다시 여세요. (<code>node sim/command/tools/validate.js</code> 로도 확인)</p><ol id="valList"></ol></div>
+    <button class="btn pri big" id="btnStart">탭해서 시작</button>
+    <p class="small" id="lastRun"></p>
+  </div>
+</section>
+
+<section class="screen" id="aar" hidden>
+  <div class="wrap">
+    <div class="aar-main panel" id="aMain">
+      <div class="aar-l"><small id="aKick">사후 강평 (AAR)</small><h1>돌아보기</h1><div id="aSum"></div></div>
+      <div class="aar-r"><h2>타임라인</h2><table class="tlt"><thead><tr><th>시각</th><th>단계</th><th>판단</th><th>내 선택</th><th>등급</th></tr></thead><tbody id="aTl"></tbody></table></div>
+    </div>
+    <div class="box warn"><p><strong id="aDisc"></strong></p><p class="small" style="margin-top:4px">등급(권장 · 허용 · 위험)은 토론을 위한 참고입니다. 「교관 검수 필요」 표시는 근거 원문을 아직 확인하지 못한 항목입니다.</p></div>
+    <div class="box"><h2>검토 포인트</h2><div id="aRv"></div></div>
+    <div class="box aarq"><h2>AAR 4문</h2>
+      <label for="q1">1. 무엇을 하려고 했나 <small>(계획)</small></label><textarea id="q1"></textarea>
+      <label for="q2">2. 실제로 무슨 일이 있었나 <small>(실제)</small></label><textarea id="q2"></textarea>
+      <label for="q3">3. 왜 차이가 났나 <small>(차이 이유)</small></label><textarea id="q3"></textarea>
+      <label for="q4">4. 다음에는 무엇을 하겠나 <small>(다음에)</small></label><textarea id="q4"></textarea>
+      <p class="small">이 기기에만 저장됩니다.</p>
+    </div>
+    <div class="box"><h2>소리 · 화면</h2><div class="sets" data-sets></div></div>
+    <div class="row">
+      <button class="btn pri grow" id="btnCopy">결과 복사(교관 제출)</button>
+      <button class="btn grow" id="btnImg">결과 이미지 저장</button>
+      <button class="btn grow" id="btnAgain">다시 하기(처음 화면)</button>
+    </div>
+  </div>
+</section>
+<div id="toast" role="status"></div>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
+
+<script src="core.js" defer></script>
+<script src="audio.js" defer></script>
+<script src="scene.js" defer></script>
+<script src="scene3d-bridge.js" defer></script>
+<script src="photo-bridge.js" defer></script>
+<script src="fx.js" defer></script>
+<script src="app.js" defer></script>
+<script>try { if (window.top !== window) document.getElementById('pLink').hidden = true; } catch (e) { } /* 교안 안에서 열리면 교안 링크 숨김 */</script>
+</body>
+</html>

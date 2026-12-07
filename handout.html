@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유인물 · RyuPT</title>
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="app/ui.css">
+<link rel="stylesheet" href="app/slide.css">
+<link rel="stylesheet" href="app/pres-fx.css">
+<style>
+  /* 노트가 들어간 유인물: A4 세로 한 쪽에 슬라이드 두 장, 장마다 오른쪽에 발표자 노트.
+     여는 법: handout.html?deck=교안 이름  (편집 화면 [내보내기] → 노트 포함 유인물) */
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { background: #fff; color: #121826; margin: 0; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #121826; color: #fff; }
+  .bar b { font-size: 15px; } .bar span { opacity: .75; font-size: 13px; flex: 1; }
+  .bar button, .bar a { font: inherit; font-size: 13.5px; font-weight: 700; padding: 7px 14px; border-radius: 8px; border: 0; background: #fff; color: #121826; cursor: pointer; text-decoration: none; }
+  .sheet { width: 186mm; margin: 8mm auto; }
+  h1 { font-size: 16pt; margin: 0 0 4mm; }
+  .item { display: grid; grid-template-columns: 96mm 1fr; gap: 5mm; padding: 4mm 0; border-top: 1px solid #DDE2E9; break-inside: avoid; }
+  .thumb { width: 96mm; height: 54mm; position: relative; overflow: hidden; border: 1px solid #DDE2E9; border-radius: 2mm; background: #f4f5f7; }
+  .thumb > .slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .item > div:last-child { padding-left: 2mm; min-width: 0; }
+  .no { font-size: 9pt; font-weight: 800; color: #C4321A; margin-bottom: 1mm; }
+  .notes { font-size: 9.5pt; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; }
+  .notes:empty::before { content: '(노트 없음)'; color: #9AA4BA; }
+  /* 배치: layout=3 (한 쪽에 3장 + 필기 줄) · layout=6 (한 쪽에 6장, 노트 없음) */
+  .lines { height: 54mm; background: repeating-linear-gradient(#fff, #fff 8.5mm, #B8C0CC 8.5mm, #B8C0CC 8.8mm); }
+  body.l3 .item { grid-template-columns: 96mm 1fr; padding: 9mm 0; }
+  body.l6 .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 6mm; } body.l6 h1 { grid-column: 1 / -1; }
+  body.l6 .item { display: block; border: 0; padding: 0; } body.l6 .thumb { width: 90mm; height: 50.6mm; } body.l6 .item > div:last-child { padding: 1mm 0 0; }
+  body.l6 .notes { display: none; }
+  /* 휴대폰 화면: 안내 글은 감추고, 그림 아래에 노트 (인쇄 모양은 그대로) */
+  @media screen and (max-width: 640px) { .bar { flex-wrap: wrap; } .bar span { display: none; } .bar b { flex: 1 1 100%; } .sheet { width: auto; margin: 10px; } .item, body.l3 .item { grid-template-columns: 1fr; } .thumb { max-width: 100%; } body.l6 .sheet { grid-template-columns: 1fr; } }
+  @media print { .bar { display: none; } .sheet { margin: 0; } }
+</style>
+</head>
+<body>
+<div class="bar"><b id="hTitle">유인물</b><span>인쇄 대화상자에서 "PDF로 저장"을 고르면 파일로 받습니다 (A4 세로)</span><select id="hLay" style="font:inherit;font-size:13.5px;padding:6px 8px;border-radius:8px" aria-label="배치"><option value="">2장 + 노트</option><option value="3">3장 + 필기 줄</option><option value="6">6장</option></select><button onclick="window.print()">인쇄 · PDF 저장</button><a href="gyoan.html">교안 목록</a></div>
+<div class="sheet" id="sheet"></div>
+<script src="app/common.js"></script>
+<script src="app/motion.js"></script>
+<script src="app/access.js"></script>
+<script src="app/folderlock.js"></script>
+<script>
+(async function () {
+  var name = qs('deck'), sheet = document.getElementById('sheet');
+  if (!name) { sheet.textContent = '교안 이름이 없습니다. 편집 화면의 [내보내기] 에서 열어 주세요.'; return; }
+  try {
+    await API.init();
+    var deck = await API.load(name);
+    document.title = (deck.title || name) + ' · 유인물';
+    document.getElementById('hTitle').textContent = deck.title || name;
+    var h = document.createElement('h1'); h.textContent = deck.title || name; sheet.appendChild(h);
+    var lay = qs('layout') || '', sel = document.getElementById('hLay'); sel.value = lay;
+    sel.onchange = function () { var u = new URL(location.href); if (sel.value) u.searchParams.set('layout', sel.value); else u.searchParams.delete('layout'); location.href = u.toString(); };
+    if (lay === '3') document.body.classList.add('l3'); if (lay === '6') document.body.classList.add('l6');
+    var K = ((lay === '6' ? 90 : 96) / 25.4 * 96) / SLIDE_W, n = 0; // 96mm 너비에 맞춘 축소 비율 (CSS 픽셀)
+    deck.slides.forEach(function (s, i) {
+      if (s.hidden) return; n++;
+      var item = document.createElement('div'); item.className = 'item';
+      var th = document.createElement('div'); th.className = 'thumb';
+      var el = renderSlide(s, deck, { mode: 'present', step: Infinity }); el.style.transform = 'scale(' + K + ')'; th.appendChild(el);
+      var right = document.createElement('div');
+      right.innerHTML = '<div class="no">' + (i + 1) + '</div><div class="notes"></div>';
+      if (lay === '3') right.innerHTML = '<div class="no">' + (i + 1) + '</div><div class="lines"></div>'; else
+      right.querySelector('.notes').textContent = (s.notes || '').trim();
+      item.appendChild(th); item.appendChild(right); sheet.appendChild(item);
+    });
+  } catch (e) { sheet.textContent = '교안을 열지 못했습니다: ' + e.message; }
+})();
+</script>
+</body>
+</html>
