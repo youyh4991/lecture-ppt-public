@@ -9,7 +9,7 @@
    ?img=assets/fx-water.jpg      &mode=water       : 물줄기 흐름 · 튀는 물방울 · 수증기 · 바닥 물보라 · 불꽃 일렁임
    ?img=assets/아무사진.jpg       &mode=ambient     : 어느 사진이든 — 초점 맞은 곳이 더 움직이는 입체감 · 빛 훑기 · 떠다니는 먼지 · 밝은 곳 반짝임
                                  &tone=light (밝은 사진) &amt=0.6 (효과 세기) &lite=1 (저사양: 절반 해상도 · 초당 30번 · 사진 분석 생략) &fire=1 (불꽃 일렁임) &embers=1 (불티) &emb=1.6 (불티 양) &green=1 (초록 불빛 · 계기판 · 화면) &smoke=1 (연기가 굽이치며 흐름) &sma=1.3 (연기 세기) &link=ax,ay,bx,by[,ax,ay,bx,by …] (두 점 사이 3D 전기 신호, 최대 3줄 — 사람 ↔ AI) &lamp=0.4 (신호 휘감는 폭) &dim=0.55 (전체 밝기)
-   좌표(0~1, 왼쪽 위 기준)를 바꾸려면 &l1=x,y,x2 (경광등 막대) &l2=... · &noz=x,y &tgt=x,y (관창 → 닿는 곳)
+   좌표(0~1, 왼쪽 위 기준)를 바꾸려면 &l1=x,y,x2 (경광등 막대) &l2=... &lb=FFFFFF (파랑 대신 쓸 둘째 불빛 색, 구급차는 흰색) · &noz=x,y &tgt=x,y (관창 → 닿는 곳)
    &q=0.8 (해상도 비율) &still=6 (멈춘 장면) */
 (function () {
   const q = new URLSearchParams(location.search);
@@ -25,7 +25,7 @@
   if (!gl) { fallback(); return; }
   let lost = false; cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; fallback(); });
   const FS = `precision highp float;
-uniform sampler2D I; uniform vec2 R, IS; uniform float T, AM; uniform int M, LT; uniform vec4 LK0, LK1, LK2; uniform int LN; uniform float DM, LA; uniform vec4 SG[28]; uniform vec2 SD[28]; uniform vec4 ND[12]; uniform int NS, NN; uniform vec2 NR; uniform float SPD, PER, LW, FA; uniform int FX, LQ, EM, GR; uniform float FA2; uniform sampler2D MK; uniform int HM, SMK, RGD, DBG; uniform float SMA; uniform vec4 WS[16]; uniform vec2 WD[16]; uniform vec2 WE[6]; uniform int NWS, NWE; uniform vec3 L1, L2; uniform vec2 NZ, TG;
+uniform sampler2D I; uniform vec2 R, IS; uniform float T, AM; uniform int M, LT; uniform vec4 LK0, LK1, LK2; uniform int LN; uniform float DM, LA; uniform vec4 SG[28]; uniform vec2 SD[28]; uniform vec4 ND[12]; uniform int NS, NN; uniform vec2 NR; uniform float SPD, PER, LW, FA; uniform int FX, LQ, EM, GR; uniform float FA2; uniform sampler2D MK; uniform int HM, SMK, RGD, DBG; uniform float SMA; uniform vec4 WS[16]; uniform vec2 WD[16]; uniform vec2 WE[6]; uniform int NWS, NWE; uniform vec3 L1, L2, LBC; uniform vec2 NZ, TG;
 float h1(float n){return fract(sin(n)*43758.5453);} float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+7.1;a*=.5;}return s;}
@@ -142,9 +142,9 @@ void main(){
    vec2 dr=(u-pr)*vec2(sa,1.),db=(u-pb)*vec2(sa,1.);float lum=dot(c0,vec3(.3,.6,.1));
    float kk=k==0?1.:.7;
    c+=vec3(1.,.08,.06)*r*kk*(exp(-length(dr)*4.)*(.22+lum*1.1)+.0016/(dot(dr,dr)+.0006));
-   c+=vec3(.15,.3,1.)*b*kk*(exp(-length(db)*4.)*(.22+lum*1.1)+.0016/(dot(db,db)+.0006));
+   c+=LBC*b*kk*(exp(-length(db)*4.)*(.22+lum*1.1)+.0016/(dot(db,db)+.0006));
    // 젖은 길에 길게 비친 빛
-   float road=smoothstep(.86,.95,u.y);c+=(vec3(1.,.1,.08)*r*exp(-abs(dr.x)*30.)+vec3(.2,.35,1.)*b*exp(-abs(db.x)*30.))*road*kk*.6*(.6+.4*vn(vec2(u.x*80.,u.y*200.+T*2.)));}
+   float road=smoothstep(.86,.95,u.y);c+=(vec3(1.,.1,.08)*r*exp(-abs(dr.x)*30.)+LBC*1.2*b*exp(-abs(db.x)*30.))*road*kk*.6*(.6+.4*vn(vec2(u.x*80.,u.y*200.+T*2.)));}
   c+=vec3(1.,.55,.18)*embers(u,sa,-.35,.07,vec4(.45,.0,.98,.6))*1.3;
  }else if(M==1){
   // 물줄기: 관창 → 창문 (사진 속 물줄기를 따라 흐름 · 반짝임)
@@ -199,7 +199,7 @@ void main(){
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(pr, n);
-  const LKv = q.get('link') ? q.get('link').split(',').map(Number) : []; const LNn = Math.min(3, Math.floor(LKv.length / 4)); for (let k = 0; k < 3; k++) gl.uniform4f(U('LK' + k), ...(k < LNn ? LKv.slice(k * 4, k * 4 + 4) : [0, 0, 0, 0])); gl.uniform1i(U('LN'), LNn); gl.uniform1f(U('LA'), +(q.get('lamp') || 1)); gl.uniform1f(U('DM'), +(q.get('dim') || 1)); gl.uniform1i(U('M'), MODE); gl.uniform1i(U('LT'), LIGHT); gl.uniform1f(U('AM'), AMT); gl.uniform3f(U('L1'), ...L1); gl.uniform3f(U('L2'), ...L2); gl.uniform2f(U('NZ'), ...NOZ); gl.uniform2f(U('TG'), ...TGT);
+  const LKv = q.get('link') ? q.get('link').split(',').map(Number) : []; const LNn = Math.min(3, Math.floor(LKv.length / 4)); for (let k = 0; k < 3; k++) gl.uniform4f(U('LK' + k), ...(k < LNn ? LKv.slice(k * 4, k * 4 + 4) : [0, 0, 0, 0])); gl.uniform1i(U('LN'), LNn); gl.uniform1f(U('LA'), +(q.get('lamp') || 1)); gl.uniform1f(U('DM'), +(q.get('dim') || 1)); gl.uniform1i(U('M'), MODE); gl.uniform1i(U('LT'), LIGHT); gl.uniform1f(U('AM'), AMT); gl.uniform3f(U('L1'), ...L1); gl.uniform3f(U('L2'), ...L2); { const h = (q.get('lb') || '').replace('#', ''); gl.uniform3f(U('LBC'), ...(h.length === 6 ? [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255) : [.15, .3, 1])); } gl.uniform2f(U('NZ'), ...NOZ); gl.uniform2f(U('TG'), ...TGT);
   /* 흐름 경로: &net=x,y,x,y,…;x,y,… (첫 줄이 시작 · 다음 줄은 이미 있는 점에서 갈라짐 · 줄 앞에 ! 를 붙이면 그 줄도 처음부터 동시에 출발) &nodes=x,y,크기;… (도착하면 켜지는 화면)
      여러 장면: &img=바탕|장면1|장면2 &net=|경로1|경로2 &nodes=|…|… &at=1.2,3.2 (장면이 나오는 초) &cyc=8 — 발표 화면의 「프레임 순환」과 같은 박자로, WebGL 하나로 그림 */
   function parseNet(netStr, nodeStr) {
