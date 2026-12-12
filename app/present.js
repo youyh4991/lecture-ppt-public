@@ -86,13 +86,14 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       </div>
       <div style="margin-top:12px;font-size:13px;line-height:1.6"><b>발표자 보기(S)</b> — 목표 시간 · 남은 시간(10% 남으면 노랑, 넘으면 빨강) · 타이머 멈춤 · 이 장에 머문 시간과 지난 기록 비교. 1분 넘게 발표하면 장별 시간이 이 브라우저에 저장되어 편집기 <b>점검</b>에서 볼 수 있습니다.</div>
       <div style="margin-top:8px;font-size:13px;line-height:1.6"><b>조작 막대</b> — 마우스를 움직이면 아래에 나타납니다: 이전 · 다음 · 구역(누르면 그 구역으로) · 펜 · 레이저 · 검은 화면 · 토의 타이머 · 시간. 시작 암전 · 진행 막대 · 조작 막대는 오른쪽 위 <b>연출</b>에서 끄고 켭니다.</div>
-      <div style="margin-top:8px;font-size:13px;line-height:1.6"><b>더</b> — <kbd>]</kbd> <kbd>[</kbd> 다음 · 이전 구역, <kbd>C</kbd> 가림막(끌어서 드러내기), <kbd>V</kbd> 이 장의 영상 재생 · 멈춤, <kbd>M</kbd> 영상 소리 끔 · 켬.</div>
+      <div style="margin-top:8px;font-size:13px;line-height:1.6"><b>더</b> — <kbd>]</kbd> <kbd>[</kbd> 다음 · 이전 구역, <kbd>C</kbd> 가림막(끌어서 드러내기), <kbd>V</kbd> 이 장의 영상 재생 · 멈춤, <kbd>M</kbd> 영상 소리 끔 · 켬. 메뉴의 [영상 준비] 는 수업 전에 YouTube 광고를 미리 보는 곳.</div>
       <div style="margin-top:8px;font-size:13px;line-height:1.6"><b>휴대폰 · 태블릿</b> — 왼쪽을 누르면 이전, 오른쪽은 다음, 가운데는 메뉴(노트 · 목록 · 시간 · 쪽 번호). 아래로 길게 쓸면 발표 끝, 위로 길게 쓸면 메뉴. 두 손가락을 벌리면 확대, 길게 누르면 레이저. <a href="#" id="phGuide" onclick="event.stopPropagation()">처음 안내 다시 보기</a></div>
       <div class="muted" style="margin-top:14px;font-size:13px">아무 키나 누르거나 화면을 눌러 닫기 · 전체 설명서: <a href="shortcuts.html" target="_blank" onclick="event.stopPropagation()">shortcuts.html</a></div>
     </div></div>
     <div class="pmenu peek" id="pmenu">
       <button class="btn sm" data-a="notes" title="발표자 보기 (S)">${icon('notes', 16)}노트</button>
       <button class="btn sm" data-a="overview" title="한눈에 보기 (O)">${icon('gallery', 16)}목록</button>
+      <button class="btn sm" data-a="vprep" id="pvBtn" title="영상 준비 — 수업 전에 YouTube 광고를 미리 봐 둡니다" hidden>${icon('play', 16)}영상 준비</button>
       <button class="btn sm pm-phone" data-a="blank" title="검은 화면 (B)" hidden>검은 화면</button>
       <button class="btn sm" data-a="full" title="전체화면 (F)">${icon('expand', 16)}전체화면</button>
       <button class="btn sm icon" data-a="fx" title="연출 — 시작 암전 · 진행 막대 · 조작 막대" aria-label="연출 설정">${icon('sliders', 16)}</button>
@@ -113,7 +114,9 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     <div class="pf-track" id="pfTrack" aria-hidden="true"></div>
     <div class="pf-cue" id="pfCue" aria-hidden="true"></div>
     <div class="pf-cd" id="pfCd" hidden></div>
-    <div class="pf-dock" id="pfDock" role="toolbar" aria-label="발표 조작"></div>`;
+    <div class="pf-dock" id="pfDock" role="toolbar" aria-label="발표 조작"></div>
+    <div class="pv-panel" id="pvPanel"></div>
+    <div class="pv-layer" id="pvLayer"></div>`;
   const $ = (id) => document.getElementById(id);
   const pstage = $('pstage'), pbar = $('pbar'), pnum = $('pnum'), pblank = $('pblank'), pdraw = $('pdraw'), plaser = $('plaser'), phud = $('phud'), pgoto = $('pgoto');
 
@@ -335,6 +338,87 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     }
   }
   let netWarned = -1;
+  /* ---- 영상 준비: 수업 전에 YouTube 영상을 한 화면에 모아 광고까지 미리 틀어 두고, 그 재생 화면을 버리지 않고 쥐고 있다가
+     해당 장에서 그대로 보여 줌 (장을 넘길 때마다 새로 불러오면 광고가 다시 붙음). 재생 화면은 pvLayer 에 그대로 두고 자리만 옮김
+     — 다른 곳으로 옮겨 붙이면 브라우저가 다시 불러옴. 광고는 강사가 화면에서 직접 봄 (숨겨서 틀지 않음) ---- */
+  const VP = (() => {
+    const items = [], byKey = {};
+    const keyOf = (e, p) => { const r = embedRange(e, p); return p.id + '@' + (r.start || 0) + '-' + (r.end || 0); };
+    deck.slides.forEach((s, si) => (s.elements || []).forEach(e => {
+      if (e.type !== 'embed') return; const p = parseEmbed(e.url); if (p.kind !== 'youtube') return;
+      const k = keyOf(e, p); if (byKey[k]) { byKey[k].slides.push(si); return; }
+      const r = embedRange(e, p); const it = { key: k, e, id: p.id, start: r.start || 0, end: r.end || 0, slides: [si], box: null, frame: null, ready: false, file: false, on: false };
+      byKey[k] = it; items.push(it);
+    }));
+    const panel = $('pvPanel'), layer = $('pvLayer');
+    let raf = 0, checked = false;
+    const isOpen = () => panel.classList.contains('show');
+    const cmd = (it, func, args) => { try { it.frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch (e) { } };
+    /* 같은 영상의 파일(광고 없이 칸)이 실제로 있으면 그 영상은 파일로 재생되므로 준비할 필요가 없음 */
+    function checkFiles() {
+      if (checked) return Promise.resolve(); checked = true;
+      return Promise.all(items.filter(it => it.e.alt).map(it => fetch(API.resolveSrc(it.e.alt), { method: 'HEAD' }).then(r => { const ct = r.headers.get('content-type') || ''; if (r.ok && !/text\/html/i.test(ct)) it.file = true; }).catch(() => { })));
+    }
+    function make(it) {
+      if (it.box || it.file) return;
+      const box = document.createElement('div'); box.className = 'pv-box';
+      const f = document.createElement('iframe');
+      const org = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
+      f.src = `https://www.youtube-nocookie.com/embed/${it.id}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1${org}${it.start ? '&start=' + it.start : ''}${it.end ? '&end=' + it.end : ''}${it.e.muted ? '&mute=1' : ''}`;
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+      box.appendChild(f); layer.appendChild(box); it.box = box; it.frame = f;
+    }
+    /* 재생 화면을 지금 있어야 할 자리(준비 창의 칸 또는 그 장의 영상 자리)에 맞춤. 자리가 없으면 멈추고 화면 밖으로 */
+    function tick() {
+      const open = isOpen(); let any = false;
+      for (const it of items) {
+        if (!it.box) continue; any = true;
+        let tg = null;
+        if (open) tg = panel.querySelector('[data-vslot="' + it.key + '"]');
+        else if (curLayer) { const sl = curLayer.querySelector('.pv-slot[data-vkey="' + it.key + '"]'); if (sl && !sl.closest('.step-hidden, .anim-out')) tg = sl; }
+        if (tg) {
+          const r = tg.getBoundingClientRect(), s = it.box.style;
+          s.left = r.left + 'px'; s.top = r.top + 'px'; s.width = r.width + 'px'; s.height = r.height + 'px'; s.visibility = 'visible'; it.on = true;
+        } else if (it.on || it.box.style.visibility !== 'hidden') { if (it.on) cmd(it, 'pauseVideo'); it.on = false; it.box.style.visibility = 'hidden'; it.box.style.left = '-200vw'; }
+      }
+      raf = any ? requestAnimationFrame(tick) : 0;
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    function paint() {
+      const yt = items.filter(it => !it.file), fl = items.filter(it => it.file);
+      const where = (it) => it.slides.map(i => (i + 1) + '장').join(' · ');
+      panel.innerHTML = `<div class="pv-in">
+        <div class="pv-h"><b>영상 준비</b><span>수업 전에 광고를 미리 봐 두면, 그 장에서는 ▶ 를 눌렀을 때 바로 영상이 나옵니다</span></div>
+        <ol class="pv-how"><li>영상의 <b>▶</b> 를 눌러 광고를 끝까지 봅니다 (건너뛰기가 나오면 눌러도 됩니다)</li><li>뉴스 영상이 <b>시작되면</b> 아래 <b>준비 끝</b> 을 누릅니다. 영상이 멈추고 처음으로 돌아갑니다</li><li>모두 끝나면 <b>닫기</b>. 이 발표 화면을 <b>닫거나 새로 고치지 말고</b> 그대로 강의합니다</li></ol>
+        <div class="pv-grid">${yt.map(it => `<div class="pv-card${it.ready ? ' ok' : ''}" data-k="${esc(it.key)}"><div class="pv-slotp" data-vslot="${esc(it.key)}"></div><div class="pv-row"><span class="pv-w">${where(it)}</span><span class="pv-st">${it.ready ? '준비됨 ✓' : '아직'}</span><button class="btn sm ink" data-pv="ready">${it.ready ? '다시 처음으로' : '준비 끝'}</button></div></div>`).join('')}</div>
+        ${fl.length ? `<div class="pv-note">${fl.map(where).join(', ')} 의 영상은 파일로 재생되어 광고가 없습니다. 준비할 필요가 없습니다.</div>` : ''}
+        ${yt.length ? '' : '<div class="pv-note">준비할 YouTube 영상이 없습니다.</div>'}
+        <div class="pv-note">YouTube 가 정하는 일이라 광고가 다시 붙을 가능성은 조금 남습니다. 그 장에서 광고가 나오면 그대로 한 번 더 보시면 됩니다.</div>
+        <div class="pv-foot"><button class="btn" data-pv="drop">준비 취소</button><button class="btn ink" data-pv="close">닫기 (Esc)</button></div></div>`;
+    }
+    function open() {
+      if (!items.length) { hud('이 교안에는 YouTube 영상이 없습니다'); return; }
+      if (navigator.onLine === false) { hud('인터넷이 끊겨 있어 영상을 준비할 수 없습니다'); return; }
+      checkFiles().then(() => { items.forEach(make); paint(); panel.classList.add('show'); document.body.classList.add('pv-open'); kick(); });
+    }
+    function close() {
+      panel.classList.remove('show'); document.body.classList.remove('pv-open');
+      for (const it of items) if (it.box) cmd(it, 'pauseVideo');
+      const n = items.filter(it => it.ready).length; if (n) hud('영상 ' + n + '편 준비됨 · 이 창을 닫지 말고 강의하세요');
+      if (curLayer) show(st.idx, st.step, 1); // 지금 장에 그 영상이 있으면 준비된 화면으로 바꿔 그림
+    }
+    function drop() { for (const it of items) { if (it.box) it.box.remove(); it.box = it.frame = null; it.ready = false; it.on = false; } close(); hud('영상 준비를 취소했습니다'); }
+    panel.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const b = ev.target.closest('[data-pv]'); if (!b) return; const a = b.dataset.pv;
+      if (a === 'close') close(); else if (a === 'drop') drop();
+      else if (a === 'ready') { const it = byKey[b.closest('.pv-card').dataset.k]; if (!it || !it.box) return; cmd(it, 'pauseVideo'); cmd(it, 'seekTo', [it.start || 0, true]); setTimeout(() => cmd(it, 'pauseVideo'), 400); it.ready = true; const c = b.closest('.pv-card'); c.classList.add('ok'); c.querySelector('.pv-st').textContent = '준비됨 ✓'; b.textContent = '다시 처음으로'; }
+    });
+    ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'contextmenu'].forEach(n => panel.addEventListener(n, (ev) => ev.stopPropagation(), { passive: true }));
+    window.VPREP = { key: (e, p) => { const it = byKey[keyOf(e, p)]; return it && it.box && !it.file ? it.key : ''; } };
+    return { items, isOpen, open, close };
+  })();
+  if (VP.items.length && role === 'main' && !viewer) $('pvBtn').hidden = false;
   /* 이 장의 영상(파일) 찾기: V 재생 · 멈춤, M 소리 */
   function slideVideo() { if (!curNodes) return null; for (const { n, e } of curNodes) { if (e && e.type === 'embed' && !n.classList.contains('step-hidden')) { const v = n.querySelector('video'); if (v) return v; } } return null; }
   /* YouTube 를 쓰는 교안이면 미리 연결해 두어 첫 재생이 빨리 뜨게 함 */
@@ -523,8 +607,9 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   window.addEventListener('pointerdown', (ev) => { lastPointer = ev.pointerType || 'mouse'; if (lastPointer === 'mouse') wake(); else if (cold) coldHint(); else if (chromeShown() && ev.target.closest && ev.target.closest('.pmenu, .pf-dock, .pf-pop')) wake(); });
 
   /* ---- 입력 ---- */
-  function anyOverlayOpen() { return overview.isOpen() || $('phelp').classList.contains('show'); }
+  function anyOverlayOpen() { return overview.isOpen() || $('phelp').classList.contains('show') || VP.isOpen(); }
   document.addEventListener('keydown', (ev) => {
+    if (VP.isOpen()) { if (ev.key === 'Escape') { ev.preventDefault(); VP.close(); } return; }
     const k = ev.key; const ctrl = ev.ctrlKey || ev.metaKey;
     /* 영상만 전체화면일 때: 슬라이드를 넘기면 영상이 사라지며 전체화면이 풀리므로, 키는 영상 조작에만 씀 */
     if (videoFs()) {
@@ -768,6 +853,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     const b = ev.target.closest('[data-a]'); ev.stopPropagation(); if (!b) return; const a = b.dataset.a;
     if (lastPointer !== 'mouse' && performance.now() - menuShownAt < 400) return; // 터치: 방금 나타난 메뉴는 한 번 더 눌러야 동작
     b.blur();
+    if (a === 'vprep') { VP.open(); return; }
     if (a === 'fx') { fxSettings(b); return; }
     if (a === 'notes') { if (phone && !viewer) noteStrip(); else openNotes(); } if (a === 'blank') { setBlank('black'); sleep(); } if (a === 'overview') overview.toggle(); if (a === 'full') toggleFullscreen(); if (a === 'help') $('phelp').classList.add('show'); if (a === 'exit') exitShow();
   });

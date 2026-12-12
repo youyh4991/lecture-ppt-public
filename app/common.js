@@ -1350,6 +1350,11 @@ function renderEmbed(e, node, theme, mode) {
   if (e.radius) node.style.borderRadius = e.radius + 'px';
   if (e.shadow) node.style.boxShadow = '0 16px 48px rgba(0,0,0,.25)';
   const live = mode === 'present' && window.GYOAN_LIVE;
+  /* 영상 준비(발표 화면): 수업 전에 광고까지 미리 틀어 둔 YouTube 영상은 새로 불러오지 않고, 자리만 잡아 두면 발표 화면이 준비된 재생 화면을 그 위에 얹음 */
+  if (live && p.kind === 'youtube' && window.VPREP) {
+    const vk = window.VPREP.key(e, p);
+    if (vk) { const sl = document.createElement('div'); sl.className = 'pv-slot'; sl.dataset.vkey = vk; sl.style.backgroundImage = `url("https://i.ytimg.com/vi/${p.id}/hqdefault.jpg")`; node.appendChild(sl); return; }
+  }
   if (live && p.kind !== 'none') { node.appendChild(embedPlayer(e, p, !!e.autoplay)); return; }
   if (e.po) { node.style.background = 'none'; node.style.boxShadow = 'none'; return; } // 발표 화면 전용 효과(발표자 보기의 미리보기 등): 「웹 페이지」 자리표시로 아래에 깔린 멈춘 그림을 가리지 않음
   // 편집 / 미리보기 / 인쇄: 가벼운 대체 화면 (편집 중에는 ▶ 를 누르면 그 자리에서 재생)

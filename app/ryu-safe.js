@@ -269,7 +269,7 @@
   });
 
   /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
-  var NEWS = 6, NEWS_TEXT = '새로 바뀐 것: 인터넷이 없는 강의실에서도 글자 모양이 그대로 · 찾기 결과에 노란 표시 · 창은 Esc 로 닫기';
+  var NEWS = 7, NEWS_TEXT = '새로 생긴 것: 발표 화면의 [영상 준비] — 수업 전에 YouTube 광고를 미리 봐 둡니다';
   if (isHub) window.addEventListener('load', function () {
     setTimeout(function () { try { if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
   });
