@@ -97,10 +97,16 @@
   }
   reset();
   if (q.get('still') === '1') { document.body.classList.add('run'); for (var i = 0; i < 520; i++) { rooms.forEach(function (r) { if (!r.done) step(r, .025); }); smoke += .025; } draw(); return; }
-  addEventListener('click', function () {
+  /* 누르기: 마우스 클릭, 손가락(태블릿 · 휴대폰), 발표 화면이 대신 전해 주는 누름(fx-tap) 을 모두 받고, 한 번 누른 것이 두 번 세어지지 않게 함 */
+  var lastTap = 0;
+  function tap() {
+    var n = Date.now(); if (n - lastTap < 450) return; lastTap = n;
     if (!on && (rooms[0].t > 0)) { reset(); document.body.classList.remove('run'); } else if (!on) { on = true; document.body.classList.add('run'); } else { on = false; }
     try { if (parent !== window) parent.focus(); } catch (e) { }
-  });
+  }
+  addEventListener('click', tap);
+  addEventListener('touchend', tap, { passive: true });
+  addEventListener('message', function (ev) { if (ev.data && ev.data.type === 'fx-tap') tap(); });
   if (q.get('autostart') === '1') setTimeout(function () { on = true; document.body.classList.add('run'); }, 900);
   lastT = performance.now(); requestAnimationFrame(loop);
 })();

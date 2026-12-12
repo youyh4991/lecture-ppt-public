@@ -239,6 +239,8 @@ body.hide-cursor .pf-cd { cursor: none; }
    누르는 단추가 있는 화면(타이머 · 번호 뽑기 · 박자 연습)은 그대로 둠 */
 @media (pointer: coarse) {
   body.present .el-embed iframe[src*="fx/ecg-monitor"]:not([src*="ctl=1"]), body.present .el-embed iframe[src*="fx/scene3d"], body.present .el-embed iframe[src*="fx/particle-"], body.present .el-embed iframe[src*="fx/photo-fx"] { pointer-events: none; }
+  /* 대피 모의: 태블릿에서 효과 화면 안쪽을 눌러도 재생되지 않는 일이 있어, 발표 화면이 누름을 받아 효과 화면에 전해 줌(present.js 의 fx-tap) */
+  body.present .el-embed iframe[src*="fx/evac"] { pointer-events: none; }
 }
 
 /* 휴대폰 발표: 노트 띠 · 처음 안내 */

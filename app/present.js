@@ -701,6 +701,9 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     if (Date.now() - tapBlock < 600) return; // 방금 확대 · 레이저 · 안내를 끝낸 손가락
     if (st.blank) { setBlank(st.blank); return; }
     if (ev.target.closest('video, iframe')) return;                 // 동영상 조작은 넘기지 않음
+    /* 터치 화면의 대피 모의: 효과 화면 대신 여기서 누름을 받아 전해 줌 (pres-fx.css 에서 그 화면은 손가락을 통과시킴) */
+    const tapEl = ev.target.closest('.el-embed'), tapFx = tapEl && tapEl.querySelector('iframe[src*="fx/evac"]');
+    if (tapFx && getComputedStyle(tapFx).pointerEvents === 'none') { try { tapFx.contentWindow.postMessage({ type: 'fx-tap' }, '*'); } catch (e) { } return; }
     const an = ev.target.closest('a[href]');
     if (an) { ev.preventDefault(); const h = (an.getAttribute('href') || '').trim(); if (h && !/^(javascript|data|vbscript):/i.test(h)) window.open(/^[a-z][\w+.-]*:/i.test(h) ? h : 'https://' + h, '_blank', 'noopener'); return; }
     const ln = ev.target.closest('.el[data-link]'); if (ln) { followLink(ln.dataset.link); return; }
