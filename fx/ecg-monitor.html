@@ -15,6 +15,7 @@
   var q = new URLSearchParams(location.search);
   var BPM = Math.max(30, Math.min(200, +q.get('bpm') || 75)), COL = '#' + (q.get('color') || 'F0603F').replace(/[^0-9a-f]/gi, '').slice(0, 6);
   var Y = +(q.get('y') || 0.62), FLAT = q.get('flat') === '1', VF = q.get('vf') === '1', GRID = q.get('grid') !== '0', DIM = +(q.get('dim') || 1);
+  var CLEAR = q.get('clear') === '1', AMP = Math.max(0.05, Math.min(0.6, +(q.get('amp') || 0.2))); if (CLEAR) { GRID = false; document.documentElement.style.background = document.body.style.background = 'transparent'; }
   var STILL = q.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = document.getElementById('c'), g = cv.getContext('2d'), W = 0, H = 0, DPR = Math.min(1.5, devicePixelRatio || 1);
   function size() { W = cv.width = Math.round(innerWidth * DPR); H = cv.height = Math.round(innerHeight * DPR); }
@@ -38,8 +39,8 @@
   }
   var SPEED = 0.18;   // 화면 너비를 1 로 볼 때 1초에 지나가는 거리
   function draw(now) {
-    var t = now / 1000, amp = H * 0.2, base = H * Y, head = (t * SPEED) % 1, gap = 0.06;
-    g.fillStyle = '#0B0E16'; g.fillRect(0, 0, W, H);
+    var t = now / 1000, amp = H * AMP, base = H * Y, head = (t * SPEED) % 1, gap = 0.06;
+    if (CLEAR) g.clearRect(0, 0, W, H); else { g.fillStyle = '#0B0E16'; g.fillRect(0, 0, W, H); }
     if (GRID) {
       var s = Math.round(H / 18); g.lineWidth = 1;
       for (var x = 0; x < W; x += s) { g.strokeStyle = (Math.round(x / s) % 5 === 0) ? 'rgba(120,140,190,' + 0.11 * DIM + ')' : 'rgba(120,140,190,' + 0.045 * DIM + ')'; g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
@@ -62,7 +63,7 @@
     g.globalAlpha = DIM; g.fillStyle = COL; g.beginPath(); g.arc(head * W, base - wave(t) * amp, 5 * DPR, 0, 6.3); g.fill(); g.globalAlpha = 1;
     /* 가장자리를 어둡게 (글자가 올라갈 자리) */
     var vg = g.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(11,14,22,0.55)'); vg.addColorStop(0.45, 'rgba(11,14,22,0)'); vg.addColorStop(1, 'rgba(11,14,22,0.35)');
-    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if (!CLEAR) { g.fillStyle = vg; g.fillRect(0, 0, W, H); }
     if (!STILL) requestAnimationFrame(draw);
   }
   if (STILL) draw(4200); else requestAnimationFrame(draw);
