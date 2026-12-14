@@ -20,6 +20,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     await API.init();
     /* 잠긴 폴더의 교안: 관리자가 아닌 기기에서는 열지 않음 */
     if (typeof FolderLock !== 'undefined') { const lk = await FolderLock.blocked(name); if (lk) { document.body.innerHTML = FolderLock.screen(lk); return; } }
+    if (await DeckVis.hidden(name)) { document.body.innerHTML = DeckVis.screen(); return; } /* 관리자만(숨김) 교안: 게스트에게 열지 않음 */
     try {
       if (qs('draft')) deck = Draft.get(name); // 편집 화면의 [미리보기]: 아직 저장하지 않은 작업본
       if (deck && role === 'main' && !qs('print')) setTimeout(() => toast('아직 저장하지 않은 작업본을 보여 줍니다 (미리보기)', 3500), 800);

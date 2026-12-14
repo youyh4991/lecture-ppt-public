@@ -51,6 +51,7 @@
   if (!name) { sheet.textContent = '교안 이름이 없습니다. 편집 화면의 [내보내기] 에서 열어 주세요.'; return; }
   try {
     await API.init();
+    if (await DeckVis.hidden(name)) { document.body.innerHTML = DeckVis.screen(); return; }
     var deck = await API.load(name);
     document.title = (deck.title || name) + ' · 유인물';
     document.getElementById('hTitle').textContent = deck.title || name;

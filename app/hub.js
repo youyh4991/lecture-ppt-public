@@ -26,14 +26,15 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
      (다른 기기에서 그 사이에 바꾼 폴더를 덮어쓰지 않게) */
   const Folders = {
     FILE: 'gyoan-folders.json', CACHE: 'gyoan:folders', LOCAL: 'gyoan:folders:local',
-    st: { folders: [], decks: {} }, pend: [], timer: 0, chain: Promise.resolve(),
+    st: { folders: [], decks: {}, vis: {} }, pend: [], timer: 0, chain: Promise.resolve(),
     clean(x) {
-      const o = { folders: [], decks: {} };
+      const o = { folders: [], decks: {}, vis: DeckVis.clean(x && x.vis) }; // vis: 교안의 공개 범위 (common.js DeckVis)
       if (x && Array.isArray(x.folders)) for (const f of x.folders) if (f && f.id && typeof f.name === 'string' && !o.folders.some(g => g.id === String(f.id))) o.folders.push(Object.assign({ id: String(f.id), name: f.name }, f.locked === true ? { locked: true } : {}, f.locked === true && f.code && typeof f.code.h === 'string' && typeof f.code.s === 'string' ? { code: { s: f.code.s, h: f.code.h, i: +f.code.i || 150000 } } : {}));
       if (x && x.decks && typeof x.decks === 'object') for (const k in x.decks) if (o.folders.some(f => f.id === x.decks[k])) o.decks[k] = x.decks[k];
       return o;
     },
     of(name) { return this.st.decks[name] || null; },
+    vis(name) { return (this.st.vis || {})[name] || ''; },
     get(id) { return this.st.folders.find(f => f.id === id) || null; },
     list() { return this.st.folders.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); },
     apply(st, op) {
@@ -41,9 +42,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       else if (op.t === 'rename') { const f = st.folders.find(x => x.id === op.id); if (f) f.name = op.name; }
       else if (op.t === 'delete') { st.folders = st.folders.filter(f => f.id !== op.id); for (const k in st.decks) if (st.decks[k] === op.id) delete st.decks[k]; }
       else if (op.t === 'move') { if (op.to && st.folders.some(f => f.id === op.to)) st.decks[op.deck] = op.to; else delete st.decks[op.deck]; }
-      else if (op.t === 'forget') delete st.decks[op.deck];
+      else if (op.t === 'forget') { delete st.decks[op.deck]; delete st.vis[op.deck]; }
+      else if (op.t === 'vis') { if (DeckVis.KINDS.includes(op.v)) st.vis[op.deck] = op.v; else delete st.vis[op.deck]; }
       else if (op.t === 'lock') { const f = st.folders.find(x => x.id === op.id); if (f) { if (op.on) { f.locked = true; if (op.code) f.code = op.code; else delete f.code; } else { delete f.locked; delete f.code; } } }
-      else if (op.t === 'renameDeck') { if (st.decks[op.from]) { st.decks[op.to] = st.decks[op.from]; delete st.decks[op.from]; } }
+      else if (op.t === 'renameDeck') { if (st.decks[op.from]) { st.decks[op.to] = st.decks[op.from]; delete st.decks[op.from]; } if (st.vis[op.from]) { st.vis[op.to] = st.vis[op.from]; delete st.vis[op.from]; } }
     },
     cacheLoad() { try { const c = JSON.parse(localStorage.getItem(this.CACHE) || 'null'); if (c) this.st = this.clean(c); } catch (e) { } },
     cacheSave() { try { localStorage.setItem(this.CACHE, JSON.stringify(this.st)); } catch (e) { } },
@@ -70,7 +72,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       try { return this.clean(JSON.parse(localStorage.getItem(this.LOCAL) || 'null')); } catch (e) { return this.clean(null); }
     },
     async write(st, what) {
-      const body = JSON.stringify({ about: '교안 목록의 폴더 — 교안 파일 이름 → 폴더. 교안 파일과 따로 저장합니다.', folders: st.folders, decks: st.decks, modified: new Date().toISOString() }, null, 1);
+      const body = JSON.stringify({ about: '교안 목록의 폴더 — 교안 파일 이름 → 폴더. 교안 파일과 따로 저장합니다.', folders: st.folders, decks: st.decks, vis: st.vis || {}, modified: new Date().toISOString() }, null, 1);
       if (API.mode === 'server') {
         const r = await fetch('api/folders', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
         if (!r.ok) throw new Error('내 PC 서버가 폴더 정보를 저장하지 못했습니다 (' + r.status + ')');
@@ -144,7 +146,13 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* 잠금 종류 문구: 코드 잠금이면 '폴더 코드', 아니면 '관리자 접속코드' */
   const codeWord = (f) => Access.hasCode(f) ? '폴더 코드' : '관리자 접속코드';
   const lockKind = (f) => Access.hasCode(f) ? '코드 잠금' : '잠금'; // 게스트가 접속코드로 연 폴더는 이 기기에서 12시간 동안 보임
-  const hiddenDeck = (name) => shutFor(Folders.of(name));
+  /* 관리자만(숨김) 교안: 이 프로그램의 모든 교안이 보이는 곳(내 PC 등)의 게스트에게는 목록에서 뺌. 폴더 정보를 읽기 전에는 모두 가림 */
+  const visHidden = (name) => GUEST && DeckVis.full() && (!Folders.ready || !Folders.vis(name)) && !codeOpened(Folders.of(name));
+  /* 게스트가 폴더 코드(접속코드)로 직접 연 잠긴 폴더의 교안은 공개 범위와 상관없이 보임 (관리자가 코드를 따로 준 것) */
+  const codeOpened = (id) => !!(id && lockedFolder(id) && Access.folderOpened('pres', Folders.get(id)));
+  /* 게스트에게 보이는 폴더: 잠긴 폴더(코드를 넣으면 열림)와, 보이는 교안이 들어 있는 폴더만 */
+  const shownFolders = () => Folders.list().filter(f => !GUEST || lockedFolder(f.id) || folderDecks(f.id).length);
+  const hiddenDeck = (name) => shutFor(Folders.of(name)) || visHidden(name);
   const visDecks = () => decks.filter(d => !hiddenDeck(d.name));
   $('roleChip').innerHTML = Access.chip();
   if (API.mode === 'github' && !GUEST) {
@@ -348,7 +356,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const hero = null; // '이어서 작업' 큰 카드는 빼고 바로 교안 목록만 (사용자 지시 2026-12-01) — 가장 최근 교안은 목록 맨 앞에 그대로 있음
     resume.innerHTML = ''; resume.style.display = hero ? '' : 'none';
     if (hero) { renderResume(hero); list = list.filter(d => d !== hero); }
-    const folders = grouped ? Folders.list() : [];
+    const folders = grouped ? shownFolders() : [];
     gridHead.style.display = 'none';
     gridHead.textContent = hero ? '다른 교안' : '교안';
 
@@ -462,6 +470,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     /* 카드 아래 줄: 슬라이드 수 · 저장한 때 · (목록 보기에서) 파일 이름 · 이 기기에 저장 안 한 작업본 */
     const meta = (state) => { const t = relTime(timeOf(d)); return `<span title="${fmtWhen(d.modified) ? '마지막으로 저장한 때: ' + esc(fmtWhen(d.modified)) : ''}">${stars().has(d.name) ? '★ ' : ''}${state || (d.slides === '' ? '불러오는 중…' : `슬라이드 ${d.slides}장`)}${t && !state ? ' · ' + esc(t) : ''}</span><span class="deck-file">${esc(d.name)}.json</span>`
       + (fo && !vf ? `<span class="deck-folder" title="폴더: ${esc(fo.name)}">${icon('folder', 12)}${esc(fo.name)}</span>` : '')
+      + (!GUEST && Folders.vis(d.name) ? `<span class="deck-vis ${Folders.vis(d.name)}" title="공개 범위: ${VIS_NAME[Folders.vis(d.name)]} — 오른쪽 클릭으로 바꿉니다">${icon(Folders.vis(d.name) === 'guest' ? 'lock' : 'link', 12)}${Folders.vis(d.name) === 'guest' ? '게스트' : '공개'}</span>` : '')
       + (!GUEST && Draft.has(d.name) ? '<span class="draft-chip" title="이 기기에 저장하지 않은 작업본이 남아 있습니다. [편집] 을 누르면 어느 쪽으로 열지 물어봅니다.">저장 안 한 작업본</span>' : ''); };
     body.innerHTML = `<div class="deck-text"><div class="deck-title" title="${esc(d.title)}">${esc(d.title)}</div><div class="deck-meta">${meta()}</div></div>
       <div class="deck-actions"><button class="btn sm" data-a="present">${icon('play', 14)}발표</button>${GUEST ? '' : `<button class="btn sm" data-a="edit">${icon('edit', 14)}편집</button>`}</div>
@@ -559,12 +568,23 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   document.addEventListener('pointerdown', (ev) => { if (openMenu && !openMenu.contains(ev.target)) closeMenu(); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenu(); });
   window.addEventListener('resize', closeMenu);
+  /* 공개 범위 바꾸기 (오른쪽 클릭 메뉴) — 폴더 정보와 함께 gyoan-folders.json 에 저장 */
+  const VIS_NAME = { '': '관리자만 (숨김)', guest: '게스트 공개', public: '누구나 공개' };
+  function setVis(d, v) {
+    if (Folders.vis(d.name) === v) return;
+    Folders.do({ t: 'vis', deck: d.name, v }, `공개 범위 ${d.name} → ${VIS_NAME[v]}`);
+    const site = API.mode === 'server' ? ' GitHub Desktop 에서 Commit, Push 한 뒤' : '';
+    toast(v === 'guest' ? `「${d.title}」 게스트 공개 — 게스트 모드에서 보이고, 공개 사이트에는${site} 다음 갱신 때 비밀번호로 잠가 올라갑니다`
+      : v === 'public' ? `「${d.title}」 누구나 공개 — 게스트 모드에서 보이고, 공개 사이트에는${site} 다음 갱신 때 비밀번호 없이 올라갑니다`
+        : `「${d.title}」 관리자만 — 게스트 모드에서 보이지 않습니다. 공개 사이트에서는${site} 다음 갱신 때 내려갑니다`, 6500);
+  }
   function actionMenu(btn, d, host, at) {
     const fine = matchMedia('(pointer: fine)').matches;
     const fo = Folders.of(d.name) ? Folders.get(Folders.of(d.name)) : null;
     const items = GUEST
       ? [['present', 'play', '발표'], null, ['link', 'link', '발표 링크 복사']]
       : [['edit', 'edit', '편집'], ['present', 'play', '발표'], fine ? ['newwin', 'expand', '새 창에서 편집 (나란히 두기)'] : null, fine ? ['newtab', 'expand', '새 탭에서 편집'] : null, null,
+        ...[['', 'eyeOff', '관리자만 (숨김)'], ['guest', 'lock', '게스트 공개 (비밀번호)'], ['public', 'link', '누구나 공개 (공개 사이트)']].map(([v, ic, t]) => Folders.vis(d.name) === v ? ['vis:' + v, 'check', t + ' · 지금'] : ['vis:' + v, ic, t]), null,
         ['move', 'folder', fo ? '다른 폴더로 옮기기' : '폴더로 옮기기'], fo ? ['out', 'folderOut', `폴더에서 빼기 (${fo.name})`] : null, null,
         ['dup', 'copy', '사본 만들기'], ['star', 'bookmark', stars().has(d.name) ? '별표 떼기' : '별표 (맨 위에 두기)'], ['rename', 'text', '이름 바꾸기'], ['notes', 'edit', '노트 · 글자만 고치기'], ['quiz', 'check', '문제 풀이 화면 (문항이 있는 교안)'], ['history', 'clock', '이전 저장본 되살리기…'], ['link', 'link', '발표 링크 복사'], ['export', 'export', '파일로 받기 (.json)'], null,
         ['del', 'trash', '삭제']];
@@ -617,6 +637,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (a === 'edit') return openEditor(d.name);
     if (a === 'present') return openPresent(d.name);
     if (a === 'out') return moveDeck(d.name, null);
+    if (a.startsWith('vis:')) return setVis(d, a.slice(4));
     if (a === 'move') { const to = await movePicker(d); if (to !== undefined) moveDeck(d.name, to); return; }
     if (a === 'newwin') { openSideWindow('editor.html?deck=' + encodeURIComponent(d.name)); return; }
     if (a === 'newtab') { window.open('editor.html?deck=' + encodeURIComponent(d.name), '_blank'); return; }
@@ -741,7 +762,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* ---------- 폴더 화면 ---------- */
   const FINE = matchMedia('(pointer: fine)').matches; // 마우스가 있는 화면: 끌어다 놓기 (휴대폰은 길게 누르기 → 메뉴)
   const DECK_DT = 'application/x-gyoan-deck';
-  function folderDecks(id) { return sorted(decks.filter(d => Folders.of(d.name) === id)); }
+  function folderDecks(id) { return sorted(decks.filter(d => Folders.of(d.name) === id && !visHidden(d.name))); }
   function openFolder(id) { location.hash = 'f=' + encodeURIComponent(id); }
   /* 게스트: 잠긴 폴더를 누르면 관리자 접속코드 창 — 맞으면 그 폴더만 보기 (게스트 모드 그대로) */
   async function unlockFolder(f) { if (!f || !shutFor(f.id)) return; if (await Access.openLocked('pres', f, f.name)) { toast(`「${f.name}」 폴더를 열었습니다 — 이 기기에서 ${Access.FOPEN_H}시간 동안 보입니다`, 3000); render(); } }
@@ -887,7 +908,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   }
   /* 왼쪽 메뉴의 폴더 목록: 누르면 열고, 교안을 끌어다 놓으면 넣음 (목록이 길어 아래의 폴더 칸이 화면 밖이어도) */
   function renderRailFolders(vf) {
-    const nav = $('railFolders'), fs = Folders.list();
+    const nav = $('railFolders'), fs = shownFolders();
     nav.hidden = !fs.length; nav.innerHTML = '';
     if (!fs.length) return;
     nav.insertAdjacentHTML('beforeend', '<div class="rail-label">폴더</div>');

@@ -20,7 +20,7 @@
   API.load = async function (name) {
     try {
       var d = await load0(name);
-      if (keepHere && name === mainDeck && d && d.slides) Recent.put(name, d).catch(function () { }); // 이 화면이 연 교안만 (강사 소개 장을 가져오느라 읽는 틀 교안 등은 빼고)
+      if (keepHere && name === mainDeck && d && d.slides && !d.guestLocked) Recent.put(name, d).catch(function () { }); // 이 화면이 연 교안만 (강사 소개 장을 가져오느라 읽는 틀 교안 등은 빼고). 비밀번호로 잠근 게스트 교안은 남의 기기에 사본을 두지 않음
       return d;
     } catch (e) {
       if (e && (e.notFound || e.noToken || e.status === 401 || e.status === 404)) throw e;

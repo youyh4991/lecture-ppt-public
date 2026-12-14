@@ -176,6 +176,12 @@ html.in-app .ws-app { display: none; }
 .folder-new .ico { width: 22px; height: 22px; }
 .deck-meta .deck-folder { display: inline-flex; align-items: center; gap: 3px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .deck-meta .deck-folder .ico { width: 12px; height: 12px; flex: none; }
+.deck-meta .deck-vis { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 700; line-height: 18px; }
+.deck-meta .deck-vis .ico { width: 12px; height: 12px; flex: none; }
+.deck-meta .deck-vis.guest { background: #fff1e0; color: #b4530a; }
+.deck-meta .deck-vis.public { background: #e3f1ff; color: #155ea8; }
+[data-theme=dark] .deck-meta .deck-vis.guest { background: #4a2e12; color: #ffc98f; }
+[data-theme=dark] .deck-meta .deck-vis.public { background: #13304d; color: #a9d3ff; }
 /* 폴더 안: 위쪽 줄 */
 .folder-bar { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--ui-border); }
 .folder-bar .flex { flex: 1; }

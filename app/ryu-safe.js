@@ -176,6 +176,7 @@
     if (deckTexts) return deckTexts;
     var list = await API.list(), out = [], tmp = document.createElement('div'), memo = {};
     try { memo = JSON.parse(sessionStorage.getItem('ryu:findMemo') || '{}'); } catch (e) { }
+    if (typeof DeckVis !== 'undefined' && !DeckVis.isAdmin() && DeckVis.full()) { var keep = []; for (var j = 0; j < list.length; j++) if (!(await DeckVis.hidden(list[j].name))) keep.push(list[j]); list = keep; } // 게스트: 관리자만(숨김) 교안은 찾지 않음
     for (var i = 0; i < list.length; i++) {
       var sig = list[i].sha || list[i].modified || '';
       if (sig && memo[list[i].name] && memo[list[i].name].sig === sig) { memo[list[i].name].rows.forEach(function (r) { out.push(r); }); if (onProg) onProg(i + 1, list.length); continue; }
@@ -269,7 +270,7 @@
   });
 
   /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
-  var NEWS = 7, NEWS_TEXT = '새로 생긴 것: 발표 화면의 [영상 준비] — 수업 전에 YouTube 광고를 미리 봐 둡니다';
+  var NEWS = 8, NEWS_TEXT = '새로 생긴 것: 교안 카드를 오른쪽 클릭해 공개 범위(관리자만 · 게스트 공개 · 누구나 공개)를 고릅니다';
   if (isHub) window.addEventListener('load', function () {
     setTimeout(function () { try { if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
   });

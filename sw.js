@@ -2,10 +2,10 @@
    인터넷이 될 때는 늘 인터넷에서 받은 최신 화면을 그대로 씁니다 (받지 못할 때만 저장해 둔 사본).
    인터넷이 끊겼거나 먹통일 때는 저장해 둔 화면 파일(html·js·css)로 엽니다.
    교안·문서함·GitHub API 같은 데이터는 저장하지 않습니다. */
-const CACHE = 'ws-app-v222';
+const CACHE = 'ws-app-v223';
 const CORE = [
   './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'manifest.webmanifest',
-  'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/hub.js', 'app/editor.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js',
+  'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/hub.js', 'app/editor.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js', 'app/guest-pass.js',
   'app/hwp/zip.js', 'app/hwp/hwpx.js', 'app/hwp/store.js', 'app/hwp/best.js', 'app/hwp/edit.js', 'app/hwp/ui.js', 'app/hwp/work.js', 'app/vendor/qrcode.js', 'app/hwp/home.js', 'app/hwp/hwp.css', 'app/fonts/hwp-pua.woff2', 'app/fonts/pretendard-local.css',
   'app/video/core.js', 'app/video/dsp.js', 'app/video/chars.js', 'app/video/render.js', 'app/video/swap.js', 'app/video/player.js', 'app/video/timeline.js', 'app/video/tools.js', 'app/video/voices.js', 'app/video/sync.js', 'app/video/export.js', 'app/video/rec.js', 'app/video/panels.js', 'app/video/shorts.js', 'app/video/app.js', 'app/video/video.css',
   'videos.html', 'app/video/home.js', 'app/video/home.css',
@@ -83,6 +83,67 @@ function bigVideo(req, m) {
     return new Response(body, { status: 206, headers: Object.assign({ 'Content-Range': `bytes ${start}-${last}/${total}`, 'Content-Length': String(want) }, base) });
   });
 }
+/* ---------- 게스트 공개 교안 (공개 사이트의 locked/ — tools/publish_public.py 가 비밀번호로 잠가 올림) ----------
+   교안 목록에서 게스트 비밀번호를 넣으면(app/guest-pass.js) 열쇠가 이 기기의 IndexedDB 에 6시간 동안 놓임
+   (열쇠는 꺼낼 수 없는 형태로 저장됨). 그동안 교안 · 그림 요청을 여기서 받아 locked/ 의 파일을 풀어 돌려줌.
+   decks/index.json 에는 잠근 교안을 더해 줌 → 목록 · 발표 · 유인물 화면은 손대지 않아도 보통 교안처럼 엶.
+   시간이 지나거나 [지금 잠그기] 를 누르면 열쇠를 지우고, 풀어 둔 것도 모두 버림. 풀어 준 것은 사본(캐시)에 저장하지 않음. */
+const GUEST_DB = 'ryupt-guest', GUEST_AAD = new TextEncoder().encode('ryupt-guest-v1');
+let guestSt = null, guestAt = 0, guestIdx = null; const guestMem = new Map(); let guestMemSize = 0;
+function guestDb() { return new Promise((res, rej) => { const r = indexedDB.open(GUEST_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function guestRead() { return guestDb().then(d => new Promise((res) => { const q = d.transaction('k').objectStore('k').get('key'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); })).catch(() => null); }
+function guestDrop() { guestSt = null; guestIdx = null; guestMem.clear(); guestMemSize = 0; }
+function guestForget() { guestDrop(); return guestDb().then(d => new Promise(res => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').delete('key'); t.oncomplete = t.onerror = () => res(); })).catch(() => { }); }
+async function guestKey() {
+  if (!guestAt || Date.now() - guestAt > 5000) { const st = await guestRead(); guestAt = Date.now(); if (!st || !guestSt || st.at !== guestSt.at) guestDrop(); guestSt = st; }
+  if (!guestSt || !guestSt.key) return null;
+  if (!(Date.now() < guestSt.until)) { await guestForget(); return null; }
+  return guestSt.key;
+}
+async function guestOpen(key, url) {
+  const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error('locked ' + r.status);
+  const b = await r.arrayBuffer();
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: GUEST_AAD }, key, new Uint8Array(b, 12));
+}
+async function guestIndex(key) {
+  if (guestIdx && guestIdx.key === key) return guestIdx.j;
+  let j; try { j = JSON.parse(new TextDecoder().decode(await guestOpen(key, 'locked/index.bin'))); }
+  catch (err) { if (err && err.name === 'OperationError') await guestForget(); return null; } // 풀리지 않음 = 비밀번호가 바뀜 → 열쇠를 지움 (인터넷이 끊긴 것은 그대로 둠)
+  guestIdx = { key, j }; return j;
+}
+const GUEST_MIME = { json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', pdf: 'application/pdf', html: 'text/html; charset=utf-8', txt: 'text/plain; charset=utf-8', css: 'text/css', js: 'text/javascript' };
+async function guestServe(req, rel) {
+  const key = await guestKey(); const pass = () => fetch(req);
+  if (!key) return pass();
+  const idx = await guestIndex(key); if (!idx) return pass();
+  if (rel === 'decks/index.json') { // 공개 목록 + 잠근 교안
+    let pub = []; try { const r = await fetch(req, { cache: 'no-store' }); if (r.ok) pub = await r.json(); } catch (err) { }
+    const list = (Array.isArray(pub) ? pub : []).filter(d => !idx.decks.some(g => g.name === d.name)).concat(idx.decks);
+    return new Response(JSON.stringify(list), { headers: { 'Content-Type': GUEST_MIME.json, 'Cache-Control': 'no-store' } });
+  }
+  const file = idx.files[rel]; if (!file) return pass();
+  let buf = guestMem.get(rel);
+  if (!buf) {
+    try { buf = await guestOpen(key, 'locked/' + file); } catch (err) { return new Response('', { status: 404 }); }
+    if (buf.byteLength < 64 * 1048576) { guestMem.set(rel, buf); guestMemSize += buf.byteLength; }
+    while (guestMemSize > 200 * 1048576 && guestMem.size) { const [k0, v0] = guestMem.entries().next().value; guestMem.delete(k0); guestMemSize -= v0.byteLength; }
+  }
+  const type = GUEST_MIME[(rel.split('.').pop() || '').toLowerCase()] || 'application/octet-stream', total = buf.byteLength;
+  const rm = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get('range') || '').trim());
+  if (rm && !(rm[1] === '' && rm[2] === '')) { // 영상 · 소리: 원하는 구간만 (앞뒤로 옮겨 볼 수 있게)
+    let start, end = total - 1;
+    if (rm[1] === '') start = Math.max(0, total - +rm[2]); else { start = +rm[1]; if (rm[2] !== '') end = Math.min(end, +rm[2]); }
+    if (start >= total || start > end) return new Response('', { status: 416, headers: { 'Content-Range': 'bytes */' + total } });
+    return new Response(buf.slice(start, end + 1), { status: 206, headers: { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' } });
+  }
+  return new Response(buf, { headers: { 'Content-Type': type, 'Content-Length': String(total), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' } });
+}
+self.addEventListener('message', e => {
+  const d = e.data;
+  if (d && d.type === 'guest-ping' && e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true, v: 1 }); // 이 판의 서비스 워커가 잠근 교안을 풀 줄 아는지
+  if (d && d.type === 'guest-changed') { guestDrop(); guestAt = 0; }
+});
+
 self.addEventListener('fetch', e => {
   try {
     const req = e.request; const u = new URL(req.url);
@@ -90,6 +151,7 @@ self.addEventListener('fetch', e => {
     const rel = u.pathname.slice(new URL(self.registration.scope).pathname.length); // 앱 폴더 기준 경로
     const bv = BIGV.exec(rel); if (bv) { e.respondWith(bigVideo(req, bv)); return; }      // 조각으로 올린 큰 영상
     if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) return;
+    if (/^(decks\/[^\/]+\.json|assets\/(?!ui\/).+)$/.test(rel)) { e.respondWith(guestServe(req, decodeURIComponent(rel)).catch(() => fetch(req))); return; } // 게스트 공개 교안 (열쇠가 없으면 그대로 받아 옴)
     if (/^(api|decks|hwp|best)\//.test(rel) || (/^assets\//.test(rel) && !/^assets\/ui\//.test(rel)) || req.headers.has('range')) return;  // 교안·이미지·문서 같은 데이터는 그대로 둠 (화면 그림 assets/ui/ 는 사본으로 오프라인에서도 보이게)
     if (req.mode !== 'navigate' && !SHELL.test(u.pathname)) return;
     e.respondWith(netFirst(req).catch(() => fetch(req)));

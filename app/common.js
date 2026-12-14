@@ -166,6 +166,7 @@ function stripHtml(html) { const d = document.createElement('div'); d.innerHTML 
    HTML 의 <i data-ic="save"></i> 는 fillIcons() 가 채운다 */
 const ICONS = {
   back: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   chevronUp: '<path d="m6 15 6-6 6 6"/>',
@@ -2076,3 +2077,48 @@ function toast(msg, ms, act) {
   t.classList.toggle('has-act', has); t.classList.add('show');
   clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('show'), ms || (has ? 6000 : 2200));
 }
+
+/* ---------- 교안의 공개 범위 (교안 목록에서 오른쪽 클릭으로 고름, gyoan-folders.json 의 vis 에 저장) ----------
+   vis[교안 이름] = 'guest'  게스트 공개: 게스트 모드에서 보임 + 공개 사이트에는 게스트 비밀번호로 잠가 올림
+                  = 'public' 누구나 공개: 게스트 모드에서 보임 + 공개 사이트에 그대로 올림
+                  없음      관리자만 (숨김): 게스트 모드에서 보이지 않고 공개 사이트에도 올리지 않음
+   게스트가 이 프로그램의 모든 교안을 읽을 수 있는 곳(내 PC 서버, GitHub 연결이 남은 브라우저)에서만 가림.
+   토큰 없이 보는 공개 사이트에는 처음부터 공개한 교안만 올라가 있으므로 가리지 않음.
+   솔직한 한계: 화면에서 가리는 것이다(내 PC 에서 파일을 직접 여는 사람까지 막지는 못함). */
+const DeckVis = {
+  KINDS: ['guest', 'public'],
+  isAdmin() { try { const s = JSON.parse(localStorage.getItem('ws:access') || 'null'); return !!(s && s.role === 'admin' && s.at && Date.now() - s.at < 30 * 864e5); } catch (e) { return false; } },
+  /* 이 기기가 프로그램의 모든 교안을 읽는가 (공개 사이트를 토큰 없이 보는 기기가 아니면) */
+  full() { return !(API.mode === 'github' && GH.onPages && !GH.token); },
+  clean(v) { const o = {}; if (v && typeof v === 'object') for (const k in v) if (this.KINDS.includes(v[k])) o[k] = v[k]; return o; },
+  _p: null,
+  async map() {
+    if (!this._p) this._p = (async () => {
+      try {
+        let j = null;
+        if (API.mode === 'server') { const r = await fetch('api/folders', { cache: 'no-store' }); j = r.ok ? await r.json() : null; }
+        else if (API.mode === 'github') { const t = await GH.raw('gyoan-folders.json'); j = t ? JSON.parse(t) : null; }
+        else j = JSON.parse(localStorage.getItem('gyoan:folders:local') || 'null');
+        this._j = j || {};
+        return this.clean(j && j.vis);
+      } catch (e) { return null; } // 읽지 못함
+    })();
+    return this._p;
+  },
+  /* 게스트에게 가릴 교안인가 (관리자 · 공개 사이트 게스트 · 공개한 교안은 false) */
+  async hidden(name) {
+    if (this.isAdmin() || !this.full()) return false;
+    const m = await this.map();
+    if (!m) return true; // 공개 범위를 확인하지 못하면 가림 (게스트에게 숨긴 교안이 새지 않게)
+    if (m[name]) return false;
+    /* 게스트가 폴더 코드(접속코드)로 직접 연 잠긴 폴더의 교안은 보임 (access.js folderOpened 와 같은 기록) */
+    try {
+      const j = this._j || {}, id = j.decks && j.decks[name], f = id && Array.isArray(j.folders) && j.folders.find(x => x && x.id === id);
+      if (f && f.locked === true) { const coded = !!(f.code && typeof f.code.h === 'string'); const t = (JSON.parse(localStorage.getItem('ws:folderOpen') || '{}'))['pres:' + f.id + (coded ? ':' + f.code.h.slice(0, 10) : '')]; if (t && Date.now() - t < 12 * 36e5) return false; }
+    } catch (e) { }
+    return true;
+  },
+  screen() {
+    return `<div class="pend show"><div class="pend-t">관리자만 볼 수 있는 교안입니다</div><div style="color:#c9cbd1;max-width:560px;padding:0 20px;text-align:center;font-size:15px;line-height:1.65;word-break:keep-all">이 교안은 게스트 모드에 공개되지 않았습니다. 강사 본인이라면 관리자로 입장하세요.</div><div class="pend-a"><a class="btn ink" href="gyoan.html">교안 목록으로</a><a class="btn" href="index.html?mode=1">관리자로 입장</a></div></div>`;
+  },
+};
