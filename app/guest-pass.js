@@ -35,7 +35,7 @@ const GuestPass = {
       await reg.update().catch(() => { });
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) await new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); setTimeout(res, 4000); });
-      for (let i = 0; i < 6; i++) { if (await this.ping()) return true; await new Promise(r => setTimeout(r, 500)); }
+      for (let i = 0; i < 40; i++) { if (await this.ping()) return true; await new Promise(r => setTimeout(r, 500)); } // 새 판을 받는 동안(느린 인터넷) 20초까지 기다림
     } catch (e) { }
     return false;
   },
@@ -60,6 +60,17 @@ const GuestPass = {
       }
     };
     draw();
+    /* 첫 화면에서 [게스트 모드] 를 누르고 왔으면 비밀번호 창을 바로 띄움 (관리자 접속코드 칸과 헷갈리지 않게) */
+    let askNow = false; try { askNow = sessionStorage.getItem('ryu:askGuestPw') === '1'; sessionStorage.removeItem('ryu:askGuestPw'); } catch (e) { }
+    if (askNow && !st) this.ask(lock);
+    /* 열쇠는 있는데 이 화면을 맡은 서비스 워커가 잠근 교안을 풀지 못하는 판이면: 새 판을 받아 다시 엶 */
+    if (st && !(await this.ping())) {
+      bar.innerHTML = `${icon('clock', 15)}<span>게스트 교안을 여는 중입니다… 잠시 기다려 주세요.</span>`;
+      if (await this.worker()) { location.reload(); return; }
+      bar.innerHTML = `${icon('lock', 15)}<span>이 브라우저 창에서는 게스트 교안을 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창의 Chrome · Edge 에서 열어 주세요.</span><button type="button" class="btn sm" data-lock>처음부터 다시</button>`;
+      bar.querySelector('[data-lock]').onclick = () => this.lockNow(true);
+      return;
+    }
     if (st) { // 남은 시간 표시 · 시간이 되면 잠그고 목록을 새로
       const tick = setInterval(() => { if (!(Date.now() < st.until)) { clearInterval(tick); this.lockNow(true); return; } const s = bar.querySelector('[data-left]'); if (s) s.textContent = this.left(st); }, 30000);
       setTimeout(() => this.lockNow(true), Math.max(0, st.until - Date.now()) + 500);
@@ -69,7 +80,7 @@ const GuestPass = {
   FAIL: 'ryu:guestFail',
   ask(lock) {
     const bg = document.createElement('div'); bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="modal ask" role="dialog" aria-modal="true"><h3>게스트 비밀번호</h3><p class="modal-desc">강사에게 받은 비밀번호를 넣으면 공개한 교안을 이 기기에서 ${this.HOURS}시간 동안 보고 발표할 수 있습니다. 고치거나 저장할 수는 없습니다.</p>
+    bg.innerHTML = `<div class="modal ask" role="dialog" aria-modal="true"><h3>게스트 비밀번호</h3><p class="modal-desc">강사에게 받은 <b>게스트 비밀번호</b>를 넣으면 공개한 교안을 이 기기에서 ${this.HOURS}시간 동안 보고 발표할 수 있습니다. 고치거나 저장할 수는 없습니다.</p>
       <input type="password" autocomplete="off" aria-label="게스트 비밀번호" autofocus><p class="modal-desc" data-msg style="min-height:1.4em;margin:8px 0 0"></p>
       <div class="actions"><button class="btn" data-x>취소</button><button class="btn ink" data-ok>열기</button></div></div>`;
     document.body.appendChild(bg);
@@ -90,7 +101,7 @@ const GuestPass = {
           msg.textContent = '비밀번호가 맞지 않습니다.'; ok.disabled = false; inp.select(); return;
         }
         try { localStorage.removeItem(this.FAIL); } catch (e) { }
-        msg.textContent = '교안을 여는 중…';
+        msg.textContent = '교안을 여는 중… (처음에는 10초쯤 걸릴 수 있습니다)';
         if (!(await this.worker())) { msg.textContent = '이 브라우저 창에서는 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창의 Chrome · Edge 에서 열어 주세요.'; ok.disabled = false; return; }
         const now = Date.now();
         await this.put({ key, at: now, until: now + this.HOURS * 36e5 });

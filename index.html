@@ -64,7 +64,7 @@
      [관리자 모드] 는 누를 때마다 접속코드를 묻는다. 이 화면에 오면 전에 들어가 있던 관리자 상태는 풀린다. */
   document.getElementById('gate').hidden = false;
   if (Access.isAdmin) Access.leave();
-  document.getElementById('asGuest').onclick = function () { Access.enterGuest(); go(); };
+  document.getElementById('asGuest').onclick = function () { Access.enterGuest(); try { sessionStorage.setItem('ryu:askGuestPw', '1'); } catch (e) { } go(); }; // 공개 사이트: 교안 목록에서 게스트 비밀번호 창을 바로 띄움 (app/guest-pass.js)
   document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
 })();
 </script>
