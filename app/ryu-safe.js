@@ -270,7 +270,7 @@
   });
 
   /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
-  var NEWS = 8, NEWS_TEXT = '새로 생긴 것: 교안 카드를 오른쪽 클릭해 공개 범위(관리자만 · 게스트 공개 · 누구나 공개)를 고릅니다';
+  var NEWS = 8, NEWS_TEXT = '새로 생긴 것: 교안 카드를 오른쪽 클릭(휴대폰 · 태블릿은 길게 누르기)해 공개 범위를 고릅니다';
   if (isHub) window.addEventListener('load', function () {
     setTimeout(function () { try { if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
   });

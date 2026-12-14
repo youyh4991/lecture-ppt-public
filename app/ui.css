@@ -118,7 +118,7 @@ select option { background: var(--ui-panel); }
 kbd { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--ui-panel); border: 1px solid var(--ui-border2); box-shadow: 0 1px 0 var(--ui-border2); font-family: inherit; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--ui-fg); font-variant-numeric: tabular-nums; }
 
 #toast {
-  position: fixed; left: 50%; bottom: 36px; z-index: 9999; display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 32px));
+  position: fixed; left: 50%; bottom: 36px; z-index: 9999; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, calc(100vw - 32px)); /* width: 가운데 놓은 상자가 화면 반쪽 너비로 줄어 휴대폰에서 한 낱말씩 끊기던 것 */
   padding: 10px 16px; border-radius: 10px; background: var(--ui-ink); color: var(--ui-on-ink); box-shadow: var(--ui-shadow);
   font-size: var(--fs-sm); font-weight: 500; line-height: var(--lh-sm); opacity: 0; pointer-events: none; transform: translate(-50%, 20px); transition: opacity .18s, transform .22s var(--ease);
 }
