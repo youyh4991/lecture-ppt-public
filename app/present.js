@@ -389,12 +389,12 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       const where = (it) => it.slides.map(i => (i + 1) + '장').join(' · ');
       panel.innerHTML = `<div class="pv-in">
         <div class="pv-h"><b>영상 준비</b><span>수업 전에 광고를 미리 봐 두면, 그 장에서는 ▶ 를 눌렀을 때 바로 영상이 나옵니다</span></div>
-        <ol class="pv-how"><li>영상의 <b>▶</b> 를 눌러 광고를 끝까지 봅니다 (건너뛰기가 나오면 눌러도 됩니다)</li><li>뉴스 영상이 <b>시작되면</b> 아래 <b>준비 끝</b> 을 누릅니다. 영상이 멈추고 처음으로 돌아갑니다</li><li>모두 끝나면 <b>닫기</b>. 이 발표 화면을 <b>닫거나 새로 고치지 말고</b> 그대로 강의합니다</li></ol>
+        <ol class="pv-how"><li>영상의 <b>▶</b> 를 눌러 광고를 끝까지 봅니다 (건너뛰기가 나오면 눌러도 됩니다)</li><li>뉴스 영상이 <b>시작되면</b> 아래 <b>준비 끝</b> 을 누릅니다. 영상이 멈추고 처음으로 돌아갑니다</li><li>태블릿 · 휴대폰은 소리 나는 영상을 한 번에 하나만 틉니다. 여러 편을 함께 넘기려면 <b>소리 끄고 모두 재생</b> 을 누릅니다 (<b>준비 끝</b> 을 누르면 소리는 다시 켜집니다)</li><li>모두 끝나면 <b>닫기</b>. 이 발표 화면을 <b>닫거나 새로 고치지 말고</b> 그대로 강의합니다</li></ol>
         <div class="pv-grid">${yt.map(it => `<div class="pv-card${it.ready ? ' ok' : ''}" data-k="${esc(it.key)}"><div class="pv-slotp" data-vslot="${esc(it.key)}"></div><div class="pv-row"><span class="pv-w">${where(it)}</span><span class="pv-st">${it.ready ? '준비됨 ✓' : '아직'}</span><button class="btn sm ink" data-pv="ready">${it.ready ? '다시 처음으로' : '준비 끝'}</button></div></div>`).join('')}</div>
         ${fl.length ? `<div class="pv-note">${fl.map(where).join(', ')} 의 영상은 파일로 재생되어 광고가 없습니다. 준비할 필요가 없습니다.</div>` : ''}
         ${yt.length ? '' : '<div class="pv-note">준비할 YouTube 영상이 없습니다.</div>'}
         <div class="pv-note">YouTube 가 정하는 일이라 광고가 다시 붙을 가능성은 조금 남습니다. 그 장에서 광고가 나오면 그대로 한 번 더 보시면 됩니다.</div>
-        <div class="pv-foot"><button class="btn" data-pv="drop">준비 취소</button><button class="btn ink" data-pv="close">닫기 (Esc)</button></div></div>`;
+        <div class="pv-foot">${yt.length > 1 ? '<button class="btn" data-pv="quiet" style="margin-right:auto">🔇 소리 끄고 모두 재생</button>' : ''}<button class="btn" data-pv="drop">준비 취소</button><button class="btn ink" data-pv="close">닫기 (Esc)</button></div></div>`;
     }
     function open() {
       if (!items.length) { hud('이 교안에는 YouTube 영상이 없습니다'); return; }
@@ -403,16 +403,22 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     }
     function close() {
       panel.classList.remove('show'); document.body.classList.remove('pv-open');
-      for (const it of items) if (it.box) cmd(it, 'pauseVideo');
+      for (const it of items) if (it.box) { cmd(it, 'pauseVideo'); loud(it); }
       const n = items.filter(it => it.ready).length; if (n) hud('영상 ' + n + '편 준비됨 · 이 창을 닫지 말고 강의하세요');
       if (curLayer) show(st.idx, st.step, 1); // 지금 장에 그 영상이 있으면 준비된 화면으로 바꿔 그림
     }
+    /* 소리 끄고 모두 재생: 태블릿은 소리 나는 영상을 하나만 틀므로, 소리를 끈 채 함께 틀어 광고를 한꺼번에 넘김. 멈춘 뒤 소리를 되돌림 */
+    function quietAll() {
+      const go = () => { for (const it of items) if (it.box && !it.ready) { cmd(it, 'mute'); cmd(it, 'playVideo'); it.quiet = true; } };
+      go(); setTimeout(go, 1200); hud('소리를 끄고 함께 재생합니다 · 광고가 끝난 영상부터 [준비 끝]');
+    }
+    function loud(it) { if (it.quiet && !it.e.muted) { const f = () => cmd(it, 'unMute'); setTimeout(f, 500); setTimeout(f, 1500); } it.quiet = false; }
     function drop() { for (const it of items) { if (it.box) it.box.remove(); it.box = it.frame = null; it.ready = false; it.on = false; } close(); hud('영상 준비를 취소했습니다'); }
     panel.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const b = ev.target.closest('[data-pv]'); if (!b) return; const a = b.dataset.pv;
-      if (a === 'close') close(); else if (a === 'drop') drop();
-      else if (a === 'ready') { const it = byKey[b.closest('.pv-card').dataset.k]; if (!it || !it.box) return; cmd(it, 'pauseVideo'); cmd(it, 'seekTo', [it.start || 0, true]); setTimeout(() => cmd(it, 'pauseVideo'), 400); it.ready = true; const c = b.closest('.pv-card'); c.classList.add('ok'); c.querySelector('.pv-st').textContent = '준비됨 ✓'; b.textContent = '다시 처음으로'; }
+      if (a === 'close') close(); else if (a === 'drop') drop(); else if (a === 'quiet') quietAll();
+      else if (a === 'ready') { const it = byKey[b.closest('.pv-card').dataset.k]; if (!it || !it.box) return; cmd(it, 'pauseVideo'); cmd(it, 'seekTo', [it.start || 0, true]); setTimeout(() => cmd(it, 'pauseVideo'), 400); loud(it); it.ready = true; const c = b.closest('.pv-card'); c.classList.add('ok'); c.querySelector('.pv-st').textContent = '준비됨 ✓'; b.textContent = '다시 처음으로'; }
     });
     ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'contextmenu'].forEach(n => panel.addEventListener(n, (ev) => ev.stopPropagation(), { passive: true }));
     window.VPREP = { key: (e, p) => { const it = byKey[keyOf(e, p)]; return it && it.box && !it.file ? it.key : ''; } };
