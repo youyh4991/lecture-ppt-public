@@ -333,7 +333,10 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       if (!e || e.type !== 'embed') continue;
       const hid = n.classList.contains('step-hidden') || n.classList.contains('anim-out'), v = n.querySelector('video'), f = n.querySelector('iframe');
       if (v) { if (hid) v.pause(); else if (e.autoplay && v.paused && !v.ended) v.play().catch(() => { }); }
-      if (f) { if (hid && !f.dataset.src) { f.dataset.src = f.src; f.src = 'about:blank'; } else if (!hid && f.dataset.src) { f.src = f.dataset.src; delete f.dataset.src; } }
+      if (f && (f.hasAttribute('srcdoc') || f.dataset.sd)) { // 단독 HTML 에 담은 효과 화면: 숨길 때 내려 두었다가 나타날 때 다시 띄움
+        if (hid && !f.dataset.sd) { f.dataset.sd = '1'; f._sd = f.srcdoc; f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
+        else if (!hid && f.dataset.sd) { delete f.dataset.sd; f.removeAttribute('src'); f.srcdoc = f._sd; }
+      } else if (f) { if (hid && !f.dataset.src) { f.dataset.src = f.src; f.src = 'about:blank'; } else if (!hid && f.dataset.src) { f.src = f.dataset.src; delete f.dataset.src; } }
       /* 인터넷이 끊긴 채로 YouTube · 웹 주소 장에 오면 한 번 알림 (파일로 대체 재생 중이면 알리지 않음) */
       if (!hid && f && navigator.onLine === false && netWarned !== st.idx && /^https?:/i.test(e.url || '')) { netWarned = st.idx; hud('인터넷이 끊겨 있어 이 영상(웹 화면)은 나오지 않을 수 있습니다'); }
     }
@@ -425,7 +428,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     window.VPREP = { key: (e, p) => { const it = byKey[keyOf(e, p)]; return it && it.box && !it.file ? it.key : ''; } };
     return { items, isOpen, open, close };
   })();
-  if (VP.items.length && role === 'main' && !viewer) $('pvBtn').hidden = false;
+  { const on = VP.items.length && role === 'main' && !viewer && !(window.EMBEDDED_DECK && location.protocol === 'file:'); $('pvBtn').hidden = !on; $('pvBtn').style.display = on ? '' : 'none'; } // (단추 모양 css 가 hidden 을 덮어 써서 display 로도 숨김) // 내 PC 에서 연 단독 HTML 은 YouTube 를 중간 화면으로 틀어서 영상 준비를 쓰지 않음
   /* 이 장의 영상(파일) 찾기: V 재생 · 멈춤, M 소리 */
   function slideVideo() { if (!curNodes) return null; for (const { n, e } of curNodes) { if (e && e.type === 'embed' && !n.classList.contains('step-hidden')) { const v = n.querySelector('video'); if (v) return v; } } return null; }
   /* YouTube 를 쓰는 교안이면 미리 연결해 두어 첫 재생이 빨리 뜨게 함 */

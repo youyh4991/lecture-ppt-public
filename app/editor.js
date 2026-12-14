@@ -3100,20 +3100,47 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (S.editing) endEdit();
     toast('HTML 만드는 중…', 5000);
     const deck = clone(S.deck);
-    let lost = 0, vids = 0, vlocal = 0;
+    let lost = 0, vids = 0, vlocal = 0, vin = 0;
     const toData = async (src) => { if (!src || src.startsWith('data:')) return src; try { const rs = await fetch(API.resolveSrc(src)); if (!rs.ok) throw new Error(rs.status); const b = await rs.blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { lost++; return src; } };
-    /* 효과 화면(fx/… 처럼 프로그램 폴더 안의 화면)은 HTML 한 파일에 담기지 않음:
-       발표 화면 전용(po)으로 깐 효과는 빼서 그 아래 멈춘 그림이 보이게 하고, 나머지는 사이트 주소로 잇거나(웹에서 내보낼 때) 안내로 바꿈 */
+    /* 효과 화면(fx/…): 화면 파일과 그 화면이 쓰는 사진을 HTML 안에 담아(srcdoc) 어디서 열어도 움직이게 함.
+       담지 못하면 발표 화면 전용(po)은 빼서 아래 멈춘 그림이 보이게 하고, 나머지는 공개 사이트 주소로 잇거나 안내로 바꿈 */
     const onSite = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const localWeb = (e) => e.type === 'embed' && parseEmbed(e.url).kind === 'web' && !/^https?:/i.test(e.url);
-    let fxOut = 0, fxNote = 0, tube = 0;
+    const fxCache = {};
+    const fxDoc = async (url) => {
+      const cut = url.indexOf('?'), path = cut < 0 ? url : url.slice(0, cut), qs = cut < 0 ? '' : url.slice(cut);
+      if (!/^fx\/[\w-]+\.html$/.test(path)) return null;
+      if (!(path in fxCache)) fxCache[path] = await fetch(path).then(r => r.ok ? r.text() : null).catch(() => null);
+      let html = fxCache[path]; if (!html) return null;
+      const assets = {};
+      for (const [, v] of new URLSearchParams(qs)) for (const part of v.split(/[|,]/)) {
+        const a = part.trim(); if (!/^assets\/.+\.(jpe?g|png|webp|gif|svg|avif|mp4|webm)$/i.test(a) || assets[a]) continue;
+        const d = await toData(a); if (d && d.startsWith('data:')) assets[a] = d;
+      }
+      const base = PUBLIC_SITE + path; // 화면 안의 다른 주소는 공개 사이트 기준 (인터넷이 있으면 보임)
+      html = html.replace(/location\.search/g, '__FXQ').replace(/location\.href/g, '__FXB');
+      const pre = `<base href="${base}"><script>var __FXB=${JSON.stringify(base)},__FXQ=(function(q,a){var b={},k;for(k in a){try{var s=a[k],i=s.indexOf(','),t=atob(s.slice(i+1)),u=new Uint8Array(t.length);for(var j=0;j<t.length;j++)u[j]=t.charCodeAt(j);b[k]=URL.createObjectURL(new Blob([u],{type:s.slice(5,i).split(';')[0]}))}catch(e){}}var p=[];new URLSearchParams(q).forEach(function(v,n){for(k in b)v=v.split(k).join(b[k]);p.push([n,v])});var r=new URLSearchParams(p).toString();return r?'?'+r:''})(${JSON.stringify(qs)},${JSON.stringify(assets)});<\/script>`;
+      return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + pre) : pre + html;
+    };
+    let fxOut = 0, fxNote = 0, fxIn = 0, tube = 0;
+    for (const s of deck.slides) for (const e of s.elements) if (localWeb(e)) { const d = await fxDoc(e.url); if (d) { e.srcdoc = d; e.url = PUBLIC_SITE + e.url; fxIn++; } }
     for (const s of deck.slides) { const n = s.elements.length; s.elements = s.elements.filter(e => !(e.po && localWeb(e))); fxOut += n - s.elements.length; }
+    const PUBDIR = /^(fx|sim|ui-ref|examples|prompts|go)\//; // 공개 사이트에도 있는 화면
     for (const s of deck.slides) { if (s.bg && s.bg.image) s.bg.image = await toData(s.bg.image); for (const e of s.elements) {
         if (e.type === 'image' && e.src) e.src = await toData(e.src);
-        else if (localWeb(e)) { if (onSite) e.url = new URL(e.url, location.href).href; else { e.offnote = true; fxNote++; } }
-        else if (e.type === 'embed' && /^(youtube|vimeo)$/.test(parseEmbed(e.url).kind)) tube++;
-        else if (e.type === 'embed' && parseEmbed(e.url).kind === 'video' && !/^(https?:|data:)/i.test(e.url)) { // 동영상 파일은 HTML 에 담지 않고 사이트 주소로 연결
-          const old = e.url; vids++; if (BIGV.parse(old)) { /* 조각으로 올린 큰 영상: 어디서 열어도 저장소에서 받아 재생 */ } else if (/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { e.url = new URL(old, location.href).href; } else vlocal++;
+        else if (localWeb(e)) { if (onSite) e.url = new URL(e.url, location.href).href; else if (PUBDIR.test(e.url)) e.url = PUBLIC_SITE + e.url; else { e.offnote = true; fxNote++; } }
+        else if (e.type === 'embed' && /^(youtube|vimeo)$/.test(parseEmbed(e.url).kind)) { tube++; delete e.alt; } // 광고 없이 칸의 파일은 HTML 에 담지 않음 → YouTube 로 재생
+        else if (e.type === 'embed' && parseEmbed(e.url).kind === 'video' && !/^(https?:|data:)/i.test(e.url)) { // 동영상 파일: 60MB 까지는 HTML 안에 담고, 큰 것은 사이트 주소로 연결
+          const old = e.url; vids++;
+          if (BIGV.parse(old)) { /* 조각으로 올린 큰 영상: 어디서 열어도 저장소에서 받아 재생 */ }
+          else {
+            const clean = old.split('#')[0], frag = old.slice(clean.length);
+            let size = 0; try { const h = await fetch(API.resolveSrc(clean), { method: 'HEAD' }); if (h.ok) size = +(h.headers.get('content-length') || 0); } catch (err) { }
+            const lost0 = lost, d = size > 60 * 1048576 ? clean : await toData(clean); lost = lost0; // 크기를 모르면 받아 보고 아래에서 잼 (못 받은 영상은 그림 수에 넣지 않음)
+            if (d.startsWith('data:') && d.length > 81 * 1048576) { vlocal++; continue; }
+            if (d.startsWith('data:')) { e.url = d.replace(/^data:[^;,]*/, 'data:' + ({ webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4' }[(clean.split('.').pop() || '').toLowerCase()] || 'video/mp4')) + frag; vin++; }
+            else if (onSite) e.url = new URL(old, location.href).href; else vlocal++;
+          }
           if (e.poster && e.posterOf === old) { e.poster = await toData(e.poster); e.posterOf = e.url; }
         }
       } }
@@ -3126,9 +3153,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const json = JSON.stringify(deck).replace(/<\/script/gi, '<\\/script');
     const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
     download(S.name + '.html', html, 'text/html');
-    const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 담기지 않습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : vids ? ` · 동영상 파일 ${vids}개는 인터넷이 있어야 재생됩니다` : '';
-    const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 주소 안내로 보입니다 (누르면 브라우저에서 재생)` : '');
-    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (그 그림은 인터넷이 있어야 보입니다)` : 'HTML 파일을 내려받았습니다') + vnote + xnote, lost || vnote || xnote ? 9000 : 2600);
+    const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : '';
+    const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 인터넷이 있어야 재생됩니다` : '');
+    const good = [fxIn ? `효과 화면 ${fxIn}개` : '', vin ? `동영상 ${vin}개` : ''].filter(Boolean).join(', ');
+    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (그 그림은 인터넷이 있어야 보입니다)` : 'HTML 파일을 내려받았습니다') + (good ? ' · 함께 담은 것: ' + good : '') + vnote + xnote, lost || vnote || xnote || good ? 9000 : 2600);
   }
 
   /* ---------- 드래그 앤 드롭 / 붙여넣기 ---------- */

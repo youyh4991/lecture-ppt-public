@@ -1216,6 +1216,7 @@ function renderMath(e, node, theme, mode) {
 /* ---------- 동영상 · 웹 페이지 ---------- */
 function parseEmbed(url) {
   url = String(url || '').trim();
+  if (/^data:video\//i.test(url)) return { kind: 'video', src: url }; // 내보낸 단독 HTML 안에 담은 동영상
   let m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
   if (m) {
     const t = url.match(/[?&#](?:t|start)=([\dhms]+)/i); let st = 0;
@@ -1239,13 +1240,22 @@ function fmtClock(sec) { sec = Math.max(0, Math.round(sec || 0)); const m = Math
 function embedRange(e, p) { return { start: e.start || p.start || 0, end: e.end || 0 }; }
 /* 내보낸 단독 HTML 파일을 내 PC 에서 열었거나 인터넷이 없을 때: 재생 화면 대신 안내와 주소를 보여 줌
    (YouTube 는 PC 파일에서 여는 재생을 막고, 영상 파일은 HTML 에 담기지 않음) */
-function embedOffline() { return !!window.EMBEDDED_DECK && (location.protocol === 'file:' || navigator.onLine === false); }
+function embedOffline() { return !!window.EMBEDDED_DECK && navigator.onLine === false; }
+/* 공개 사이트: 내보낸 단독 HTML 이 인터넷으로 빌려 쓰는 화면(YouTube 중간 화면 app/yt.html, 효과 화면의 기준 주소)이 있는 곳 */
+const PUBLIC_SITE = 'https://youyh4991.github.io/lecture-ppt-public/';
 function embedNotice(title, link, hint, thumb) {
   const d = document.createElement('div'); d.className = 'embed-off';
   if (thumb) d.style.backgroundImage = `url("${thumb}")`;
   const isUrl = /^https?:\/\//i.test(link || '');
   d.innerHTML = `<div class="embed-off-ic">▶</div><b>${esc(title)}</b>${link ? (isUrl ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>` : `<code>${esc(link)}</code>`) : ''}${hint ? `<small>${esc(hint)}</small>` : ''}`;
   return d;
+}
+/* 파일 안에 담은 data: 주소 → blob: 주소 (한 번만 바꿔 둠) */
+const DATA_BLOBS = new Map();
+function dataBlobUrl(s) {
+  if (DATA_BLOBS.has(s)) return DATA_BLOBS.get(s);
+  let u = s; try { const i = s.indexOf(','), type = s.slice(5, i).split(';')[0], b = atob(s.slice(i + 1)), a = new Uint8Array(b.length); for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j); u = URL.createObjectURL(new Blob([a], { type })); } catch (e) { }
+  DATA_BLOBS.set(s, u); return u;
 }
 /* 실제 재생 화면 (발표 · 편집 중 ▶ 를 눌렀을 때) */
 function embedPlayer(e, p, autoplay) {
@@ -1254,7 +1264,7 @@ function embedPlayer(e, p, autoplay) {
     const frag = r.start || r.end ? `#t=${r.start}${r.end ? ',' + r.end : ''}` : '';
     const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.preload = 'metadata';
     const big = API.blobs[p.src] ? null : BIGV.parse(p.src); // 100MB 가 넘어 조각으로 올린 영상
-    if (big) BIGV.attach(v, big, p.src, frag, autoplay); else v.src = API.resolveSrc(p.src) + frag;
+    if (big) BIGV.attach(v, big, p.src, frag, autoplay); else if (/^data:video\//i.test(p.src)) v.src = dataBlobUrl(p.src) + frag; else v.src = API.resolveSrc(p.src) + frag;
     const ps = embedPoster(e); if (ps && !autoplay) v.poster = API.resolveSrc(ps);
     if (autoplay) v.autoplay = true; if (e.loop) v.loop = true; if (e.muted) v.muted = true;
     // 방금 올린 영상: 사이트에 반영(1~2분)되기 전에는 저장소에서 바로 읽음
@@ -1277,7 +1287,10 @@ function embedPlayer(e, p, autoplay) {
   }
   if (p.kind === 'web' && e.offnote) return embedNotice('이 화면은 RyuPT 프로그램에서 열어야 보입니다', p.src, '단독 HTML 파일에는 담기지 않는 화면입니다');
   const f = document.createElement('iframe');
-  if (p.kind === 'youtube') f.src = `https://www.youtube-nocookie.com/embed/${p.id}?rel=0&modestbranding=1&playsinline=1${r.start ? '&start=' + r.start : ''}${r.end ? '&end=' + r.end : ''}${autoplay ? '&autoplay=1' : ''}${e.muted ? '&mute=1' : ''}${e.loop ? '&loop=1&playlist=' + p.id : ''}`;
+  if (p.kind === 'web' && e.srcdoc) f.srcdoc = e.srcdoc; // 내보낸 단독 HTML: 효과 화면을 파일 안에 담아 둔 것
+  else if (p.kind === 'youtube' && window.EMBEDDED_DECK && location.protocol === 'file:') // 내 PC 에서 연 단독 HTML: YouTube 가 막으므로 공개 사이트의 중간 화면을 거침
+    f.src = `${PUBLIC_SITE}app/yt.html?v=${p.id}${r.start ? '&start=' + Math.floor(r.start) : ''}${r.end ? '&end=' + Math.floor(r.end) : ''}${autoplay ? '&autoplay=1' : ''}${e.muted ? '&mute=1' : ''}${e.loop ? '&loop=1' : ''}`;
+  else if (p.kind === 'youtube') f.src = `https://www.youtube-nocookie.com/embed/${p.id}?rel=0&modestbranding=1&playsinline=1${r.start ? '&start=' + r.start : ''}${r.end ? '&end=' + r.end : ''}${autoplay ? '&autoplay=1' : ''}${e.muted ? '&mute=1' : ''}${e.loop ? '&loop=1&playlist=' + p.id : ''}`;
   else if (p.kind === 'vimeo') f.src = `https://player.vimeo.com/video/${p.id}${autoplay ? '?autoplay=1' : ''}${r.start ? '#t=' + r.start + 's' : ''}`;
   else if (API.mode === 'github' && GH.work && /^fx\/[\w-]+\.html\?/.test(p.src) && /[?&](img|a|b)=assets/.test(p.src)) {
     /* 웹 주소에서 비공개 교안을 볼 때: 효과 화면이 쓰는 사진은 사이트에 없으므로 저장소에서 받아 그 주소(blob:)로 바꿔 넘김 */
