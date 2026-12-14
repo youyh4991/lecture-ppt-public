@@ -2,7 +2,7 @@
    인터넷이 될 때는 늘 인터넷에서 받은 최신 화면을 그대로 씁니다 (받지 못할 때만 저장해 둔 사본).
    인터넷이 끊겼거나 먹통일 때는 저장해 둔 화면 파일(html·js·css)로 엽니다.
    교안·문서함·GitHub API 같은 데이터는 저장하지 않습니다. */
-const CACHE = 'ws-app-v225';
+const CACHE = 'ws-app-v226';
 const CORE = [
   './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'manifest.webmanifest',
   'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/hub.js', 'app/editor.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js', 'app/guest-pass.js',
@@ -85,7 +85,7 @@ function bigVideo(req, m) {
 }
 /* ---------- 게스트 공개 교안 (공개 사이트의 locked/ — tools/publish_public.py 가 비밀번호로 잠가 올림) ----------
    교안 목록에서 게스트 비밀번호를 넣으면(app/guest-pass.js) 열쇠가 이 기기의 IndexedDB 에 6시간 동안 놓임
-   (열쇠는 꺼낼 수 없는 형태로 저장됨). 그동안 교안 · 그림 요청을 여기서 받아 locked/ 의 파일을 풀어 돌려줌.
+   (열쇠 바이트로 저장, 서비스 워커가 꺼낼 수 없는 열쇠로 만들어 씀). 그동안 교안 · 그림 요청을 여기서 받아 locked/ 의 파일을 풀어 돌려줌.
    decks/index.json 에는 잠근 교안을 더해 줌 → 목록 · 발표 · 유인물 화면은 손대지 않아도 보통 교안처럼 엶.
    시간이 지나거나 [지금 잠그기] 를 누르면 열쇠를 지우고, 풀어 둔 것도 모두 버림. 풀어 준 것은 사본(캐시)에 저장하지 않음. */
 const GUEST_DB = 'ryupt-guest', GUEST_AAD = new TextEncoder().encode('ryupt-guest-v1');
@@ -94,11 +94,19 @@ function guestDb() { return new Promise((res, rej) => { const r = indexedDB.open
 function guestRead() { return guestDb().then(d => new Promise((res) => { const q = d.transaction('k').objectStore('k').get('key'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); })).catch(() => null); }
 function guestDrop() { guestSt = null; guestIdx = null; guestMem.clear(); guestMemSize = 0; }
 function guestForget() { guestDrop(); return guestDb().then(d => new Promise(res => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').delete('key'); t.oncomplete = t.onerror = () => res(); })).catch(() => { }); }
+let guestErr = '';
 async function guestKey() {
-  if (!guestAt || Date.now() - guestAt > 5000) { const st = await guestRead(); guestAt = Date.now(); if (!st || !guestSt || st.at !== guestSt.at) guestDrop(); guestSt = st; }
-  if (!guestSt || !guestSt.key) return null;
-  if (!(Date.now() < guestSt.until)) { await guestForget(); return null; }
-  return guestSt.key;
+  if (!guestAt || Date.now() - guestAt > 5000) { const st = await guestRead(); guestAt = Date.now(); if (!st || !guestSt || st.at !== guestSt.at) { guestDrop(); guestSt = st; } else guestSt.until = st.until; }
+  if (!guestSt) { guestErr = 'no-key'; return null; }
+  if (!(Date.now() < guestSt.until)) { await guestForget(); guestErr = 'expired'; return null; }
+  if (!guestSt.ck) { // 열쇠는 날 바이트로 저장됨 (Safari 는 저장한 CryptoKey 를 서비스 워커에서 못 읽는 일이 있음) → 여기서 열쇠로 만듦
+    try {
+      if (guestSt.raw) guestSt.ck = await crypto.subtle.importKey('raw', guestSt.raw, 'AES-GCM', false, ['decrypt']);
+      else if (guestSt.key && typeof guestSt.key === 'object' && guestSt.key.type === 'secret') guestSt.ck = guestSt.key; // 앞 판에서 저장한 것
+    } catch (err) { guestErr = 'import ' + (err && err.name || err); return null; }
+    if (!guestSt.ck) { guestErr = 'bad-key'; return null; }
+  }
+  return guestSt.ck;
 }
 async function guestOpen(key, url) {
   const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error('locked ' + r.status);
@@ -108,7 +116,7 @@ async function guestOpen(key, url) {
 async function guestIndex(key) {
   if (guestIdx && guestIdx.key === key) return guestIdx.j;
   let j; try { j = JSON.parse(new TextDecoder().decode(await guestOpen(key, 'locked/index.bin'))); }
-  catch (err) { if (err && err.name === 'OperationError') await guestForget(); return null; } // 풀리지 않음 = 비밀번호가 바뀜 → 열쇠를 지움 (인터넷이 끊긴 것은 그대로 둠)
+  catch (err) { guestErr = 'index ' + (err && (err.name + ' ' + (err.message || '')) || err); if (err && err.name === 'OperationError') await guestForget(); return null; } // 풀리지 않음 = 비밀번호가 바뀜 → 열쇠를 지움 (인터넷이 끊긴 것은 그대로 둠)
   guestIdx = { key, j }; return j;
 }
 const GUEST_MIME = { json: 'application/json; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', pdf: 'application/pdf', html: 'text/html; charset=utf-8', txt: 'text/plain; charset=utf-8', css: 'text/css', js: 'text/javascript' };
@@ -141,7 +149,11 @@ async function guestServe(req, rel) {
 self.addEventListener('message', e => {
   const d = e.data;
   if (d && d.type === 'guest-ping' && e.ports && e.ports[0]) e.ports[0].postMessage({ ok: true, v: 1 }); // 이 판의 서비스 워커가 잠근 교안을 풀 줄 아는지
-  if (d && d.type === 'guest-changed') { guestDrop(); guestAt = 0; }
+  if (d && d.type === 'guest-changed') { guestDrop(); guestSt = null; guestAt = 0; }
+  if (d && d.type === 'guest-status' && e.ports && e.ports[0]) { // 화면이 「열었는데 안 보임」을 알릴 때 까닭을 적게
+    const port = e.ports[0]; guestAt = 0;
+    e.waitUntil(guestKey().then(k => k ? guestIndex(k) : null).then(j => { if (j) guestErr = ''; port.postMessage({ ok: !!j, decks: j ? j.decks.length : 0, err: guestErr }); }).catch(err => port.postMessage({ ok: false, err: String(err && err.message || err) })));
+  }
 });
 
 self.addEventListener('fetch', e => {

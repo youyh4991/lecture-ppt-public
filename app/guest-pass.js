@@ -1,7 +1,8 @@
 /* RyuPT — 게스트 비밀번호로 「게스트 공개」 교안 열기 (공개 사이트에서만)
    강사가 교안 목록에서 오른쪽 클릭으로 [게스트 공개] 를 고른 교안은, 공개 사이트에 비밀번호로 잠겨 올라간다
    (tools/publish_public.py → locked/). 여기서 비밀번호를 넣으면 그 열쇠를 이 기기에 6시간 동안 두고,
-   sw.js 가 교안과 그림을 풀어 보여 준다. 비밀번호는 저장하지 않는다. 열쇠는 꺼낼 수 없는 형태(non-extractable)로 둔다.
+   sw.js 가 교안과 그림을 풀어 보여 준다. 비밀번호는 저장하지 않는다. 열쇠는 바이트로 두고 sw.js 가 꺼낼 수 없는 열쇠로 만들어 쓴다
+   (아이패드 Safari 는 IndexedDB 에 넣은 CryptoKey 를 서비스 워커에서 읽지 못하는 일이 있어 2026-12-14 에 바꿈).
    교안 목록 화면(gyoan.html)에서 hub.js 뒤에 불러온다. */
 'use strict';
 const GuestPass = {
@@ -20,7 +21,13 @@ const GuestPass = {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pw).trim()), 'PBKDF2', false, ['deriveKey']);
     const w = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: this.b64(lock.salt), iterations: lock.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     let raw; try { raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.b64(lock.iv), additionalData: this.AAD }, w, this.b64(lock.wk)); } catch (e) { return null; }
-    return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); // 열쇠로 쓸 수 있는지만 확인
+    return raw;
+  },
+  /* 서비스 워커에게 지금 잠근 교안을 풀 수 있는지 물음 → {ok, decks, err} */
+  status() {
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return Promise.resolve({ ok: false, err: 'no-controller' });
+    return new Promise(res => { const ch = new MessageChannel(); const t = setTimeout(() => res({ ok: false, err: 'timeout' }), 8000); ch.port1.onmessage = (e) => { clearTimeout(t); res(e.data || { ok: false, err: 'empty' }); }; c.postMessage({ type: 'guest-status' }, [ch.port2]); });
   },
   /* 이 판의 서비스 워커가 화면을 맡고 있고 잠근 교안을 풀 줄 아는지 */
   ping() {
@@ -67,9 +74,17 @@ const GuestPass = {
     if (st && !(await this.ping())) {
       bar.innerHTML = `${icon('clock', 15)}<span>게스트 교안을 여는 중입니다… 잠시 기다려 주세요.</span>`;
       if (await this.worker()) { location.reload(); return; }
-      bar.innerHTML = `${icon('lock', 15)}<span>이 브라우저 창에서는 게스트 교안을 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창의 Chrome · Edge 에서 열어 주세요.</span><button type="button" class="btn sm" data-lock>처음부터 다시</button>`;
+      bar.innerHTML = `${icon('lock', 15)}<span>이 브라우저 창에서는 게스트 교안을 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창에서 열어 주세요.</span><button type="button" class="btn sm" data-lock>처음부터 다시</button>`;
       bar.querySelector('[data-lock]').onclick = () => this.lockNow(true);
       return;
+    }
+    if (st) { // 서비스 워커가 실제로 풀 수 있는지 확인 → 못 풀면 까닭을 화면에 (사용자가 알려 줄 수 있게)
+      const s = await this.status();
+      if (!s.ok) {
+        bar.innerHTML = `${icon('lock', 15)}<span><b>게스트 교안을 열지 못했습니다.</b> 화면을 새로 고쳐도 같으면 [처음부터 다시] 를 누르고 비밀번호를 다시 넣어 주세요. (까닭: <code>${String(s.err || '?').replace(/[<>&]/g, '')}</code>)</span><button type="button" class="btn sm" data-lock>처음부터 다시</button>`;
+        bar.querySelector('[data-lock]').onclick = () => this.lockNow(true);
+        return;
+      }
     }
     if (st) { // 남은 시간 표시 · 시간이 되면 잠그고 목록을 새로
       const tick = setInterval(() => { if (!(Date.now() < st.until)) { clearInterval(tick); this.lockNow(true); return; } const s = bar.querySelector('[data-left]'); if (s) s.textContent = this.left(st); }, 30000);
@@ -102,9 +117,11 @@ const GuestPass = {
         }
         try { localStorage.removeItem(this.FAIL); } catch (e) { }
         msg.textContent = '교안을 여는 중… (처음에는 10초쯤 걸릴 수 있습니다)';
-        if (!(await this.worker())) { msg.textContent = '이 브라우저 창에서는 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창의 Chrome · Edge 에서 열어 주세요.'; ok.disabled = false; return; }
+        if (!(await this.worker())) { msg.textContent = '이 브라우저 창에서는 열 수 없습니다. 사생활 보호(시크릿) 창이 아닌 보통 창에서 열어 주세요.'; ok.disabled = false; return; }
         const now = Date.now();
-        await this.put({ key, at: now, until: now + this.HOURS * 36e5 });
+        await this.put({ raw: key, at: now, until: now + this.HOURS * 36e5 });
+        const back = await this.get(); // 이 기기에 실제로 남았는지 (사생활 보호 창 · 저장 공간 막힘)
+        if (!back || !back.raw) { msg.textContent = '이 브라우저가 열쇠를 저장하지 못했습니다. 사생활 보호(개인 정보 보호) 창이 아닌 보통 창에서 열어 주세요.'; ok.disabled = false; return; }
         this.tell();
         location.reload();
       } catch (e) { msg.textContent = '열지 못했습니다: ' + (e && e.message || e); ok.disabled = false; }
