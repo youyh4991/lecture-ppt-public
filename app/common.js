@@ -1268,9 +1268,13 @@ function embedPlayer(e, p, autoplay) {
     const ps = embedPoster(e); if (ps && !autoplay) v.poster = API.resolveSrc(ps);
     if (autoplay) v.autoplay = true; if (e.loop) v.loop = true; if (e.muted) v.muted = true;
     // 방금 올린 영상: 사이트에 반영(1~2분)되기 전에는 저장소에서 바로 읽음
-    if (!big && API.mode === 'github' && GH.cfg && !/^(data:|blob:|https?:)/i.test(p.src) && !API.blobs[p.src]) v.addEventListener('error', () => { if (v.dataset.fb) return; v.dataset.fb = '1'; v.src = GH.rawUrl(p.src) + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } });
+    if (!big && API.mode === 'github' && GH.cfg && !/^(data:|blob:|https?:)/i.test(p.src) && !API.blobs[p.src]) v.addEventListener('error', () => { if (v.dataset.fb) return; v.dataset.fb = '1'; if (GH.work) { /* 휴대폰 등 공개 사이트에서 비공개 교안을 볼 때: 사진처럼 저장소에서 토큰으로 받아 옴 */ GH.blobUrl(p.src).then(u => { v.src = u + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } }).catch(() => { }); return; } v.src = GH.rawUrl(p.src) + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } });
     if (r.end) v.addEventListener('timeupdate', () => { if (v.currentTime >= r.end) { if (e.loop) v.currentTime = r.start; else v.pause(); } });
-    VIDFIT.watch(v);
+    if (!e.fxBg) VIDFIT.watch(v);
+    else { /* 배경으로 까는 영상: 조작 단추 없이, 어두운 가장자리도 자르지 않고, 실제로 재생될 때 나타남 (못 틀면 아래에 깐 사진이 그대로 보임) */
+      v.controls = false; v.style.background = 'transparent'; v.style.opacity = '0'; v.style.transition = 'opacity .5s';
+      v.addEventListener('playing', () => { v.style.opacity = '1'; });
+    }
     if (window.EMBEDDED_DECK && !e._alt) v.addEventListener('error', () => { if (!v.isConnected || v.dataset.gone) return; v.dataset.gone = '1'; const web = /^https?:/i.test(p.src); v.replaceWith(embedNotice(web ? '인터넷이 있어야 재생됩니다' : '동영상 파일이 이 HTML 에 담겨 있지 않습니다', p.src, web ? '주소를 누르면 브라우저에서 열립니다' : '이 HTML 파일 옆에 위 폴더와 파일을 함께 두면 재생됩니다')); });
     return v;
   }
@@ -1369,6 +1373,7 @@ function renderEmbed(e, node, theme, mode) {
     const vk = window.VPREP.key(e, p);
     if (vk) { const sl = document.createElement('div'); sl.className = 'pv-slot'; sl.dataset.vkey = vk; sl.style.backgroundImage = `url("https://i.ytimg.com/vi/${p.id}/hqdefault.jpg")`; node.appendChild(sl); return; }
   }
+  if (live && e.fxBg && p.kind === 'video') node.style.background = 'none'; // 배경 영상: 재생되기 전에는 아래에 깐 사진이 보이게
   if (live && p.kind !== 'none') { node.appendChild(embedPlayer(e, p, !!e.autoplay)); return; }
   if (e.po) { node.style.background = 'none'; node.style.boxShadow = 'none'; return; } // 발표 화면 전용 효과(발표자 보기의 미리보기 등): 「웹 페이지」 자리표시로 아래에 깔린 멈춘 그림을 가리지 않음
   // 편집 / 미리보기 / 인쇄: 가벼운 대체 화면 (편집 중에는 ▶ 를 누르면 그 자리에서 재생)
