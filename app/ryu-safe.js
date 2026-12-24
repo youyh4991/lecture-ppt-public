@@ -194,6 +194,7 @@
     try { sessionStorage.setItem('ryu:findMemo', JSON.stringify(memo)); } catch (e) { } // 이 창을 닫기 전까지 기억 (바뀐 교안만 다시 읽음)
     return deckTexts = out;
   }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-find-all]'); if (b) openFind(b.getAttribute('data-find-all')); });
   async function openFind(kw) {
     var bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:720px;max-width:95vw;max-height:88vh;overflow:auto"><h3>모든 교안에서 찾기: "' + esc(kw) + '"</h3><div id="fdBody" class="muted" style="margin:10px 0;font-size:14px">교안을 읽는 중…</div><div class="actions"><button class="btn ink" id="fdClose">닫기</button></div></div>';
@@ -206,17 +207,28 @@
       var hits = all.filter(function (x) { return x.t.toLowerCase().indexOf(low) >= 0; });
       if (!hits.length) { body.textContent = '어느 교안에도 없습니다. (슬라이드의 글과 노트에서 찾았습니다)'; return; }
       body.classList.remove('muted'); body.innerHTML = '<div class="muted" style="margin-bottom:8px">' + hits.length + '곳 (슬라이드의 글과 노트). 누르면 그 장이 열립니다.</div>';
-      var seen = {};
-      hits.slice(0, 80).forEach(function (h) {
-        if (!seen[h.name]) { seen[h.name] = 1; var hd = document.createElement('div'); hd.style.cssText = 'font-weight:800;margin:12px 0 6px'; hd.textContent = h.title + ' (' + hits.filter(function (x) { return x.name === h.name; }).length + '곳)'; body.appendChild(hd); }
+      /* 교안별로 묶어: 제목에 낱말이 든 교안을 먼저, 교안마다 5곳을 보이고 나머지는 접어 둔다 (앞 교안에 많이 나와도 뒤 교안이 가려지지 않게) */
+      var by = {}, names = [];
+      hits.forEach(function (h) { if (!by[h.name]) { by[h.name] = []; names.push(h.name); } by[h.name].push(h); });
+      var inTitle = function (n) { return (n + ' ' + by[n][0].title).toLowerCase().indexOf(low) >= 0 ? 0 : 1; };
+      names.sort(function (x, y) { return inTitle(x) - inTitle(y); });
+      var row = function (h) {
         var at = h.t.toLowerCase().indexOf(low), sn = h.t.slice(Math.max(0, at - 24), at + kw.length + 40).replace(/\s+/g, ' ');
         var a = document.createElement('a'); a.href = (Access.isAdmin ? 'editor.html?deck=' : 'present.html?deck=') + encodeURIComponent(h.name) + (Access.isAdmin ? '&slide=' : '&start=') + h.i;
         a.style.cssText = 'display:block;padding:8px 10px;border:1px solid var(--ui-border,#DDE2E9);border-radius:10px;margin-bottom:6px;text-decoration:none;color:inherit';
         var cut = sn.toLowerCase().indexOf(low), mark = cut < 0 ? esc(sn) : esc(sn.slice(0, cut)) + '<mark style="background:#FFE08A;color:#111;border-radius:3px;padding:0 2px">' + esc(sn.slice(cut, cut + kw.length)) + '</mark>' + esc(sn.slice(cut + kw.length));
         a.innerHTML = '<b>' + (h.i + 1) + '장</b><span class="muted" style="font-size:13px"> … ' + mark + ' …</span>';
-        body.appendChild(a);
+        return a;
+      };
+      names.forEach(function (n) {
+        var list = by[n], hd = document.createElement('div'); hd.style.cssText = 'font-weight:800;margin:12px 0 6px'; hd.textContent = list[0].title + ' (' + list.length + '곳)'; body.appendChild(hd);
+        list.slice(0, 5).forEach(function (h) { body.appendChild(row(h)); });
+        if (list.length > 5) {
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'btn sm'; more.textContent = '이 교안에서 ' + (list.length - 5) + '곳 더 보기';
+          more.onclick = function () { list.slice(5).forEach(function (h) { body.insertBefore(row(h), more); }); more.remove(); };
+          body.appendChild(more);
+        }
       });
-      if (hits.length > 80) { var m = document.createElement('div'); m.className = 'muted'; m.textContent = '앞의 80곳만 보여 줍니다. 낱말을 더 길게 넣어 보세요.'; body.appendChild(m); }
     } catch (e) { body.textContent = '찾지 못했습니다: ' + e.message; }
   }
   if (isHub) document.addEventListener('keydown', function (ev) {

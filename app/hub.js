@@ -378,7 +378,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const none = loadedOnce && !list.length && !hero && !(grouped && folders.length);
     empty.style.display = none ? '' : 'none';
     if (none) {
-      empty.innerHTML = kw ? `<b>"${esc(kw)}" 이(가) 들어간 교안이 없습니다</b><span>검색 칸을 비우면 전체가 보입니다.</span>`
+      empty.innerHTML = kw ? `<b>제목에 "${esc(kw)}" 이(가) 들어간 교안이 없습니다</b><span>검색 칸을 비우면 전체가 보입니다.</span><button type="button" class="btn" style="margin-top:12px" data-find-all="${esc(kw)}">슬라이드와 노트 속 글에서 찾기 (Enter)</button>`
         : shut ? `<b>${icon('lock', 18)} Lock · 잠긴 폴더입니다</b><span>${codeWord(vf)}를 넣으면 볼 수 있습니다.</span><button type="button" class="btn ink" data-unlock>${icon('unlock', 16)}${Access.hasCode(vf) ? '폴더 코드' : '접속코드'} 넣고 보기</button>`
         : vf ? `<b>이 폴더는 비어 있습니다</b><span>${GUEST ? '관리자가 교안을 넣으면 여기에 보입니다.' : '목록의 교안을 이 폴더로 끌어다 놓거나, 교안의 ⋯ 메뉴(휴대폰은 길게 누르기)에서 [폴더로 옮기기] 를 고르세요.'}</span>`
         : filter === 'draft' ? '<b>저장하지 않은 작업본이 없습니다</b><span>편집하다가 저장하지 않고 닫으면 여기에 모입니다.</span>'
@@ -982,7 +982,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       m.classList.add('new-deck');
       m.innerHTML = `<h3>새 교안</h3>
         <label class="field"><span>제목</span><input type="text" id="ndTitle" value="새 교안" autofocus></label>
-        <label class="field"><span>시작 모양</span><select id="ndTpl" style="font:inherit;padding:8px 10px;border-radius:8px"><option value="">빈 교안 (아래에서 테마 고르기)</option><option value="틀 - 30분 강의">강의 틀 30분 (7장)</option><option value="틀 - 60분 강의">강의 틀 60분 (10장)</option><option value="틀 - 60분 강의 (어둡게)">강의 틀 60분, 어둡게</option><option value="틀 - 120분 강의">강의 틀 120분 (4부 23장)</option></select></label>
+        <label class="field"><span>시작 모양</span><select id="ndTpl" style="font:inherit;width:100%;height:auto;min-height:44px;padding:8px 32px 8px 12px;border-radius:8px"><option value="">빈 교안 (아래에서 테마 고르기)</option><option value="틀 - 30분 강의">강의 틀 30분 (7장)</option><option value="틀 - 60분 강의">강의 틀 60분 (10장)</option><option value="틀 - 60분 강의 (어둡게)">강의 틀 60분, 어둡게</option><option value="틀 - 120분 강의">강의 틀 120분 (4부 23장)</option></select></label>
         <div class="field" id="ndThemeBox"><span>테마</span><div class="nd-grid" id="ndGrid" role="radiogroup" aria-label="테마"></div></div>
         <div class="actions"><span class="modal-desc" style="margin:0 auto 0 0">테마는 나중에 언제든 바꿀 수 있습니다.</span><button class="btn" data-x>취소</button><button class="btn ink" data-ok>만들기</button></div>`;
       let pick = 'clean';
