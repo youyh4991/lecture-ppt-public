@@ -16,17 +16,22 @@
       if (old.length) await tx('readwrite', function (s) { old.forEach(function (x) { s.delete(x.name); }); });
     },
   };
-  var load0 = API.load.bind(API), mainDeck = new URLSearchParams(location.search).get('deck') || '';
+  var load0 = API.load.bind(API), mainDeck = new URLSearchParams(location.search).get('deck') || '', opened = false;
+  /* 고치는 화면(편집 · 노트)에서는 사본을 화면을 처음 열 때만 쓴다. 저장 직전에 최신 교안을 다시 읽는 자리에서 사본을 돌려주면, 옛 내용 위에 저장해 다른 곳에서 고친 것을 덮을 수 있다 */
+  var editing = /^(editor|notes)\.html$/.test(page);
   API.load = async function (name) {
     try {
       var d = await load0(name);
       if (keepHere && name === mainDeck && d && d.slides && !d.guestLocked) Recent.put(name, d).catch(function () { }); // 이 화면이 연 교안만 (강사 소개 장을 가져오느라 읽는 틀 교안 등은 빼고). 비밀번호로 잠근 게스트 교안은 남의 기기에 사본을 두지 않음
+      if (name === mainDeck) opened = true;
       return d;
     } catch (e) {
+      if (editing && opened && name === mainDeck) throw e;
       if (e && (e.notFound || e.noToken || e.status === 401 || e.status === 404)) throw e;
       if (navigator.onLine !== false && !/Failed to fetch|NetworkError|Load failed|network/i.test(String(e && e.message))) throw e;
       var hit = null; try { hit = await Recent.get(name); } catch (x) { }
       if (!hit) throw e;
+      if (name === mainDeck) opened = true;
       var p2 = function (n) { return String(n).padStart(2, '0'); }, t = new Date(hit.at);
       if (typeof toast === 'function') setTimeout(function () { toast('인터넷이 없어, 이 기기에 남아 있는 사본(' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일 ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ')을 엽니다 — 보기 · 발표만 됩니다', 7000); }, 900);
       return hit.deck;

@@ -1552,3 +1552,14 @@ body > .app-nav { display: none; }
 
 /* 손가락으로 잡기 쉽게: 터치 화면에서는 크기 조절 손잡이를 키움 */
 @media (pointer: coarse) { .handle { width: 18px; height: 18px; border-radius: 5px; } .handle::after { content: ''; position: absolute; inset: -11px; } }
+
+/* 태블릿에서 편집할 때(2026-12-24): 아래 줄 · 속성 칸 · 새 기능 말풍선의 단추가 24 ~ 28px 라 손가락으로 누르기 작던 것 */
+@media (pointer: coarse) and (min-width: 700px) {
+  .stage-foot { height: 44px; }
+  .stage-foot .btn.sm { height: 38px; padding: 0 10px; }
+  .stage-foot select { height: 38px; }
+  .ed-props button:not(.swatch):not(.sw), .ed-props select { min-height: 36px; }
+  .ed-props input[type=color] { min-height: 36px; min-width: 36px; }
+}
+@media (pointer: coarse) { #coach .co-row button { min-height: 44px; padding: 0 16px; } }
+@media (pointer: coarse) and (min-width: 1000px) { .ed-tools { margin-bottom: 48px; } .stage { margin-bottom: 68px; } }

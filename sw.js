@@ -2,7 +2,7 @@
    인터넷이 될 때는 늘 인터넷에서 받은 최신 화면을 그대로 씁니다 (받지 못할 때만 저장해 둔 사본).
    인터넷이 끊겼거나 먹통일 때는 저장해 둔 화면 파일(html·js·css)로 엽니다.
    교안·문서함·GitHub API 같은 데이터는 저장하지 않습니다. */
-const CACHE = 'ws-app-v234';
+const CACHE = 'ws-app-v235';
 const CORE = [
   './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'manifest.webmanifest',
   'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/fire-theme.css', 'assets/ui/fire-mark.webp', 'app/hub.js', 'app/editor.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js', 'app/guest-pass.js',
@@ -37,7 +37,9 @@ function netFirst(req) {
        새 버전을 올린 직후에 새 화면(html)과 옛 꾸밈·옛 스크립트(css·js)가 섞여 보이지 않게 하려는 것 — 바뀌지 않은 파일은 다시 받지 않는다 */
     const fresh = { cache: 'no-cache' };
     const net = nav ? fetch(req.url, fresh).then(r => r.redirected ? fetch(req) : r) : fetch(req, fresh);
-    if (!cached) return net.then(r => { saveCopy(req, r); return r; }).catch(err => nav ? caches.match('index.html').then(m => { if (m) return m; throw err; }) : Promise.reject(err));
+    if (!cached) return net.then(r => { saveCopy(req, r); return r; }).catch(err => req.destination === 'iframe' || req.destination === 'frame' /* 교안 속 효과 화면: 첫 화면(고르는 화면)을 끼워 보이지 않고 투명하게 비워, 밑에 깔린 멈춘 그림이 보이게 */
+      ? new Response('<!doctype html><meta charset="utf-8"><title>offline</title>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+      : nav ? caches.match('index.html').then(m => { if (m) return m; throw err; }) : Promise.reject(err));
     return new Promise(resolve => {
       let done = false; const finish = (r) => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
       const timer = setTimeout(() => finish(cached.clone()), 6000); // 6초 넘게 대답이 없으면 사본으로
