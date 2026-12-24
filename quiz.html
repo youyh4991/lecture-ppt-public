@@ -15,7 +15,7 @@
 body { margin:0; background:var(--bg); color:var(--body); font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif; font-size:17px; line-height:1.55; word-break:keep-all; }
 .wrap { max-width:860px; margin:0 auto; padding:20px 16px 120px; }
 header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
-header a { color:var(--sub); text-decoration:none; font-size:15px; }
+header a { color:var(--sub); text-decoration:none; font-size:15px; display:inline-flex; align-items:center; min-height:44px; padding:0 10px 0 0; }
 h1 { font-size:26px; color:var(--ink); margin:6px 0 4px; letter-spacing:-.5px; }
 .lead { color:var(--sub); font-size:15px; margin:0 0 16px; }
 .bar { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 18px; }
@@ -230,7 +230,7 @@ load().then(d => {
   $('lead').textContent = `${Q.length}문항 · 답을 고르고 [채점하기] — 고른 답은 이 기기에 저장되어 나갔다 와도 이어집니다.`;
   if (st.part !== 'all' && !parts().includes(st.part)) st.part = 'all';
   render();
-}).catch(e => { $('lead').textContent = ''; $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+}).catch(e => { $('lead').textContent = ''; $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`; $('grade').parentNode.style.display = 'none'; });
 </script>
 </body>
 </html>

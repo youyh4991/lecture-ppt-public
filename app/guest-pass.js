@@ -96,7 +96,7 @@ const GuestPass = {
   ask(lock) {
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal ask" role="dialog" aria-modal="true"><h3>게스트 비밀번호</h3><p class="modal-desc">강사에게 받은 <b>게스트 비밀번호</b>를 넣으면 공개한 교안을 이 기기에서 ${this.HOURS}시간 동안 보고 발표할 수 있습니다. 고치거나 저장할 수는 없습니다.</p>
-      <input type="password" autocomplete="off" aria-label="게스트 비밀번호" autofocus><p class="modal-desc" data-msg style="min-height:1.4em;margin:8px 0 0"></p>
+      <input type="password" autocomplete="off" aria-label="게스트 비밀번호" autofocus style="width:100%;box-sizing:border-box;min-height:48px;font-size:18px;padding:0 14px"><p class="modal-desc" data-msg style="min-height:1.4em;margin:8px 0 0"></p>
       <div class="actions"><button class="btn" data-x>취소</button><button class="btn ink" data-ok>열기</button></div></div>`;
     document.body.appendChild(bg);
     const inp = bg.querySelector('input'), msg = bg.querySelector('[data-msg]'), ok = bg.querySelector('[data-ok]');

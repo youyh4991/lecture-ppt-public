@@ -9,13 +9,14 @@
 <script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="stylesheet" href="app/ui.css">
 <link rel="stylesheet" href="app/slide.css">
+<link rel="stylesheet" href="app/fire-theme.css">
 <style>
   /* 노트만 고치기: 휴대폰에서 이동 중에 발표 대본을 다듬는 화면. 슬라이드 모양은 건드리지 않고 노트만 저장한다.
      여는 법: notes.html?deck=교안 이름  (교안 메뉴 → 노트만 고치기) */
   body { margin: 0; background: var(--ui-bg, #F4F5F7); color: var(--ui-fg, #121826); font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; }
   .nbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #121826; color: #fff; }
   .nbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-  .nbar button, .nbar a { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; border-radius: 9px; border: 0; background: #fff; color: #121826; text-decoration: none; cursor: pointer; }
+  .nbar button, .nbar a { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; min-height: 44px; min-width: 44px; box-sizing: border-box; border-radius: 9px; border: 0; background: #fff; color: #121826; text-decoration: none; cursor: pointer; }
   .nbar button.save { background: #F0603F; color: #fff; } .nbar button:disabled { opacity: .5; }
   .nlist { max-width: 860px; margin: 0 auto; padding: 12px 12px 90px; display: flex; flex-direction: column; gap: 12px; }
   .nitem { background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 14px; padding: 10px; display: grid; grid-template-columns: 128px 1fr; gap: 10px; }
@@ -28,7 +29,7 @@
   @media (max-width: 480px) { .nitem { grid-template-columns: 96px 1fr; } .nthumb { width: 96px; height: 54px; } .nthumb > .slide { transform: scale(.05); } }
 </style>
 </head>
-<body>
+<body class="fire-page">
 <div class="nbar"><a href="gyoan.html" id="nBack">←</a><b id="nTitle">노트 고치기</b><button class="save" id="nSave" disabled>저장</button></div>
 <div style="max-width:860px;margin:0 auto;padding:10px 12px 0;display:flex;gap:8px;align-items:center"><input id="nFind" type="search" placeholder="장 제목 · 노트에서 찾기" style="flex:1;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1px solid var(--ui-border,#DDE2E9);background:var(--ui-panel,#fff);color:inherit"><b id="nSum" style="font-size:13.5px;white-space:nowrap"></b></div>
 <div class="nlist" id="nList"></div>
