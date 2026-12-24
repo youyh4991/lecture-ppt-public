@@ -21,7 +21,7 @@
   .sheet { width: 186mm; margin: 8mm auto; }
   h1 { font-size: 16pt; margin: 0 0 4mm; }
   .item { display: grid; grid-template-columns: 96mm 1fr; gap: 5mm; padding: 4mm 0; border-top: 1px solid #DDE2E9; break-inside: avoid; }
-  .thumb { width: 96mm; height: 54mm; position: relative; overflow: hidden; border: 1px solid #DDE2E9; border-radius: 2mm; background: #f4f5f7; }
+  .thumb { margin: 0; width: 96mm; height: 54mm; position: relative; overflow: hidden; border: 1px solid #DDE2E9; border-radius: 2mm; background: #f4f5f7; }
   .thumb > .slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   .item > div:last-child { padding-left: 2mm; min-width: 0; }
   .no { font-size: 9pt; font-weight: 800; color: #C4321A; margin-bottom: 1mm; }
@@ -35,6 +35,7 @@
   body.l6 .notes { display: none; }
   /* 휴대폰 화면: 안내 글은 감추고, 그림 아래에 노트 (인쇄 모양은 그대로) */
   @media screen and (max-width: 640px) { .bar { flex-wrap: wrap; } .bar span { display: none; } .bar b { flex: 1 1 100%; } .sheet { width: auto; margin: 10px; } .item, body.l3 .item { grid-template-columns: 1fr; } .thumb { max-width: 100%; } body.l6 .sheet { grid-template-columns: 1fr; } }
+  @media screen and (max-width: 1000px) { .bar span { display: none; } .bar b { flex: 1; } }  /* 아이패드 세로: 안내 글이 네 줄로 꺾이던 것 */
   @media print { .bar { display: none; } .sheet { margin: 0; } }
 </style>
 </head>
