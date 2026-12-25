@@ -128,7 +128,7 @@ kbd { display: inline-block; padding: 0 5px; border-radius: 4px; background: var
 #toast .toast-act:hover { background: rgba(127,127,127,.22); }
 
 .modal-bg { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--ui-overlay); backdrop-filter: blur(1.5px); animation: fade-in .14s ease-out; }
-.modal { background: var(--ui-panel); border: 0; border-radius: 16px; padding: 24px; min-width: 380px; max-width: 92vw; max-height: 90vh; overflow: auto; box-shadow: var(--ui-shadow); animation: pop-in .18s var(--ease); }
+.modal { background: var(--ui-panel); color: var(--ui-fg); /* 바탕이 어두운 화면(고르는 화면)의 흰 글자색을 물려받지 않게 */ border: 0; border-radius: 16px; padding: 24px; min-width: 380px; max-width: 92vw; max-height: 90vh; overflow: auto; box-shadow: var(--ui-shadow); animation: pop-in .18s var(--ease); }
 .modal h3 { margin: 0 0 16px; font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; }
 .modal p { line-height: var(--lh-prose); }
 .modal .row { display: flex; gap: 8px; align-items: center; margin: 10px 0; }

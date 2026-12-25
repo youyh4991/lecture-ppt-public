@@ -594,7 +594,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   function showMenu(btn, at, title, sub, items, pick) {
     const same = btn && openMenu && openMenu._btn === btn; closeMenu(); if (same) return;
     items = items.filter((x, i, a) => x || (i && a[i - 1] && a.slice(i + 1).some(Boolean))); // 구분선이 겹치거나 맨 끝에 오지 않게
-    const sheet = !btn && matchMedia('(max-width: 820px)').matches; // 휴대폰에서 길게 누르면: 아래에서 올라오는 시트
+    const sheet = matchMedia('(max-width: 820px)').matches; // 휴대폰: ⋯ 를 누르든 길게 누르든 아래에서 올라오는 시트 (작은 창으로 열면 위쪽이 화면 밖으로 나가 눌리지 않았음)
     const m = document.createElement('div'); m.className = 'menu deck-menu' + (sheet ? ' sheet' : ''); m.setAttribute('role', 'menu'); m.setAttribute('aria-label', title + ' 메뉴'); m._btn = btn;
     if (sheet) m.insertAdjacentHTML('beforeend', `<div class="mh"><b>${esc(title)}</b><small>${esc(sub || '')}</small></div>`);
     /* 길게 눌러 연 메뉴: 손가락을 떼는 순간의 누름이 그 자리의 메뉴 항목(예: 편집)이나 바깥(닫기)으로 들어가지 않게,
@@ -621,7 +621,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     });
     if (!sheet) mis[0].focus({ preventScroll: true });
     if (sheet) return;
-    m.style.position = 'fixed';
+    m.style.position = 'fixed'; m.style.maxHeight = (innerHeight - 16) + 'px'; m.style.overflowY = 'auto';
     if (at) { // 누른 자리에서 열림 (화면 밖으로 나가지 않게)
       m.style.left = Math.max(8, Math.min(at.x, innerWidth - m.offsetWidth - 8)) + 'px';
       m.style.top = Math.max(8, Math.min(at.y, innerHeight - m.offsetHeight - 8)) + 'px';
@@ -629,7 +629,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     }
     const r = btn.getBoundingClientRect();
     m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
-    m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? r.top - 6 - m.offsetHeight : r.bottom + 6) + 'px';
+    m.style.top = Math.max(8, r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? r.top - 6 - m.offsetHeight : r.bottom + 6) + 'px'; // 창이 낮아도 위로 넘치지 않게
   }
   async function act(a, d, host) {
     /* 일하는 동안: 카드를 흐리게 (GitHub 은 몇 초 걸림 · 두 번 누름 방지) */
