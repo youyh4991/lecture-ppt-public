@@ -659,7 +659,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       done(); return;
     }
     if (a === 'del') {
-      const how = API.mode === 'server' ? 'decks/.trash 폴더로 옮깁니다.' : API.mode === 'github' ? '저장소에서 지웁니다. Git 기록에는 남습니다.' : '이 브라우저에서 지웁니다.';
+      const how = API.mode === 'server' ? '목록에서 빠지고, [보관함] 에서 30일 동안 되살릴 수 있습니다. 파일은 decks/.trash 폴더로 옮깁니다.' : API.mode === 'github' ? '저장소에서 지웁니다. Git 기록에는 남습니다.' : '이 브라우저에서 지웁니다.';
       if (!(await askConfirm(`"${d.title}" 교안을 삭제할까요?`, how, '삭제'))) return;
       const done = busy();
       if (API.mode === 'github') toast('저장소에서 지우는 중… (몇 초 걸립니다)', 4000);
@@ -668,7 +668,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       Draft.forget(d.name); // 이 기기에 남은 작업본도 치움 (같은 이름으로 새로 만든 교안에 옛 작업본이 뜨지 않게)
       if (Folders.of(d.name)) Folders.do({ t: 'forget', deck: d.name }, '지운 교안 ' + d.name);
       removed.set(d.name, Date.now()); decks = decks.filter(x => x.name !== d.name); render(); // 목록을 다시 받기 전에 바로 지움
-      toast(API.mode === 'server' ? '삭제했습니다 (decks/.trash 폴더에 보관)' : '삭제했습니다', 3000);
+      toast('삭제했습니다', 9000, window.openShelf ? { label: '보관함에서 되살리기', run: () => window.openShelf() } : null);
       if (bus) bus.postMessage({ type: 'deleted', name: d.name });
       refresh();
     }
@@ -676,7 +676,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (a === 'quiz') { window.open('quiz.html?deck=' + encodeURIComponent(d.name), '_blank'); return; }
     if (a === 'notes') { location.href = 'notes.html?deck=' + encodeURIComponent(d.name); return; }
     if (a === 'history') { // 저장할 때마다 GitHub 에 남는 기록에서 예전 내용을 골라 새 교안으로 되살림 (지금 교안은 그대로)
-      if (API.mode !== 'github' || !GH.token) { tell('이전 저장본 되살리기', '웹 주소에서 GitHub 를 연결했을 때 쓸 수 있습니다. 내 PC(start) 에서는 GitHub Desktop 의 History 에서 예전 내용을 볼 수 있습니다.'); return; }
+      if (API.mode !== 'github' || !GH.token) { if (window.openShelf) { window.openShelf(d.name); return; } tell('이전 저장본 되살리기', '웹 주소에서 GitHub 를 연결했을 때 쓸 수 있습니다. 내 PC(start) 에서는 GitHub Desktop 의 History 에서 예전 내용을 볼 수 있습니다.'); return; }
       const done = busy(), path = 'decks/' + d.name + '.json'; let list = null;
       try { list = await GH.api('GET', `/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(GH.cfg.branch)}&per_page=20`); } catch (e) { done(); fail('이전 저장본을 읽지 못했습니다: ', e); return; }
       done();

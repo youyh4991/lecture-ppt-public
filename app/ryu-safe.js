@@ -109,17 +109,23 @@
     };
     var save1 = API.save; API.save = async function (name, deck, opts) { var out = await save1(name, deck, opts); overflowCheck(); return out; };
     API.remove = async function (name) { if (!renaming) { try { var d = await API.load(name); if (d) await Shelf.put(name, 'delete', d); } catch (e) { } } return remove0(name); };
-    API.rename = async function (a, b, c) { renaming = true; try { return await rename0(a, b, c); } finally { renaming = false; } };
+    API.rename = async function (a, b, c) { renaming = true; try {
+      var out = await rename0(a, b, c);
+      /* 보관함의 사본도 새 이름을 따라가게 (이름을 바꾼 뒤에도 [이전 저장본 되살리기] 에서 보이도록) */
+      try { var mine = (await Shelf.all()).filter(function (x) { return x.kind === 'save' && x.name === a; }); if (mine.length) await Shelf.tx('readwrite', function (st) { mine.forEach(function (x) { x.name = b; st.put(x); }); }); } catch (e) { }
+      return out;
+    } finally { renaming = false; } };
   }
 
   var when = function (t) { var d = new Date(t), p = function (n) { return String(n).padStart(2, '0'); }; return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
   var loadJs = function (src) { return new Promise(function (res, rej) { if (window.Zip) return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('도구를 불러오지 못했습니다')); }; document.head.appendChild(s); }); };
   async function freeName(base, names) { var n = base, i = 2; while (names.has(n)) n = base + ' (' + (i++) + ')'; names.add(n); return n; }
 
-  async function openShelf() {
+  /* only: 교안 이름을 주면 그 교안의 사본만 보여 준다 (내 PC 에서 [이전 저장본 되살리기] 를 눌렀을 때) */
+  async function openShelf(only) {
     var bg = document.createElement('div'); bg.className = 'modal-bg';
-    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:720px;max-width:95vw;max-height:88vh;overflow:auto"><h3>보관함</h3>'
-      + '<p class="modal-desc">이 기기(브라우저)에만 있는 사본입니다. 저장할 때마다 교안마다 5개까지, 지운 교안은 30일 동안 남습니다. 되살리면 <b>새 이름의 교안</b>으로 만들어지고, 지금 있는 교안은 건드리지 않습니다.</p>'
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:720px;max-width:95vw;max-height:88vh;overflow:auto"><h3>' + (only ? '이전 저장본 · ' + esc(only) : '보관함') + '</h3>'
+      + '<p class="modal-desc">' + (only ? '이 기기에서 저장할 때마다 남긴 사본입니다(5개까지). 다른 기기에서 저장한 것이나 더 오래된 것은 GitHub Desktop 의 <b>History</b> 에 있습니다. ' : '이 기기(브라우저)에만 있는 사본입니다. 저장할 때마다 교안마다 5개까지, 지운 교안은 30일 동안 남습니다. ') + '되살리면 <b>새 이름의 교안</b>으로 만들어지고, 지금 있는 교안은 건드리지 않습니다.</p>'
       + '<div id="shBody" style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div>'
       + '<div class="actions"><label class="btn" style="cursor:pointer">백업 파일(zip)에서 되살리기<input type="file" id="shZip" accept=".zip" hidden></label><span style="flex:1"></span><button class="btn ink" id="shClose">닫기</button></div></div>';
     document.body.appendChild(bg);
@@ -133,7 +139,7 @@
       catch (e) { btn.disabled = false; btn.textContent = '되살리기'; alert('되살리지 못했습니다: ' + e.message); }
     }
     async function paint() {
-      var all = await Shelf.all(); body.innerHTML = '';
+      var all = await Shelf.all(); if (only) all = all.filter(function (x) { return x.name === only; }); body.innerHTML = '';
       var tot = all.reduce(function (n, x) { return n + (x.json || '').length; }, 0), info = document.createElement('div'); info.className = 'muted'; info.style.fontSize = '13px'; info.textContent = '사본 ' + all.length + '개 · 약 ' + (tot / 1048576).toFixed(1) + 'MB'; body.appendChild(info);
       var sec = function (title, items, label) {
         var h = document.createElement('div'); h.style.cssText = 'font-weight:800;margin-top:10px'; h.textContent = title + ' (' + items.length + ')'; body.appendChild(h);
@@ -147,7 +153,7 @@
           body.appendChild(row);
         });
       };
-      sec('지운 교안', all.filter(function (x) { return x.kind === 'delete'; }), '지운 때');
+      if (!only) sec('지운 교안', all.filter(function (x) { return x.kind === 'delete'; }), '지운 때');
       sec('저장할 때 남긴 사본', all.filter(function (x) { return x.kind === 'save'; }), '저장한 때');
     }
     paint();
@@ -169,6 +175,7 @@
     };
   }
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('#btnShelf'); if (b) openShelf(); });
+  window.openShelf = openShelf;
 
   /* ---------- 모든 교안의 본문에서 찾기 (목록 화면: 검색창에 낱말을 넣고 Enter) ---------- */
   var deckTexts = null;
