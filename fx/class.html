@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>수업 도구 · RyuPT</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
 <style>
   /* 수업 도구 모음 — 교안에 삽입해 발표 화면에서 눌러 쓴다.  fx/class.html?tool=이름
      standby 대기 화면 (title, at=14:00)   roster 이름 뽑기 · 조 편성 (명단은 이 기기에만 보관)
@@ -15,18 +16,19 @@
   html, body { height: 100%; margin: 0; }
   body { font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; background: #fff; color: #121826; display: flex; align-items: center; justify-content: center; font-size: clamp(14px, 4.4vmin, 64px); /* 슬라이드 안에 넣으면 장과 함께 줄어들므로 넉넉하게 */ overflow: hidden; }
   body.dark { background: #0B0E16; color: #fff; }
-  .wrap { width: 92%; max-height: 94%; display: flex; flex-direction: column; gap: .7em; align-items: center; text-align: center; }
+  .wrap { width: 92%; max-height: 94%; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: .7em; align-items: center; text-align: center; }
   h1 { font-size: 1.7em; margin: 0; letter-spacing: -.02em; } .sub { opacity: .65; font-size: .9em; }
   button { font: inherit; font-weight: 700; cursor: pointer; border: 0; border-radius: .6em; padding: .5em 1em; background: #121826; color: #fff; }
-  body.dark button { background: #2A3245; } button.acc { background: #C4321A; } button.ghost { background: transparent; color: inherit; border: 2px solid currentColor; opacity: .7; }
-  button:disabled { opacity: .35; cursor: default; }
+  body.dark button { background: #2A3245; } button.acc, body.dark button.acc { background: #C4321A; } body.dark .steps button.ok { background: #0E7C70; } body.dark .steps button.no { background: #C4321A; } button.ghost { background: transparent; color: inherit; border: 2px solid currentColor; opacity: .7; }
+  button:disabled { opacity: .45; cursor: default; } button.ok:disabled { opacity: 1; } /* 맞힌 답은 흐리지 않게: 강의실 뒤에서도 읽혀야 함 */
+  h1, button, .bar span, .sub, label { word-break: keep-all; overflow-wrap: anywhere; }
   .big { font-size: 5em; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   .row { display: flex; gap: .5em; flex-wrap: wrap; justify-content: center; align-items: center; }
   textarea, input { font: inherit; padding: .4em .6em; border-radius: .5em; border: 2px solid #C9CFDA; background: transparent; color: inherit; }
   .bars { width: 100%; display: flex; flex-direction: column; gap: .5em; }
   .bar { display: grid; grid-template-columns: 7em 1fr 6.5em; gap: .5em; align-items: center; text-align: left; }
   .bar i { display: block; height: 1.7em; border-radius: .4em; background: #C4321A; min-width: 4px; transition: width .35s; }
-  .bar b { font-variant-numeric: tabular-nums; } .bar .pm { display: flex; gap: .25em; } .bar .pm button { padding: .2em .65em; }
+  .bar b { font-variant-numeric: tabular-nums; } .bar .pm { display: flex; gap: .25em; align-items: center; } .bar .pm button { padding: .2em .65em; }
   .cards { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; }
   .card { border: 2px solid #C9CFDA; border-radius: .7em; padding: .5em .8em; min-width: 7em; text-align: left; }
   body.dark .card, body.dark textarea, body.dark input { border-color: #2A3245; }
@@ -34,7 +36,7 @@
   .steps { display: flex; flex-direction: column; gap: .45em; width: min(100%, 26em); }
   .steps button { text-align: left; padding: .6em .9em; } .steps button.ok { background: #0E7C70; } .steps button.no { background: #C4321A; animation: shake .3s; }
   @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-  .chk { width: min(100%, 30em); display: flex; flex-direction: column; gap: .3em; text-align: left; max-height: 62vh; overflow: auto; }
+  .chk { width: min(100%, 30em); display: flex; flex-direction: column; gap: .3em; text-align: left; max-height: 48vh; overflow: auto; flex-shrink: 0; } .chk.short { max-height: 34vh; }
   .chk label { display: flex; gap: .6em; align-items: center; padding: .4em .7em; border-radius: .5em; border: 2px solid #C9CFDA; cursor: pointer; }
   body.dark .chk label { border-color: #2A3245; } .chk input { width: 1.2em; height: 1.2em; } .chk label.on { border-color: #0E7C70; background: rgba(14,124,112,.12); }
   .flash { animation: fl 1s 3; } @keyframes fl { 50% { background: #C4321A; color: #fff; } }
@@ -62,7 +64,8 @@
   }
 
   else if (tool === 'roster') { // 이름 뽑기 · 조 편성
-    var KEY = 'ryu:roster' + (q.get('class') ? ':' + q.get('class') : ''), names = []; // class=반 이름 을 붙이면 반마다 따로 보관 try { names = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { }
+    var KEY = 'ryu:roster' + (q.get('class') ? ':' + q.get('class') : ''), names = []; /* class=반 이름 을 붙이면 반마다 따로 보관 */
+    try { names = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { }
     var used = [];
     var paint = function (edit) {
       if (edit || !names.length) {
@@ -138,7 +141,7 @@
     document.getElementById('cl').onclick = function () { w.querySelectorAll('.chk input').forEach(function (i) { i.checked = false; }); document.getElementById('nm').value = ''; sc(); };
     /* 사람별 기록: 이 기기에만 남음 (교안 파일 · 저장소에는 들어가지 않음) */
     var RK = 'ryu:check:' + (q.get('title') || ''), recs = function () { try { return JSON.parse(localStorage.getItem(RK) || '[]'); } catch (e) { return []; } };
-    var showRec = function () { var r = recs(), el = document.getElementById('rec'); el.innerHTML = r.length ? r.map(function (x) { return '<div>' + esc(x.n) + ' — ' + x.c + ' / ' + x.t + ' (' + Math.round(x.c / x.t * 100) + '점)' + (x.miss.length ? ' · 빠진 것: ' + x.miss.map(esc).join(', ') : '') + '</div>'; }).join('') + '<div class="row" style="margin-top:.4em"><button class="ghost" id="cp">복사</button><button class="ghost" id="rm">기록 모두 지우기</button></div>' : '<div class="sub">기록이 없습니다</div>';
+    var showRec = function () { var r = recs(), el = document.getElementById('rec'); document.getElementById('ck').classList.add('short'); /* 기록이 화면 밖으로 밀리지 않게 */ el.innerHTML = r.length ? r.map(function (x) { return '<div>' + esc(x.n) + ' — ' + x.c + ' / ' + x.t + ' (' + Math.round(x.c / x.t * 100) + '점)' + (x.miss.length ? ' · 빠진 것: ' + x.miss.map(esc).join(', ') : '') + '</div>'; }).join('') + '<div class="row" style="margin-top:.4em"><button class="ghost" id="cp">복사</button><button class="ghost" id="rm">기록 모두 지우기</button></div>' : '<div class="sub">기록이 없습니다</div>';
       var cp = document.getElementById('cp'); if (cp) cp.onclick = function () { var t = r.map(function (x) { return x.n + '\t' + x.c + '/' + x.t + '\t' + x.miss.join(', '); }).join('\n'); try { navigator.clipboard.writeText(t); cp.textContent = '복사했습니다'; } catch (e) { } };
       var rm = document.getElementById('rm'); if (rm) rm.onclick = function () { if (confirm('이 평가표의 기록을 모두 지울까요?')) { localStorage.removeItem(RK); showRec(); } }; };
     document.getElementById('sv').onclick = function () { var n = document.getElementById('nm').value.trim(); if (!n) { document.getElementById('nm').focus(); return; } var miss = []; w.querySelectorAll('.chk label').forEach(function (l) { if (!l.querySelector('input').checked) miss.push(l.textContent.trim()); }); var r = recs(); r.push({ n: n, c: ITEMS.length - miss.length, t: ITEMS.length, miss: miss, at: Date.now() }); try { localStorage.setItem(RK, JSON.stringify(r)); } catch (e) { } document.getElementById('cl').click(); showRec(); };
