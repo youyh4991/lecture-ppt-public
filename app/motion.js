@@ -168,7 +168,8 @@
   function coach(id, steps, opts) {
     const key = 'dpv:coach:' + id;
     if (coachOn || LS.get(key)) return false;
-    const list = (steps || []).filter(s => { const el = typeof s.el === 'string' ? document.querySelector(s.el) : s.el; if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    const list = (steps || []).filter(s => { const el = typeof s.el === 'string' ? document.querySelector(s.el) : s.el; if (!el) return false; const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false;
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !at || el.contains(at) || at.contains(el); }); // 다른 화면에 덮여 안 보이는 단추는 안내하지 않음 (문서 목록에서 「문서 점검」이 엉뚱한 곳을 가리키던 것)
     if (!list.length) return false;
     coachOn = true; let i = 0;
     const wrap = document.createElement('div'); wrap.id = 'coach'; wrap.innerHTML = '<div class="co-hole"></div><div class="co-pop" role="dialog" aria-live="polite"></div>';

@@ -272,7 +272,9 @@
 
   /* ---------- 문서함 ---------- */
   async function boxSaveCurrent(blob, r0, asNew, after) {
-    if (!(await boxEnsure())) { setState(''); updateState(); return false; }
+    /* 연결하지 않은 기기에서도 막히지 않게: 연결 창에서 바로 [내 PC 에 저장] 을 고를 수 있음 (지금 저장이 끝난 뒤 이어서 PC 저장) */
+    const onPc = W.handle ? null : () => { const go = () => { if (saving) setTimeout(go, 20); else save('pc'); }; go(); };
+    if (!(await boxEnsure({ onPc }))) { setState(''); updateState(); return false; }
     let thumb = null; try { thumb = await Promise.race([pageThumb(360), new Promise(r => setTimeout(() => r(null), 4000))]); } catch (e) { console.warn('첫 쪽 그림', e); } // 실패해도 저장은 그대로
     const run = (id, force, name) => boxRun(() => HwpStore.box.save(id, name || W.name, blob, deviceName(), preview(), null, { base: W.boxBase, force, thumb }));
     let id = asNew ? null : W.boxId;
@@ -309,7 +311,8 @@
       let done = false;
       const c = GH.cfg || GH.detect() || { owner: 'youyh4991', repo: 'lecture-ppt-maker', branch: 'main' };
       const linked = !!GH.token && !opts.expired; // 이미 연결됨 → 상태를 보여 주고, 토큰 칸은 바꿀 때만
-      dialog(linked ? '문서함 연결 (GitHub) — 연결되어 있습니다' : '문서함 연결 (GitHub)', `${linked ? `<div class="info" style="margin-bottom:10px"><b>이 기기는 GitHub 저장소 ${escH(c.owner)}/${escH(c.repo)} 에 연결되어 있습니다.</b> PRESENTATION과 같은 연결입니다. 토큰을 바꿀 때만 아래에 새 토큰을 넣고 [바꾸기], 그대로 두려면 [취소].</div>` : ''}${opts.expired ? '<div class="warn" style="margin-bottom:10px"><b>GitHub 토큰의 사용 기간이 끝났거나 올바르지 않습니다.</b><br>새 토큰을 붙여넣고 <b>연결</b>을 누르면 하던 일을 이어서 합니다.</div>' : ''}<div class="info">문서는 GitHub 저장소 <b>${escH(c.owner)}/${escH(c.repo)}</b> 의 <code>documents/</code> 폴더에 저장되어 PC·휴대폰 어디서나 열립니다. 저장하려면 기기마다 한 번 연결이 필요합니다 (PRESENTATION과 같은 연결).</div>
+      const pcBox = !linked && opts.onPc ? `<div class="info" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><span style="flex:1 1 260px"><b>이 컴퓨터에서만 쓸 문서라면 연결하지 않아도 됩니다.</b> 한글에서 열리는 hwpx 파일로 저장합니다.</span><button class="tb primary" id="g_pc">${icon('save', 15)}내 PC 에 저장</button></div>` : '';
+      dialog(linked ? '문서함 연결 (GitHub) — 연결되어 있습니다' : '문서함 연결 (GitHub)', pcBox + `${linked ? `<div class="info" style="margin-bottom:10px"><b>이 기기는 GitHub 저장소 ${escH(c.owner)}/${escH(c.repo)} 에 연결되어 있습니다.</b> PRESENTATION과 같은 연결입니다. 토큰을 바꿀 때만 아래에 새 토큰을 넣고 [바꾸기], 그대로 두려면 [취소].</div>` : ''}${opts.expired ? '<div class="warn" style="margin-bottom:10px"><b>GitHub 토큰의 사용 기간이 끝났거나 올바르지 않습니다.</b><br>새 토큰을 붙여넣고 <b>연결</b>을 누르면 하던 일을 이어서 합니다.</div>' : ''}<div class="info">문서는 GitHub 저장소 <b>${escH(c.owner)}/${escH(c.repo)}</b> 의 <code>documents/</code> 폴더에 저장되어 PC·휴대폰 어디서나 열립니다. 저장하려면 기기마다 한 번 연결이 필요합니다 (PRESENTATION과 같은 연결).</div>
         ${linked ? '<button class="tb" id="g_give" style="margin-top:10px">' + icon('phone', 15) + ' 다른 기기로 이 연결 넘겨주기 (QR · 링크)</button>' : '<div class="info" style="margin-top:8px"><b>이미 연결된 기기가 있으면 토큰을 새로 만들 필요가 없습니다.</b> 그 기기의 DOCUMENT에서 [저장소 연결 → 다른 기기로 이 연결 넘겨주기]를 눌러 나온 QR을 이 기기로 찍고 코드 8자리를 넣으세요.</div>'}
         <div class="grid1" style="margin-top:12px"><label>저장소</label><div style="display:flex;gap:6px;align-items:center"><input id="g_o" value="${escH(c.owner)}" aria-label="사용자"><span>/</span><input id="g_r" value="${escH(c.repo)}" aria-label="저장소"></div>
         <label for="g_t">토큰</label><input id="g_t" type="password" placeholder="${linked ? '바꿀 때만: 새 토큰 붙여넣기' : 'github_pat_… 붙여넣기'}" autocomplete="off"></div>
@@ -319,7 +322,7 @@
           <li><b>Permissions</b> → <b>Contents</b> → <i>Read and write</i></li>
           <li><i>Generate token</i> 을 누르고 나온 문자열을 위 칸에 붙여넣습니다.</li>
         </ol>${opts.expired ? '<p>기간이 끝난 토큰은 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">토큰 목록</a>에서 그 토큰을 열고 <i>Regenerate token</i> 을 누르면 같은 권한으로 새 문자열을 받습니다.</p>' : ''}</details>`, {
-        okText: linked ? '바꾸기' : '연결', noFocus: true, init: (q, close) => { setTimeout(() => { if (!linked) q('#g_t').focus(); }, 0); const g = q('#g_give'); if (g) g.onclick = () => { res(false); close(); giveDialog(); }; /* 연결은 그대로 — 넘겨주기 창으로 */ },
+        okText: linked ? '바꾸기' : '연결', noFocus: true, init: (q, close) => { setTimeout(() => { if (!linked) q('#g_t').focus(); }, 0); const pc = q('#g_pc'); if (pc) pc.onclick = () => { res(false); close(false); opts.onPc(); }; const g = q('#g_give'); if (g) g.onclick = () => { res(false); close(); giveDialog(); }; /* 연결은 그대로 — 넘겨주기 창으로 */ },
         onOk: async (q) => {
           const cfg = { owner: q('#g_o').value.trim(), repo: q('#g_r').value.trim(), branch: c.branch || 'main', token: q('#g_t').value.trim() };
           if (linked && !cfg.token && cfg.owner === c.owner && cfg.repo === c.repo) { done = true; res(true); return; } // 바꿀 토큰이 없으면 지금 연결 그대로
@@ -379,9 +382,9 @@
     }
   }
   /* 공통 저장소(documents/): 읽기는 누구나, 쓰기는 GitHub 연결(토큰)만 있으면 됨 — 암호 없음 */
-  async function boxEnsure() {
+  async function boxEnsure(opts) {
     if (HwpStore.box.canWrite()) return true;
-    return connectDialog();
+    return connectDialog(opts);
   }
   /* 예전 잠긴 문서함 · best 문서(암호): 문서함 암호를 묻는다 */
   async function legacyEnsure() {
