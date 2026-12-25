@@ -118,7 +118,7 @@
   }
 
   var when = function (t) { var d = new Date(t), p = function (n) { return String(n).padStart(2, '0'); }; return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
-  var loadJs = function (src) { return new Promise(function (res, rej) { if (window.Zip) return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('도구를 불러오지 못했습니다')); }; document.head.appendChild(s); }); };
+  var loadJs = function (src) { return new Promise(function (res, rej) { if (typeof Zip !== 'undefined') return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('도구를 불러오지 못했습니다')); }; document.head.appendChild(s); }); };
   async function freeName(base, names) { var n = base, i = 2; while (names.has(n)) n = base + ' (' + (i++) + ')'; names.add(n); return n; }
 
   /* only: 교안 이름을 주면 그 교안의 사본만 보여 준다 (내 PC 에서 [이전 저장본 되살리기] 를 눌렀을 때) */
@@ -159,18 +159,37 @@
     paint();
     bg.querySelector('#shZip').onchange = async function () {
       var f = this.files[0]; if (!f) return;
+      var lab, lab0;
       try {
         await loadJs('app/hwp/zip.js');
-        var map = await Zip.read(await f.arrayBuffer()), td = new TextDecoder('utf-8'), todo = [];
+        var map; try { map = await Zip.read(await f.arrayBuffer()); } catch (e) { alert('백업 파일(zip)이 아니거나 파일이 깨져 있습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); this.value = ''; return; }
+        var td = new TextDecoder('utf-8'), todo = [];
         map.forEach(function (v, k) { var m = /^decks\/(.+)\.json$/.exec(k); if (m && !/^(index|_)/.test(m[1])) todo.push({ name: m[1], json: td.decode(v.data) }); });
         if (!todo.length) { alert('이 파일에는 교안이 없습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); return; }
         var fresh = todo.filter(function (t) { return !names.has(t.name); });
         if (!confirm('백업 파일에 교안 ' + todo.length + '개가 있습니다.\n\n· 지금 목록에 없는 교안 ' + fresh.length + '개 → 같은 이름으로 되살림\n· 이미 있는 교안 ' + (todo.length - fresh.length) + '개 → 건드리지 않음\n\n되살릴까요?')) return;
-        var ok = 0, bad = 0;
-        for (var i = 0; i < fresh.length; i++) { try { var d = JSON.parse(fresh[i].json); await API.save(fresh[i].name, d); names.add(fresh[i].name); ok++; } catch (e) { bad++; } }
+        var ok = 0, bad = 0, pics = 0, lost = 0, known = {}; lab = this.parentNode.firstChild; lab0 = lab.textContent;
+        /* 교안이 쓰는 그림이 지금 있는지 보고, 없는 것만 백업 파일에서 꺼내 새 이름으로 올린 뒤 교안의 주소를 바꿈 (있는 그림은 건드리지 않음) */
+        var TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' };
+        var pic = async function (a) {
+          if (known[a]) return known[a];
+          var there = false;
+          try { var r = await fetch(API.resolveSrc(a)); there = r.ok; if (r.body && r.body.cancel) r.body.cancel().catch(function () { }); if (!there && API.mode === 'github' && GH.work) there = !!(await GH.blobUrl(a)); } catch (e) { }
+          if (there) return known[a] = a;
+          var z = map.get(a); if (!z) { lost++; return known[a] = a; }
+          var base = a.split('/').pop(), src = await API.upload(new Blob([z.data], { type: TYPES[base.split('.').pop().toLowerCase()] || 'application/octet-stream' }), base);
+          pics++; return known[a] = src;
+        };
+        var withPics = async function (json) {
+          var seen = {}, m, re = /"(assets\/[^"?#\\]+)/g; while ((m = re.exec(json))) seen[m[1]] = 1;
+          for (var a in seen) { var b = await pic(a); if (b !== a) json = json.split('"' + a + '"').join('"' + b + '"').split('"' + a + '?').join('"' + b + '?').split('"' + a + '#').join('"' + b + '#'); }
+          return json;
+        };
+        for (var i = 0; i < fresh.length; i++) { lab.textContent = '되살리는 중… ' + (i + 1) + ' / ' + fresh.length; try { var d = JSON.parse(await withPics(fresh[i].json)); await API.save(fresh[i].name, d); names.add(fresh[i].name); ok++; } catch (e) { bad++; } }
         changed = changed || ok > 0;
-        alert('교안 ' + ok + '개를 되살렸습니다.' + (bad ? ' (' + bad + '개는 실패)' : '') + '\n그림 · 영상은 백업 파일에 없으므로, 저장소에 남아 있는 것만 보입니다.');
+        alert('교안 ' + ok + '개를 되살렸습니다.' + (bad ? ' (' + bad + '개는 실패)' : '') + (pics ? '\n없어진 그림 ' + pics + '개도 백업 파일에서 함께 되살렸습니다.' : '') + (lost ? '\n그림 · 영상 ' + lost + '개는 지금도 없고 백업 파일에도 없어 보이지 않습니다. (백업할 때 「그림도 함께」를 고르지 않았거나 20MB 가 넘는 영상)' : ''));
       } catch (e) { alert('백업 파일을 읽지 못했습니다: ' + e.message); }
+      if (lab0) lab.textContent = lab0;
       this.value = '';
     };
   }

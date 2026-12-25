@@ -1076,10 +1076,11 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   async function importFile(f) {
     if (GUEST) { toast('게스트 모드에서는 가져올 수 없습니다 — 첫 화면에서 관리자로 입장하세요', 3200); return; }
     if (isPpt(f)) return importPpt(f);
+    if (/\.zip$/i.test(f.name || '')) { tell('백업 파일은 보관함에서 되살립니다', '왼쪽 [보관함] 을 열고 아래 [백업 파일(zip)에서 되살리기] 를 눌러 이 파일을 골라 주세요.'); return; }
     const done = hold('btnImport', '가져오는 중…');
     try {
-      const deck = JSON.parse(await f.text());
-      if (!deck || !Array.isArray(deck.slides)) throw new Error('교안 형식이 아닙니다');
+      let deck; try { deck = JSON.parse(await f.text()); } catch (e) { throw new Error('「' + f.name + '」 은 교안 파일이 아니거나 내용이 깨져 있습니다. 교안 메뉴의 [파일로 받기 (.json)] 로 받은 파일이나 PowerPoint 파일을 골라 주세요.'); }
+      if (!deck || !Array.isArray(deck.slides)) throw new Error('「' + f.name + '」 은 교안 파일이 아닙니다. 교안 메뉴의 [파일로 받기 (.json)] 로 받은 파일이나 PowerPoint 파일을 골라 주세요.');
       normalizeDeck(deck);
       if (!(await freshList())) { done(); return; }
       const name = uniqueName(f.name.replace(/\.json$/i, '') || '가져온 교안'); removed.delete(name); Draft.forget(name);
