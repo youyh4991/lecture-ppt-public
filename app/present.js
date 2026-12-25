@@ -505,7 +505,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function curtain() {
     if (cur10) { cur10.remove(); cur10 = null; hud('가림막 걷음'); return; }
     const c = cur10 = document.createElement('div'); c.className = 'pf-curtain'; c.style.top = '38%';
-    c.innerHTML = '<div class="grip">⇕ 끌어서 드러내기 · C 로 걷기</div>'; document.body.appendChild(c);
+    c.innerHTML = '<div class="grip">⇕ 끌어서 드러내기 · C 또는 Esc 로 걷기</div>'; document.body.appendChild(c);
     let drag = false; const mv = (y) => { c.style.top = clamp(y / VH() * 100, 0, 96) + '%'; };
     c.addEventListener('pointerdown', (ev) => { drag = true; c.setPointerCapture(ev.pointerId); ev.stopPropagation(); });
     c.addEventListener('pointermove', (ev) => { if (drag) mv(PY(ev)); });
@@ -699,6 +699,8 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       case 'v': case 'V': { ev.preventDefault(); const v = slideVideo(); if (!v) { hud('이 장에는 파일로 된 영상이 없습니다'); break; } if (v.paused) { v.play().catch(() => { }); hud('영상 재생'); } else { v.pause(); hud('영상 멈춤'); } break; }
       case 'm': case 'M': { ev.preventDefault(); const v = slideVideo(); if (!v) break; v.muted = !v.muted; hud(v.muted ? '영상 소리 끔' : '영상 소리 켬'); break; }
       case 'Escape':
+        if (cur10) { ev.preventDefault(); curtain(); break; } // 가림막이 내려와 있으면 발표를 끝내지 않고 가림막만 걷음
+        if (st.zoom > 1) { ev.preventDefault(); zoomStage(-9); break; }  // 확대해 둔 때는 원래 크기로
         if (st.pen) { togglePen(); break; } if (st.laser) { toggleLaser(); break; }
         if (st.ended) { exitShow(); break; }
         if (fsEl()) { /* 브라우저가 전체화면을 해제함 */ hud('한 번 더 Esc: 발표 종료'); break; }

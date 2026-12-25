@@ -2563,7 +2563,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const b = (cls, attrs, html) => `<button class="btn sm ${cls}" ${attrs}>${html}</button>`;
     bg.innerHTML = `<div class="modal" style="width:760px;max-width:95vw;max-height:88vh;overflow:auto">
       <h3>넣기 모음</h3><p class="muted" style="margin:0 0 10px;font-size:13px">누르면 지금 슬라이드에 들어갑니다. 여러 개를 이어서 넣을 수 있습니다.</p>
-      <input type="search" id="hubFind" placeholder="이모지 · 그림 찾기 (예: 심장, 화살표, 주의)" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;margin-bottom:4px">
+      <input type="search" id="hubFind" placeholder="이모지 · 그림 · 도표 · 효과 찾기 (예: 심장, 막대, 타이머)" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;margin-bottom:4px">
+      <p id="hubNone" class="muted" style="display:none;margin:14px 0;font-size:14px">찾는 낱말이 든 것이 없습니다. 더 짧은 낱말로 찾아 보세요.</p>
       ${hubRecent().length ? `<h4 style="margin:10px 0 6px">최근에 쓴 것</h4><div style="display:flex;flex-wrap:wrap;gap:4px">${hubRecent().map(x => b('', `data-emo="${x}" style="font-size:22px;min-width:42px;height:42px;padding:0"`, x)).join('')}</div>` : ''}
       ${HUB_EMOJI_SETS.map(g => `<h4 style="margin:10px 0 6px">이모지 · ${g[0]}</h4><div style="display:flex;flex-wrap:wrap;gap:4px">${g[1].split(' ').map(x => b('', `data-emo="${x}" style="font-size:22px;min-width:42px;height:42px;padding:0"`, x)).join('')}</div>`).join('')}
       <h4 style="margin:14px 0 6px">응급 도해</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${HUB_ART.map(x => b('', `data-art="${x[0]}" style="height:auto;padding:6px 8px;flex-direction:column;gap:4px" title="${esc(x[1])}"`, `<img src="${x[0]}" alt="" style="width:64px;height:54px;object-fit:contain"><small>${esc(x[1])}</small>`)).join('')}</div>
@@ -2580,7 +2581,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       const kw = this.value.trim();
       bg.querySelectorAll('[data-emo]').forEach(x => { x.style.display = !kw || (EMO_WORDS[x.dataset.emo] || '').includes(kw) ? '' : 'none'; });
       bg.querySelectorAll('[data-art]').forEach(x => { x.style.display = !kw || (x.title || '').includes(kw) ? '' : 'none'; });
-      bg.querySelectorAll('h4').forEach(h => { const box = h.nextElementSibling; if (box && box.querySelector('[data-emo], [data-art]')) h.style.display = box.style.display = !kw || [...box.children].some(c => c.style.display !== 'none') ? '' : 'none'; });
+      bg.querySelectorAll('[data-chart], [data-fx]').forEach(x => { x.style.display = !kw || x.textContent.includes(kw) ? '' : 'none'; });
+      bg.querySelectorAll('h4').forEach(h => { const box = h.nextElementSibling; if (box && box.querySelector('[data-emo], [data-art], [data-chart], [data-fx]')) h.style.display = box.style.display = !kw || [...box.children].some(c => c.style.display !== 'none') ? '' : 'none'; });
+      bg.querySelector('#hubNone').style.display = kw && ![...bg.querySelectorAll('[data-emo], [data-art], [data-chart], [data-fx]')].some(x => x.style.display !== 'none') ? '' : 'none';
     });
     const base = (type, x, y, w, h) => ({ id: uid(), step: 0, anim: 'fade', rotate: 0, opacity: 1, type, x, y, w, h });
     let n = 0; const off = () => (n++ % 6) * 36; // 여러 개를 넣어도 겹쳐 보이지 않게 조금씩 비껴서
