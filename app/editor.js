@@ -3162,8 +3162,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     download(S.name + '.html', html, 'text/html');
     const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : '';
     const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 인터넷이 있어야 재생됩니다` : '');
+    const memo = deck.slides.some(s => (s.notes || '').trim()) ? ' · 강의 대본(노트)도 들어 있으니 나눠 줄 때 살펴 주세요' : '';
     const good = [fxIn ? `효과 화면 ${fxIn}개` : '', vin ? `동영상 ${vin}개` : ''].filter(Boolean).join(', ');
-    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (그 그림은 인터넷이 있어야 보입니다)` : 'HTML 파일을 내려받았습니다') + (good ? ' · 함께 담은 것: ' + good : '') + vnote + xnote, lost || vnote || xnote || good ? 9000 : 2600);
+    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (그 그림은 인터넷이 있어야 보입니다)` : 'HTML 파일을 내려받았습니다') + (good ? ' · 함께 담은 것: ' + good : '') + vnote + xnote + memo, lost || vnote || xnote || good || memo ? 9000 : 2600);
   }
 
   /* ---------- 드래그 앤 드롭 / 붙여넣기 ---------- */
