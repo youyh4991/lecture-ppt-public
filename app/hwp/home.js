@@ -433,7 +433,7 @@ const HwpHome = (() => {
   function render() {
     if (root.hidden) return;
     const q = kw.toLowerCase();
-    const match = (...xs) => !q || xs.some(x => (x || '').toLowerCase().includes(q));
+    const match = (...xs) => !q || hasWords(xs.map(x => x || '').join(' '), q, true);
     const all = docs();
     $('cAll').textContent = all.length || ''; $('cWeek').textContent = all.filter(inWeek).length || '';
     $('cDraft').textContent = drafts.length || ''; $('cBest').textContent = best.items.length || '';

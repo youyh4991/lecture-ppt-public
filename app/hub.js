@@ -335,7 +335,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const grouped = filter === 'all' && !kw; // 모든 교안: 폴더 밖 교안 → 폴더
     const shut = !!(vf && shutFor(vf.id)); // 게스트가 잠긴 폴더 주소로 들어옴
     if (shut && !render._asked) { render._asked = vf.id; setTimeout(() => unlockFolder(vf), 50); } else if (!shut) render._asked = '';
-    let all = (loadedOnce ? visDecks() : []).filter(d => !kw || ((d.title || '') + ' ' + d.name).toLowerCase().includes(kw));
+    let all = (loadedOnce ? visDecks() : []).filter(d => !kw || hasWords((d.title || '') + ' ' + d.name, kw, true));
     if (filter === 'week') all = all.filter(inWeek);
     if (filter === 'draft') all = all.filter(d => Draft.has(d.name));
     all = sorted(all);

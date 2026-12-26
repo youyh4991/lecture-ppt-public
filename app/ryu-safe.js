@@ -231,19 +231,21 @@
     var body = bg.querySelector('#fdBody');
     try {
       var all = await allTexts(function (a, b) { body.textContent = '교안을 읽는 중… ' + a + ' / ' + b; }), low = kw.toLowerCase();
-      var hits = all.filter(function (x) { return x.t.toLowerCase().indexOf(low) >= 0; });
+      var hits = all.filter(function (x) { return hasWords(x.t, low); });
       if (!hits.length) { body.textContent = '어느 교안에도 없습니다. (슬라이드의 글' + (typeof DeckVis === 'undefined' || DeckVis.isAdmin() ? '과 노트' : '') + '에서 찾았습니다)'; return; }
       body.classList.remove('muted'); body.innerHTML = '<div class="muted" style="margin-bottom:8px">' + hits.length + '곳 (슬라이드의 글' + (typeof DeckVis === 'undefined' || DeckVis.isAdmin() ? '과 노트' : '') + '). 누르면 그 장이 열립니다.</div>';
       /* 교안별로 묶어: 제목에 낱말이 든 교안을 먼저, 교안마다 5곳을 보이고 나머지는 접어 둔다 (앞 교안에 많이 나와도 뒤 교안이 가려지지 않게) */
       var by = {}, names = [];
       hits.forEach(function (h) { if (!by[h.name]) { by[h.name] = []; names.push(h.name); } by[h.name].push(h); });
-      var inTitle = function (n) { return (n + ' ' + by[n][0].title).toLowerCase().indexOf(low) >= 0 ? 0 : 1; };
+      var inTitle = function (n) { return hasWords(n + ' ' + by[n][0].title, low, true) ? 0 : 1; };
       names.sort(function (x, y) { return inTitle(x) - inTitle(y); });
       var row = function (h) {
-        var at = h.t.toLowerCase().indexOf(low), sn = h.t.slice(Math.max(0, at - 24), at + kw.length + 40).replace(/\s+/g, ' ');
+        /* 넣은 말이 그대로 있으면 그 자리를, 낱말이 떨어져 있으면 첫 낱말 자리를 보여 줌 */
+        var ht = h.t.toLowerCase(), wd = [low].concat(low.split(/\s+/)).filter(function (w) { return ht.indexOf(w) >= 0; })[0] || low;
+        var at = Math.max(0, ht.indexOf(wd)), sn = h.t.slice(Math.max(0, at - 24), at + wd.length + 40).replace(/\s+/g, ' ');
         var a = document.createElement('a'); a.href = (Access.isAdmin ? 'editor.html?deck=' : 'present.html?deck=') + encodeURIComponent(h.name) + (Access.isAdmin ? '&slide=' : '&start=') + h.i;
         a.style.cssText = 'display:block;padding:8px 10px;border:1px solid var(--ui-border,#DDE2E9);border-radius:10px;margin-bottom:6px;text-decoration:none;color:inherit';
-        var cut = sn.toLowerCase().indexOf(low), mark = cut < 0 ? esc(sn) : esc(sn.slice(0, cut)) + '<mark style="background:#FFE08A;color:#111;border-radius:3px;padding:0 2px">' + esc(sn.slice(cut, cut + kw.length)) + '</mark>' + esc(sn.slice(cut + kw.length));
+        var cut = sn.toLowerCase().indexOf(wd), mark = cut < 0 ? esc(sn) : esc(sn.slice(0, cut)) + '<mark style="background:#FFE08A;color:#111;border-radius:3px;padding:0 2px">' + esc(sn.slice(cut, cut + wd.length)) + '</mark>' + esc(sn.slice(cut + wd.length));
         a.innerHTML = '<b>' + (h.i + 1) + '장</b><span class="muted" style="font-size:13px"> … ' + mark + ' …</span>';
         return a;
       };

@@ -157,6 +157,11 @@ function openSideWindow(url) {
   try { win.focus(); } catch (e) {}
   return win;
 }
+/* 찾기: 띄어 적은 낱말이 모두 들어 있으면 찾은 것으로 봄 (순서는 상관없음). loose = 제목처럼 짧은 글은 띄어쓰기가 달라도 찾음 */
+function hasWords(text, q, loose) {
+  const t = String(text || '').toLowerCase(), tight = loose ? t.replace(/\s+/g, '') : '';
+  return String(q || '').toLowerCase().split(/\s+/).filter(Boolean).every(w => t.includes(w) || (loose && tight.includes(w)));
+}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function stripHtml(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return (d.textContent || '').trim(); }
