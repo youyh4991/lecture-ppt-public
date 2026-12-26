@@ -29,6 +29,11 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       if (e && e.notFound) { const to = await API.findMoved(name); if (to) { const u = new URL(location.href); u.searchParams.set('deck', to); location.replace(u.href); return; } } /* 이름(번호)이 바뀐 교안의 옛 링크 */
       document.body.innerHTML = `<div class="pend show"><div class="pend-t">교안을 열 수 없습니다</div><div style="color:#c9cbd1;max-width:560px;padding:0 20px;text-align:center;font-size:15px;line-height:1.65;word-break:keep-all">${esc(e.message)}</div><div class="pend-a"><a class="btn ink" href="gyoan.html">교안 목록으로</a></div></div>`; return; }
   }
+  /* 게스트에게는 노트(강의 대본)를 건네지 않음: 노트 띠 · 발표자 보기 · 세로 보기가 모두 이 교안을 쓴다 (2026-12-26 사용자가 정함).
+     원래 교안 객체는 그대로 두고 사본에서만 뺌 — 기기에 두는 오프라인 사본(ryu-recent.js)의 노트까지 지워지지 않게 */
+  const noNotes = !window.EMBEDDED_DECK && !DeckVis.isAdmin();
+  if (noNotes) deck = Object.assign({}, deck, { slides: (deck.slides || []).map((s) => Object.assign({}, s, { notes: '' })) });
+  const NO_NOTE = noNotes ? '노트는 관리자 모드에서만 보입니다' : '';
   normalizeDeck(deck);
   if (!deck.slides.length) deck.slides = [newSlide('blank')];
   document.title = (deck.title || name || '교안') + (role === 'notes' ? ' · 발표자 보기' : ' · 발표');
@@ -787,7 +792,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     const fillStrip = () => {
       const n = ((deck.slides[st.idx] || {}).notes || '').trim();
       strip.innerHTML = '<div class="pf-notes-bar"><span class="pf-notes-time" id="pfNt"></span><button data-n="-1">가−</button><button data-n="1">가+</button><button data-n="h">높이</button><button data-n="x">닫기</button></div><div class="pf-notes-t"></div>';
-      strip.querySelector('.pf-notes-t').textContent = n || '(이 장에는 노트가 없습니다)'; strip.style.fontSize = NS[nsi] + 'px'; strip.style.maxHeight = tall ? '70vh' : ''; strip.scrollTop = 0;
+      strip.querySelector('.pf-notes-t').textContent = n || NO_NOTE || '(이 장에는 노트가 없습니다)'; strip.style.fontSize = NS[nsi] + 'px'; strip.style.maxHeight = tall ? '70vh' : ''; strip.scrollTop = 0;
     };
     strip.addEventListener('click', (ev) => { const b = ev.target.closest('[data-n]'); if (!b) return; const k = b.dataset.n; if (k === 'x') { strip.hidden = true; return; } if (k === 'h') tall = !tall; else { nsi = clamp(nsi + (+k), 0, 3); try { localStorage.setItem('pres:noteSize', String(nsi)); } catch (e) { } } fillStrip(); });
     noteStrip = () => { strip.hidden = !strip.hidden; if (!strip.hidden) fillStrip(); sleep(); };
@@ -1220,7 +1225,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       if (s.step < ms) { const b = renderSlide(deck.slides[s.idx], deck, { mode: 'present', step: s.step + 1 }); nx.appendChild(b); fitSlide(nx, b); nextLabel = `다음 클릭: 단계 ${s.step + 1}/${ms}`; }
       else { let j = s.idx + 1; while (j < N && deck.slides[j].hidden) j++; if (j < N) { const b = renderSlide(deck.slides[j], deck, { mode: 'present', step: 0 }); nx.appendChild(b); fitSlide(nx, b); nextLabel = `다음 슬라이드 ${j + 1}`; } else nextLabel = '마지막 슬라이드'; }
       nx.previousElementSibling.textContent = nextLabel;
-      $('notes').innerHTML = `<div class="lbl">노트</div>` + (esc(deck.slides[s.idx].notes || '').trim() || '<span class="muted">(노트 없음)</span>');
+      $('notes').innerHTML = `<div class="lbl">노트</div>` + (esc(deck.slides[s.idx].notes || '').trim() || `<span class="muted">${NO_NOTE || '(노트 없음)'}</span>`);
       const sg = secAt(s.idx);
       $('pos').textContent = (sg ? sg + '  ·  ' : '') + `${s.idx + 1} / ${N}` + (ms ? ` · ${s.step}/${ms}` : '') + (deck.slides[s.idx].hidden ? ' · 숨긴 슬라이드' : '') + (s.ended ? ' · 종료' : '');
       const bt = $('blankTag'); bt.hidden = !s.blank; bt.textContent = s.blank === 'white' ? '흰 화면 중 (W)' : '검은 화면 중 (B)';

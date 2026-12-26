@@ -201,7 +201,8 @@
   async function allTexts(onProg) {
     if (deckTexts) return deckTexts;
     var list = await API.list(), out = [], tmp = document.createElement('div'), memo = {};
-    try { memo = JSON.parse(sessionStorage.getItem('ryu:findMemo') || '{}'); } catch (e) { }
+    var admin = typeof DeckVis === 'undefined' || DeckVis.isAdmin(), MK = admin ? 'ryu:findMemo' : 'ryu:findMemo:guest'; /* 게스트: 노트(강의 대본)는 찾지 않음. 관리자로 찾아 둔 기록과도 나눠 둠 */
+    try { memo = JSON.parse(sessionStorage.getItem(MK) || '{}'); } catch (e) { }
     if (typeof DeckVis !== 'undefined' && !DeckVis.isAdmin() && DeckVis.full()) { var keep = []; for (var j = 0; j < list.length; j++) if (!(await DeckVis.hidden(list[j].name))) keep.push(list[j]); list = keep; } // 게스트: 관리자만(숨김) 교안은 찾지 않음
     for (var i = 0; i < list.length; i++) {
       var sig = list[i].sha || list[i].modified || '';
@@ -210,14 +211,14 @@
       try {
         var d = await API.load(list[i].name);
         (d.slides || []).forEach(function (sl, k) {
-          var t = (sl.elements || []).map(function (e) { if (e.type === 'text' || e.type === 'shape') { tmp.innerHTML = String(e.html || e.text || '').replace(/<(br|\/div|\/p|\/li|\/h\d|\/td)\b[^>]*>/gi, ' '); return tmp.textContent; } if (e.type === 'table') return JSON.stringify(e.rows || e.cells || e.data || '').replace(/<[^>]*>/g, ' '); return ''; }).join(' ') + ' ' + (sl.notes || '');
+          var t = (sl.elements || []).map(function (e) { if (e.type === 'text' || e.type === 'shape') { tmp.innerHTML = String(e.html || e.text || '').replace(/<(br|\/div|\/p|\/li|\/h\d|\/td)\b[^>]*>/gi, ' '); return tmp.textContent; } if (e.type === 'table') return JSON.stringify(e.rows || e.cells || e.data || '').replace(/<[^>]*>/g, ' '); return ''; }).join(' ') + ' ' + (admin ? sl.notes || '' : '');
           out.push({ name: list[i].name, title: d.title || list[i].name, i: k, t: t });
         });
       } catch (e) { }
       if (sig) memo[list[i].name] = { sig: sig, rows: out.slice(first) };
       if (onProg) onProg(i + 1, list.length);
     }
-    try { sessionStorage.setItem('ryu:findMemo', JSON.stringify(memo)); } catch (e) { } // 이 창을 닫기 전까지 기억 (바뀐 교안만 다시 읽음)
+    try { sessionStorage.setItem(MK, JSON.stringify(memo)); } catch (e) { } // 이 창을 닫기 전까지 기억 (바뀐 교안만 다시 읽음)
     return deckTexts = out;
   }
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-find-all]'); if (b) openFind(b.getAttribute('data-find-all')); });
@@ -231,8 +232,8 @@
     try {
       var all = await allTexts(function (a, b) { body.textContent = '교안을 읽는 중… ' + a + ' / ' + b; }), low = kw.toLowerCase();
       var hits = all.filter(function (x) { return x.t.toLowerCase().indexOf(low) >= 0; });
-      if (!hits.length) { body.textContent = '어느 교안에도 없습니다. (슬라이드의 글과 노트에서 찾았습니다)'; return; }
-      body.classList.remove('muted'); body.innerHTML = '<div class="muted" style="margin-bottom:8px">' + hits.length + '곳 (슬라이드의 글과 노트). 누르면 그 장이 열립니다.</div>';
+      if (!hits.length) { body.textContent = '어느 교안에도 없습니다. (슬라이드의 글' + (typeof DeckVis === 'undefined' || DeckVis.isAdmin() ? '과 노트' : '') + '에서 찾았습니다)'; return; }
+      body.classList.remove('muted'); body.innerHTML = '<div class="muted" style="margin-bottom:8px">' + hits.length + '곳 (슬라이드의 글' + (typeof DeckVis === 'undefined' || DeckVis.isAdmin() ? '과 노트' : '') + '). 누르면 그 장이 열립니다.</div>';
       /* 교안별로 묶어: 제목에 낱말이 든 교안을 먼저, 교안마다 5곳을 보이고 나머지는 접어 둔다 (앞 교안에 많이 나와도 뒤 교안이 가려지지 않게) */
       var by = {}, names = [];
       hits.forEach(function (h) { if (!by[h.name]) { by[h.name] = []; names.push(h.name); } by[h.name].push(h); });
