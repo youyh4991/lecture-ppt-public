@@ -4533,8 +4533,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   $('fileAlbum').onchange = async (ev) => {
     const files = Array.from(ev.target.files).filter(f => f.type.startsWith('image/')); ev.target.value = ''; if (!files.length) return;
     if (S.editing) endEdit();
-    toast(`사진 ${files.length}장으로 슬라이드를 만드는 중…`, 4000);
-    let at = S.cur;
+    toast(`사진 ${files.length}장으로 슬라이드를 만드는 중…`, 60000);
+    let at = S.cur; const from = S.cur, bad = [];
     for (const f of files) {
       try {
         const prep = await prepareImage(f); const src = await API.stage(prep.blob, prep.name);
@@ -4543,10 +4543,13 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         s.elements.push(imageEl(Math.round((SLIDE_W - w) / 2), 50 + Math.round((maxH - h) / 2), w, h, src, { radius: 12, shadow: true }));
         s.elements.push(textEl('caption', M, 935, SLIDE_W - M * 2, 70, esc(f.name.replace(/\.[^.]+$/, '')), { style: { align: 'center', fontSize: 30, valign: 'middle' } }));
         S.deck.slides.splice(++at, 0, s);
-      } catch (e) { toast('사진을 넣지 못했습니다: ' + f.name); }
+      } catch (e) { bad.push(f.name); }
     }
+    const badMsg = bad.length ? `넣지 못한 사진 ${bad.length}장: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' …' : ''}` : '';
+    if (at === from) { toast(badMsg, 6000); return; }
     S.cur = at; S.sel = []; commit({ all: true }); renderStage(); renderProps(); updateTop();
     thumbsEl.children[S.cur]?.scrollIntoView({ block: 'nearest' });
+    toast(`슬라이드 ${at - from}장을 만들었습니다 · 되돌리기 Ctrl+Z` + (badMsg ? ' · ' + badMsg : ''), badMsg ? 8000 : 3500);
   };
 
   /* ---- 격자 ---- */
