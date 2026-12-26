@@ -56,9 +56,13 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     updateUndoButtons();
   }
   function restore(h, at) { // at: 바뀐 일이 일어난 슬라이드 (되돌린 뒤에도 그 슬라이드를 보여 줌)
+    const before = S.deck;
     S.deck = JSON.parse(h.deck); if (S.base) S.deck.modified = S.base; // 저장 시각은 되돌리지 않음 (내용만)
     S.cur = clamp(at == null ? h.cur : at, 0, S.deck.slides.length - 1); S.ssel = [S.deck.slides[S.cur].id];
     S.sel = S.sel.filter(id => elById(id)); S.editing = null; hideTextToolbar();
+    // 지운 것이 되살아났으면 PowerPoint 처럼 다시 골라 둠 (바로 옮기거나 다시 지울 수 있게)
+    const old = before.slides.find(s => s.id === curSlide().id);
+    if (old) { const had = new Set(old.elements.map(e => e.id)), back = curSlide().elements.filter(e => !had.has(e.id) && !e.locked && !e.hidden).map(e => e.id); if (back.length) S.sel = back; }
     renderAll();
     // 저장한 모습까지 되돌렸으면 다시 '저장됨'. 저장하는 중에는 파일이 곧 바뀌므로 따지지 않음 (저장이 끝난 뒤 afterSaved 가 정함)
     if (!saving && S.savedSnap && !S.deletedElsewhere && snapOf(S.deck) === S.savedSnap) markClean(); else markDirty();
