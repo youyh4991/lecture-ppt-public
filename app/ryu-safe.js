@@ -92,18 +92,14 @@
   if (typeof API !== 'undefined' && window.indexedDB) {
     var save0 = API.save.bind(API), remove0 = API.remove.bind(API), rename0 = API.rename.bind(API), renaming = false;
     API.save = async function (name, deck, opts) { var out = await save0(name, deck, opts); if (!renaming) Shelf.put(name, 'save', deck); return out; };
-    /* 편집 화면: 저장한 뒤 글자가 상자 밖으로 넘친 장이 있으면 알려 줌 (왼쪽 미리보기 그림으로 잼) */
+    /* 편집 화면: 저장한 뒤 글자가 상자 밖으로 넘친 장이 있으면 알려 줌 (글 상자 · 표 · 도형) */
     var overflowCheck = function () {
       if (!isEditor || page !== 'editor.html') return;
       setTimeout(function () {
         try {
-          var bad = []; document.querySelectorAll('#thumbs .thumb').forEach(function (th, i) {
-            var sl = th.querySelector('.slide'); if (!sl) return; /* 아직 그리지 않은 장은 건너뜀 (번호는 목록의 자리로 셈) */
-            var k = sl.getBoundingClientRect().width / 1920 || 1, over = false;
-            Array.prototype.forEach.call(sl.children, function (e) { if (over || !e.classList.contains('el-text')) return; var r = e.getBoundingClientRect(), mb = r.bottom; e.querySelectorAll('*').forEach(function (c) { var cr = c.getBoundingClientRect(); if (!(cr.height && c.textContent.trim())) return; var cs = getComputedStyle(c), slack = cs.display === 'inline' ? parseFloat(cs.fontSize) * .2 * k : 0; /* 글줄 안 조각은 글꼴 위아래 여백만큼 크게 재어지므로 그만큼 뺌 (큰 구역 번호가 넘침으로 잘못 잡히던 것) */ mb = Math.max(mb, cr.bottom - slack); }); if (mb > r.bottom + 14 * k) over = true; });
-            if (over) bad.push(i + 1);
-          });
-          if (bad.length && typeof toast === 'function') toast('글자가 상자 밖으로 넘친 장이 있습니다: ' + bad.slice(0, 12).join(', ') + (bad.length > 12 ? ' …' : '') + '장 — 글을 줄이거나 상자를 키워 주세요 (글상자를 고르고 속성의 [글자 크기 자동 맞춤])', 12000, { label: bad[0] + '장으로 가기', run: function () { var th = document.querySelectorAll('#thumbs .thumb')[bad[0] - 1]; if (th) th.click(); } });
+          if (typeof window.deckOverflow !== 'function') return;
+          var over = window.deckOverflow(), bad = []; over.forEach(function (x) { if (bad.indexOf(x.i + 1) < 0) bad.push(x.i + 1); }); /* 표 · 도형까지, 아직 미리보기를 그리지 않은 장까지 잼 (editor.js 의 auditOverflow) */
+          if (bad.length && typeof toast === 'function') toast('글자가 상자 밖으로 넘친 장이 있습니다: ' + bad.slice(0, 12).join(', ') + (bad.length > 12 ? ' …' : '') + '장 — 아래 [점검] 을 누르면 어디인지 나옵니다', 12000, { label: bad[0] + '장으로 가기', run: function () { var th = document.querySelectorAll('#thumbs .thumb')[bad[0] - 1]; if (th) th.click(); } });
         } catch (e) { }
       }, 3200);
     };

@@ -478,20 +478,51 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     }
     return out.sort((a, b) => a.i - b.i);
   }
-  const QC_KIND = { much: '글 양', small: '글자 크기', contrast: '대비', off: '밖으로 나감', empty: '빈 상자' };
+  /* 가려진 글: 글 상자 · 표는 상자를 넘친 줄을 잘라 버려 발표 화면에 보이지 않음. 장을 하나씩 화면 밖에 그려 실제 높이로 잰다 (글꼴마다 달라 계산으로는 알 수 없음).
+     표는 넘친 줄 수까지 셈. 도형 안의 글은 잘리지 않고 밖으로 나오므로 말을 달리함 */
+  function auditOverflow(deck) {
+    const out = [], box = document.createElement('div');
+    box.setAttribute('aria-hidden', 'true'); box.style.cssText = `position:fixed;left:-${SLIDE_W * 3}px;top:0;width:${SLIDE_W}px;height:${SLIDE_H}px;overflow:hidden;visibility:hidden;pointer-events:none`;
+    document.body.appendChild(box);
+    try {
+      deck.slides.forEach((s, i) => {
+        if (s.hidden) return;
+        const els = s.elements.filter(e => !e.hide && !e.rotate && ['text', 'shape', 'table'].includes(e.type)); if (!els.length) return;
+        const node = renderSlide(Object.assign({}, s, { elements: els, bg: null }), deck, { mode: 'thumb' }); box.replaceChildren(node);
+        for (const e of els) {
+          const n = node.querySelector(`[data-id="${CSS.escape(e.id)}"]`); if (!n || n.classList.contains('fx-marquee')) continue;
+          const R = n.getBoundingClientRect(), k = R.width / (n.offsetWidth || R.width) || 1; let top = R.top, bot = R.bottom, lost = 0;
+          n.querySelectorAll('*').forEach(c => {
+            const q = c.getBoundingClientRect(); if (!q.height || !c.textContent.trim() || c.closest('svg')) return;
+            const cs = getComputedStyle(c), slack = cs.display === 'inline' ? parseFloat(cs.fontSize) * .2 * k : 0;
+            top = Math.min(top, q.top + slack); bot = Math.max(bot, q.bottom - slack);
+            if (c.tagName === 'TR' && q.bottom > R.bottom + 14 * k) lost++;
+          });
+          const px = Math.round(Math.max(bot - R.bottom, R.top - top) / k); if (px <= 14) continue;
+          const txt = (e.type === 'table' ? (e.rows || []).flat().join(' ') : stripHtml(e.html)).trim().replace(/\s+/g, ' '), short = esc(txt.slice(0, 24) + (txt.length > 24 ? '…' : ''));
+          out.push({ i, id: e.id, lv: 'warn', k: 'over', msg: e.type === 'table' ? `표의 아래 ${lost || 1}줄이 가려짐 — 「${short}」 · 표를 아래로 늘리거나 글자를 줄여 주세요`
+            : e.type === 'shape' ? `글이 도형 밖으로 넘침 — 「${short}」 · 도형을 키우거나 글을 줄여 주세요`
+            : `글이 상자를 넘쳐 일부가 가려짐 — 「${short}」 · 상자를 키우거나 속성의 [글자 크기 자동 맞춤] 을 눌러 주세요` });
+        }
+      });
+    } finally { box.remove(); }
+    return out;
+  }
+  window.deckOverflow = () => { try { return S.deck ? auditOverflow(S.deck) : []; } catch (e) { return []; } };   // 저장한 뒤의 알림(ryu-safe.js)도 같은 자로 잼
+  const QC_KIND = { over: '가려진 글', much: '글 양', small: '글자 크기', contrast: '대비', off: '밖으로 나감', empty: '빈 상자' };
   function updateCheckChip() {
     const b = $('btnCheck'); if (!b || !S.deck) return;
     let n = 0; try { n = auditDeck(S.deck).filter(x => x.lv === 'warn').length; } catch (e) { }
     b.innerHTML = `점검${n ? ` <em>${n}</em>` : ''}`; b.dataset.lv = n ? 'mid' : 'ok';
-    b.title = n ? `발표 점검 — 고쳐 볼 곳 ${n}곳 (글 양 · 글자 크기 · 대비) · 장별 발표 시간` : '발표 점검 — 글 양 · 글자 크기 · 대비 · 장별 발표 시간';
+    b.title = n ? `발표 점검 — 고쳐 볼 곳 ${n}곳 (글 양 · 글자 크기 · 대비) · 누르면 가려진 글도 찾음 · 장별 발표 시간` : '발표 점검 — 가려진 글 · 글 양 · 글자 크기 · 대비 · 장별 발표 시간';
   }
   function showCheck(tab) {
     document.querySelectorAll('.modal-bg.check-bg').forEach(n => n.remove());
     const bg = document.createElement('div'); bg.className = 'modal-bg check-bg';
     const close = () => bg.remove();
-    let cur = tab || 'quality';
+    let cur = tab || 'quality'; const overs = window.deckOverflow();
     const draw = () => {
-      const deck = S.deck, list = auditDeck(deck), warns = list.filter(x => x.lv === 'warn');
+      const deck = S.deck, list = overs.concat(auditDeck(deck)), warns = list.filter(x => x.lv === 'warn');
       const vis = deck.slides.filter(s => !s.hidden), hid = deck.slides.length - vis.length;
       const noNotes = deck.slides.map((s, i) => ({ s, i })).filter(x => !x.s.hidden && !(x.s.notes || '').trim()).map(x => x.i + 1);
       const counts = {}; for (const x of warns) counts[x.k] = (counts[x.k] || 0) + 1;
