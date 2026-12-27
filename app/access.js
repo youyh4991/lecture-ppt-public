@@ -137,7 +137,20 @@ const Access = {
         <div class="actions"><button class="btn" id="gateCancel">취소</button><button class="btn ink" id="gateOk">${opts.ok ? esc(opts.ok) : '입장'}</button></div></div>`;
       document.body.appendChild(bg);
       const $ = id => bg.querySelector('#' + id);
-      const close = v => { bg.remove(); done(v); };
+      const close = v => { document.removeEventListener('keydown', onKey, true); bg.remove(); done(v); };
+      /* 접속코드 칸에 초점이 없어도 키보드 숫자를 받음 (아이패드는 창이 열릴 때 칸에 초점이 가지 않기도 함). 칸 안에서 친 것은 브라우저가 넣음 */
+      const onKey = ev => {
+        const inp = $('gateCode'); if (opts.check || ev.target === inp || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        const d = /^\d$/.test(ev.key) ? ev.key : (/^(?:Digit|Numpad)(\d)$/.exec(!ev.shiftKey && ev.key.length !== 1 && ev.code || '') || [])[1];
+        if (d !== undefined || ev.key === 'Backspace') {
+          ev.preventDefault(); ev.stopPropagation(); if ($('gateOk').disabled) return;
+          inp.value = d === undefined ? inp.value.slice(0, -1) : (inp.value + d).slice(0, 12);
+          $('gateErr').hidden = true; inp.focus(); inp.dispatchEvent(new Event('input'));
+        } else if (!bg.contains(ev.target) && (ev.key === 'Enter' || ev.key === 'Escape')) {
+          ev.preventDefault(); ev.stopPropagation(); if (ev.key === 'Enter') $('gateOk').click(); else close(false);
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
       bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(false); });
       bg.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(false); else if (ev.key === 'Enter') $('gateOk').click(); ev.stopPropagation(); });
       $('gateCancel').onclick = () => close(false);
@@ -152,7 +165,8 @@ const Access = {
       };
       /* 터치 화면: 휴대폰 자판 대신 큰 숫자판을 띄움 (접속코드는 숫자 6자리). 폴더 코드처럼 글자가 섞이는 칸은 원래 자판 그대로 */
       if (!opts.check && matchMedia('(pointer: coarse)').matches) {
-        const inp = $('gateCode'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); inp.style.cssText += ';text-align:center;letter-spacing:.5em;font-size:24px';
+        /* 읽기 전용으로 막으면 블루투스 키보드도 막히므로 inputmode=none 으로 화면 자판만 숨김 */
+        const inp = $('gateCode'); inp.setAttribute('inputmode', 'none'); inp.style.cssText += ';text-align:center;letter-spacing:.5em;font-size:24px';
         const pad = document.createElement('div'); pad.className = 'ws-gate-pad';
         pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px';
         pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지움', '0', '←'].map(k => `<button type="button" data-k="${k}" style="font:inherit;font-size:${k.length > 1 ? 15 : 24}px;font-weight:700;height:56px;border-radius:12px;border:1px solid var(--ui-border,#DDE2E9);background:var(--ui-panel2,#F4F5F7);color:inherit">${k}</button>`).join('');
