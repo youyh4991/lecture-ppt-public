@@ -56,6 +56,17 @@ const PPTX = (() => {
   }
 
   /* ---------- 글꼴 ---------- */
+  /* 글 상자 · 도형의 바탕: 한 가지 색이면 그 색, 그라데이션이면 gradFill. 예전에는 그라데이션이 통째로 빠져, 사진 위에 깐 어두운 막이 없어지고 흰 글씨가 묻혔음.
+     그라데이션을 여러 겹 쌓은 것은 PowerPoint 에 한 겹만 넣을 수 있어 가장 진한 겹을 씀 */
+  function fillOf(v, mul) {
+    const str = String(v || ''); if (!/gradient\(/i.test(str)) return solid(v, mul);
+    const layers = []; let depth = 0, cur = '';
+    for (const ch of str) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { layers.push(cur.trim()); cur = ''; } else cur += ch; }
+    if (cur.trim()) layers.push(cur.trim());
+    let best = '', top = 0;
+    for (const L of layers) { const x = /gradient\(/i.test(L) ? gradient(L, mul) : solid(L, mul); if (!x || x === '<a:noFill/>') continue; const al = (x.match(/<a:srgbClr[^>]*>(?:<a:alpha val="(\d+)")?/g) || []).map(q => { const m = /alpha val="(\d+)"/.exec(q); return m ? +m[1] : 100000; }), d = al.reduce((a, b) => a + b, 0) / (al.length || 1); if (d > top) { top = d; best = x; } }
+    return best || '<a:noFill/>';
+  }
   function face(id) { // 교안 글꼴 → PowerPoint 글꼴 이름 (기본 글꼴은 어느 PC 에나 있는 것으로)
     const f = (typeof FONTS !== 'undefined' && FONTS.find(x => x.id === id)) || null;
     if (!f || f.id === 'sans') return '맑은 고딕';
@@ -348,6 +359,17 @@ const PPTX = (() => {
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     return new Uint8Array(await (await canvasBlob(c)).arrayBuffer());
   }
+  /* 글 없이 선 아이콘(<svg>)만 든 글 상자 → 바탕까지 함께 그린 그림 (PowerPoint 글 상자에는 svg 를 넣을 수 없어 아이콘이 빠졌음) */
+  async function iconBoxPng(e, st, theme) {
+    const d = document.createElement('div'); d.innerHTML = e.html;
+    d.querySelectorAll('svg').forEach(v => { v.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); v.style.display = 'inline-block'; v.style.verticalAlign = 'middle'; });
+    const inner = Array.from(d.childNodes).map(x => new XMLSerializer().serializeToString(x)).join('');
+    const box = document.createElement('div'), c = rgba(themeColor(st.color, theme)) || { hex: '000000' };
+    box.style.cssText = `width:${e.w}px;height:${e.h}px;box-sizing:border-box;padding:${+st.padding || 0}px;display:flex;flex-direction:column;justify-content:${({ middle: 'center', bottom: 'flex-end' })[st.valign] || 'flex-start'};text-align:${st.align || 'left'};font-size:${st.fontSize}px;line-height:${st.lineHeight || 1.4};color:#${c.hex}`;
+    if (st.bg) box.style.background = themeColor(st.bg, theme);
+    const css = box.getAttribute('style').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    return svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${e.w * 3}" height="${e.h * 3}" viewBox="0 0 ${e.w} ${e.h}"><foreignObject x="0" y="0" width="${e.w}" height="${e.h}"><div xmlns="http://www.w3.org/1999/xhtml" style="${css}"><div>${inner}</div></div></foreignObject></svg>`, e.w, e.h, 3);
+  }
   /* 수식(KaTeX): 화면에 그린 것을 글꼴째 그림으로. 안 되면 null (→ 글자로 넣음) */
   let _katexCss = null;
   async function katexCss() {
@@ -501,13 +523,22 @@ const PPTX = (() => {
         try {
           if (e.type === 'text') {
             const st = resolveTextStyle(e, theme), base = textBase(e, st, theme, op), paras = parseHtml(e.html, base);
+            if (/<svg\b/i.test(e.html || '') && !paras.some(p => p.runs.some(r => String(r.t || '').trim()))) {
+              let ic = null; try { ic = await iconBoxPng(e, st, theme); } catch (err) { ic = null; }
+              if (ic) {
+                id = ++sid; shapes.push(pic(id, name, rel(REL + 'image', '../media/' + addMedia('', ic, 'png').name), null, xfrm(e.x, e.y, e.w, e.h, e.rotate) + roundGeom(st.radius || 0, e.w, e.h)
+                  + (st.border ? lineXml(st.border, themeColor(st.borderColor || '$accent', theme), op) : '') + (st.shadow && st.bg ? SHADOW(40, 12, 0.18) : ''), hl, op));
+              }
+            }
+            if (id) { /* 아이콘 그림으로 넣었음 */ } else {
             if (!paras.some(p => p.runs.some(r => r.t)) && !st.bg && !st.border) continue;
             const pad = +st.padding || 0, bar = st.accentBar ? 14 : 0, ins = [pad, pad, pad, pad + bar + (bar && !pad ? 28 : 0)];
-            const spPr = xfrm(e.x, e.y, e.w, e.h, e.rotate) + roundGeom(st.radius || 0, e.w, e.h) + (st.bg ? solid(themeColor(st.bg, theme), op) : '<a:noFill/>')
+            const spPr = xfrm(e.x, e.y, e.w, e.h, e.rotate) + roundGeom(st.radius || 0, e.w, e.h) + (st.bg ? fillOf(themeColor(st.bg, theme), op) : '<a:noFill/>')
               + (st.border ? lineXml(st.border, themeColor(st.borderColor || '$accent', theme), op) : '<a:ln><a:noFill/></a:ln>') + (st.shadow && st.bg ? SHADOW(40, 12, 0.18) : '');
             id = ++sid; shapes.push(sp(id, name, spPr, bodyPr(ins, ANCH[st.valign], st.vertical) + parasXml(paras, base, o), hl, true));
             if (bar) shapes.push(plain(name + ' 강조선', e.x, e.y, bar, e.h, solid(theme.accent, op)));
             paraInfo = paras;
+            }
           } else if (e.type === 'shape') {
             const sw = e.strokeWidth || 0, stroke = themeColor(e.stroke, theme), fillV = themeColor(e.fill || 'none', theme);
             if (e.shape === 'line' || e.shape === 'arrow' || e.shape === 'dline') {
@@ -515,7 +546,7 @@ const PPTX = (() => {
               const ends = e.shape === 'line' ? '' : (e.shape === 'dline' ? tri('headEnd') : '') + tri('tailEnd');
               id = ++sid; shapes.push(`<p:cxnSp><p:nvCxnSpPr>${nv(id, name, hl)}<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>${xfrm(e.x, e.y + e.h / 2, e.w, 0, e.rotate, e.flip, false)}${prst('line')}${lineXml(t, c, op, { cap: 'rnd', dash: e.dash, ends })}</p:spPr></p:cxnSp>`);
             } else {
-              let fill = solid(fillV, op);
+              let fill = fillOf(fillV, op);
               if (e.fill2 && rgba(fillV)) { const a = rgba(fillV), b = rgba(themeColor(e.fill2, theme)); if (b) fill = `<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0">${clr(a, op)}</a:gs><a:gs pos="100000">${clr(b, op * (e.fill2Op == null ? 1 : +e.fill2Op))}</a:gs></a:gsLst><a:lin ang="${Math.round((((e.gAngle == null ? 90 : +e.gAngle) % 360 + 360) % 360) * 60000)}" scaled="0"/></a:gradFill>`; }
               const ln = sw > 0 && stroke ? lineXml(sw, stroke, op, { dash: e.dash, join: true }) : '<a:ln><a:noFill/></a:ln>';
               const cmds = shapeCmds(e); let geomXml, box = [e.x, e.y, e.w, e.h];
