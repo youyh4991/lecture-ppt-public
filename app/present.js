@@ -856,6 +856,23 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   }
   /* 동영상(YouTube 등)을 누른 뒤에도 리모컨·키보드가 계속 발표기를 조작하도록 포커스를 되돌림 */
   window.addEventListener('blur', () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && /youtube|vimeo/i.test(a.src || '')) { a.blur(); window.focus(); } }, 0));
+  /* 뽑기 · 투표 같은 효과 화면(fx/)을 누르면 초점이 그 안에 갇혀 리모컨 · 화살표가 듣지 않던 것: 장을 넘기는 키만 발표기로 옮겨 줌.
+     글 쓰는 칸의 키, 단추를 누르는 스페이스 · Enter 는 그 화면이 그대로 씀 */
+  const FX_KEYS = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'b', 'B', '.', 'F5'], fxKeyed = new WeakSet();
+  function fxKeys(f) {
+    let doc = null; try { doc = f.contentDocument; } catch (e) { }   // 다른 사이트(YouTube 등)는 들여다볼 수 없음
+    if (!doc || fxKeyed.has(doc)) return; fxKeyed.add(doc);
+    doc.addEventListener('keydown', (ev) => {
+      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || !FX_KEYS.includes(ev.key)) return;
+      const t = ev.target, tag = t && t.tagName, box = tag === 'INPUT' && /^(checkbox|radio|button|range)$/.test(t.type);
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !box) || (t && t.isContentEditable)) return;
+      if (box && t.type !== 'checkbox' && t.type !== 'button' && ev.key.startsWith('Arrow')) return;   // 밀대 · 고르기는 화살표로 움직임
+      ev.preventDefault(); window.focus(); f.blur();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ev.key, code: ev.code, shiftKey: ev.shiftKey, repeat: ev.repeat, bubbles: true, cancelable: true }));
+    });
+  }
+  window.addEventListener('blur', () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME') fxKeys(a); }, 0));
+  document.addEventListener('load', (ev) => { if (ev.target && ev.target.tagName === 'IFRAME') fxKeys(ev.target); }, true);
   pblank.addEventListener('click', () => { if (st.blank) setBlank(st.blank); });
   document.addEventListener('contextmenu', (ev) => { ev.preventDefault(); if (ev.target.closest && ev.target.closest('.pf-dock, .pf-pop, .pf-cd, .pmenu')) return; if (!st.pen && !anyOverlayOpen() && lastPointer === 'mouse') prev(); }); // 터치의 길게 누르기는 뒤로 가지 않음
   let wheelLock = 0;
