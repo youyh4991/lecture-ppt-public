@@ -343,7 +343,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
         else if (!hid && f.dataset.sd) { delete f.dataset.sd; f.removeAttribute('src'); f.srcdoc = f._sd; }
       } else if (f) { if (hid && !f.dataset.src) { f.dataset.src = f.src; f.src = 'about:blank'; } else if (!hid && f.dataset.src) { f.src = f.dataset.src; delete f.dataset.src; } }
       /* 인터넷이 끊긴 채로 YouTube · 웹 주소 장에 오면 한 번 알림 (파일로 대체 재생 중이면 알리지 않음) */
-      if (!hid && f && navigator.onLine === false && netWarned !== st.idx && /^https?:/i.test(e.url || '')) { netWarned = st.idx; hud('인터넷이 끊겨 있어 이 영상(웹 화면)은 나오지 않을 수 있습니다'); }
+      if (!hid && f && navigator.onLine === false && netWarned !== st.idx && !e.srcdoc && /^https?:/i.test(e.url || '')) { netWarned = st.idx; hud('인터넷이 끊겨 있어 이 영상(웹 화면)은 나오지 않을 수 있습니다'); }
     }
   }
   let netWarned = -1;

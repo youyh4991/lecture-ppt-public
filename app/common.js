@@ -1296,7 +1296,7 @@ function embedPlayer(e, p, autoplay) {
   }
   if (p.kind === 'web' && e.offnote) return embedNotice('이 화면은 RyuPT 프로그램에서 열어야 보입니다', p.src, '단독 HTML 파일에는 담기지 않는 화면입니다');
   const f = document.createElement('iframe');
-  if (p.kind === 'web' && e.srcdoc) f.srcdoc = e.srcdoc; // 내보낸 단독 HTML: 효과 화면을 파일 안에 담아 둔 것
+  if (p.kind === 'web' && e.srcdoc) { f.srcdoc = e.srcdoc; if (/[?&]clear=1\b/.test(e.url || '')) f.classList.add('fx-clear'); } // 내보낸 단독 HTML: 효과 화면을 파일 안에 담아 둔 것
   else if (p.kind === 'youtube' && window.EMBEDDED_DECK && location.protocol === 'file:') // 내 PC 에서 연 단독 HTML: YouTube 가 막으므로 공개 사이트의 중간 화면을 거침
     f.src = `${PUBLIC_SITE}app/yt.html?v=${p.id}${r.start ? '&start=' + Math.floor(r.start) : ''}${r.end ? '&end=' + Math.floor(r.end) : ''}${autoplay ? '&autoplay=1' : ''}${e.muted ? '&mute=1' : ''}${e.loop ? '&loop=1' : ''}`;
   else if (p.kind === 'youtube') f.src = `https://www.youtube-nocookie.com/embed/${p.id}?rel=0&modestbranding=1&playsinline=1${r.start ? '&start=' + r.start : ''}${r.end ? '&end=' + r.end : ''}${autoplay ? '&autoplay=1' : ''}${e.muted ? '&mute=1' : ''}${e.loop ? '&loop=1&playlist=' + p.id : ''}`;
