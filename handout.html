@@ -21,11 +21,11 @@
   .sheet { width: 186mm; margin: 8mm auto; }
   h1 { font-size: 16pt; margin: 0 0 4mm; }
   .item { display: grid; grid-template-columns: 96mm 1fr; gap: 5mm; padding: 4mm 0; border-top: 1px solid #DDE2E9; break-inside: avoid; }
-  .thumb { margin: 0; width: 96mm; height: 54mm; position: relative; overflow: hidden; border: 1px solid #DDE2E9; border-radius: 2mm; background: #f4f5f7; }
+  .thumb { margin: 0; width: 96mm; height: 54mm; position: relative; overflow: hidden; border: 1px solid #DDE2E9; border-radius: 2mm; background: #f4f5f7; contain: strict; }  /* contain: 줄이기 전 크기(1080px)로 쪽 경계를 셈해 그림 아래쪽이 잘려 나가던 것을 막음 */
   .thumb > .slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   .item > div:last-child { padding-left: 2mm; min-width: 0; }
   .no { font-size: 9pt; font-weight: 800; color: #C4321A; margin-bottom: 1mm; }
-  .notes { font-size: 9.5pt; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; }
+  .notes { font-size: 9.5pt; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }  /* 긴 웹 주소가 종이를 넘으면 인쇄가 통째로 작아짐 */
   .notes:empty::before { content: '(노트 없음)'; color: #9AA4BA; }
   /* 배치: layout=3 (한 쪽에 3장 + 필기 줄) · layout=6 (한 쪽에 6장, 노트 없음) */
   .lines { height: 54mm; background: repeating-linear-gradient(#fff, #fff 8.5mm, #B8C0CC 8.5mm, #B8C0CC 8.8mm); }

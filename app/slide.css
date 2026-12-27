@@ -281,4 +281,6 @@ body.notes-view .nv { grid-template-rows: minmax(60px, auto) minmax(0, 1fr); }
 @keyframes a-marquee { to { transform: translateX(-50%); } }
 .fx-dock { transition: scale .22s cubic-bezier(.2,.8,.2,1), translate .22s cubic-bezier(.2,.8,.2,1); }
 .anim-scramble { animation-name: a-fade; animation-duration: .25s; }
+/* 인쇄 · PDF: 가운데를 파내는 가림(mask)이 PDF 에 담기지 않아 부채꼴 빛이 상자 전체를 덮음 → 같은 색의 멈춘 테두리로 */
+@media print { .fx-beam::after { background: none; -webkit-mask: none; mask: none; filter: none; animation: none; padding: 0; box-sizing: border-box; border: 3px solid var(--beam, #6EA8FF); } }
 @media (prefers-reduced-motion: reduce) { .fx-beam::after, .fx-shimmer, .mq-track { animation: none; } }
