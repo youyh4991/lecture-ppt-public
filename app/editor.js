@@ -4124,9 +4124,17 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const fits = () => inner.scrollHeight <= room() + 1 && inner.scrollWidth <= inner.clientWidth + 1;
     e.style = e.style || {};
     const cur = resolveTextStyle(e, theme()).fontSize, base = textDefaults(e.role, theme()).fontSize;
+    /* 글 안에서 따로 정한 크기(큰 제목 + 작은 설명)도 같은 비율로 함께 바꿈 — 상자 크기만 줄이면 그 글은 그대로 넘치고 나머지만 깨알이 됨 */
+    const own = Array.from(inner.querySelectorAll('[style*="font-size"]')).filter(x => /px$/.test(x.style.fontSize)).map(x => [x, parseFloat(x.style.fontSize)]);
+    const px = (v, size) => Math.max(8, Math.round(v * size / cur)), had = e.style.fontSize;
+    const put = (size) => { e.style.fontSize = size; applyTextNodeStyle(e, node, theme()); own.forEach(([x, v]) => { x.style.fontSize = px(v, size) + 'px'; }); };
+    put(8); if (!fits()) { if (had == null) delete e.style.fontSize; else e.style.fontSize = had; rerenderEl(e.id); toast('글이 너무 많아 글자를 줄여도 들어가지 않습니다. 상자를 키우거나 글을 나눠 주세요', 4500); return; }
     let lo = 8, hi = Math.max(cur, Math.round(base * 1.5)) + 1; // 넘치면 줄이고, 남으면 기본 크기의 1.5배까지만 키움
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; e.style.fontSize = mid; applyTextNodeStyle(e, node, theme()); if (fits()) lo = mid; else hi = mid; }
-    e.style.fontSize = lo; commit(); rerenderEl(e.id); renderProps(); toast(lo < cur ? `넘치는 글을 ${lo}px 로 줄였습니다` : lo > cur ? `상자에 맞춰 ${lo}px 로 키웠습니다` : '이미 상자에 잘 맞습니다');
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; put(mid); if (fits()) lo = mid; else hi = mid; }
+    e.style.fontSize = lo; if (own.length && lo !== cur) e.html = String(e.html).replace(/(font-size:\s*)(\d+(?:\.\d+)?)px/gi, (m, h, v) => h + px(+v, lo) + 'px');
+    commit(); rerenderEl(e.id); renderProps();
+    const least = Math.min.apply(null, [lo].concat(own.map(x => px(x[1], lo))));
+    toast((lo < cur ? `넘치는 글을 ${lo}px 로 줄였습니다` : lo > cur ? `상자에 맞춰 ${lo}px 로 키웠습니다` : '이미 상자에 잘 맞습니다') + (lo < cur && least < 24 ? ' · 뒷자리에서는 작을 수 있으니 상자를 키우거나 글을 줄이는 편이 좋습니다' : ''), 4000);
   }
 
   /* ---- 디자인 (테마 · 색 · 글꼴 · 장식 · 꼬리말) ---- */
@@ -4183,11 +4191,24 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (e.type === 'chart') return e.data || ''; if (e.type === 'math') return e.tex || ''; if (e.type === 'embed') return e.url || '';
     return stripHtml(e.html || '');
   }
+  /* 찾은 말이 굵게 · 색 때문에 여러 조각으로 나뉘어 있어도(화재 <b>예방</b>) 이어서 찾아 바꿈. 바꾼 말은 앞 조각의 모양을 따름.
+     줄바꿈 · 문단을 건너서는 잇지 않음 (다른 줄의 글이 합쳐지지 않게) */
   function replaceHtml(html, q, r, once) {
     const d = document.createElement('div'); d.innerHTML = html || ''; let n = 0;
-    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), once ? 'i' : 'gi');
-    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
-    for (const t of nodes) { if (once && n) break; const a = t.nodeValue.replace(re, () => { n++; return r; }); if (a !== t.nodeValue) t.nodeValue = a; }
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), once ? 'i' : 'gi');
+    const runs = [[]], cut = () => { if (runs[runs.length - 1].length) runs.push([]); };
+    const walk = (p) => { for (const c of p.childNodes) { if (c.nodeType === 3) runs[runs.length - 1].push(c); else if (c.nodeType === 1) { const block = /^(BR|P|DIV|LI|UL|OL|TABLE|TR|TD|TH|H[1-6]|SVG|IMG|HR|BLOCKQUOTE|PRE)$/i.test(c.tagName); if (block) cut(); walk(c); if (block) cut(); } } };
+    walk(d); const full = Array.from(d.querySelectorAll('b,strong,i,em,u,s,span,font,mark')).filter(x => x.textContent);
+    for (const run of runs) {
+      if (once && n) break;
+      const all = run.map(x => x.nodeValue).join(''), ms = once ? [re.exec(all)].filter(Boolean) : Array.from(all.matchAll(re));
+      for (const m of ms.reverse()) { // 뒤에서부터 바꿔야 앞의 자리가 밀리지 않음
+        let at = 0, first = true; const s = m.index, z = s + m[0].length; n++;
+        const spans = run.map(x => { const from = at; at += x.nodeValue.length; return [x, from, at]; });
+        for (const [x, from, to] of spans) { if (to <= s || from >= z) continue; const v = x.nodeValue; x.nodeValue = v.slice(0, Math.max(0, s - from)) + (first ? r : '') + v.slice(Math.min(v.length, z - from)); first = false; }
+      }
+    }
+    if (n) full.forEach(x => { if (!x.textContent && !x.querySelector('img,svg')) x.remove(); }); // 이번에 글이 빠져 빈 껍데기만 남은 꾸밈 (원래 비어 있던 색 막대 등은 그대로)
     return { html: d.innerHTML, n };
   }
   function replaceInElement(e, q, r, once) {
@@ -4205,7 +4226,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       <div class="frow"><input id="fr" type="text" placeholder="바꿀 내용"><button class="btn sm" id="fone">바꾸기</button><button class="btn sm" id="fall">모두 바꾸기</button></div>`;
     main.appendChild(findEl);
     const q = findEl.querySelector('#fq'), r = findEl.querySelector('#fr'), cnt = findEl.querySelector('#fcount');
-    const hits = () => { const s = q.value.trim().toLowerCase(); if (!s) return []; const out = []; S.deck.slides.forEach((sl, si) => sl.elements.forEach(e => { if (elementText(e).toLowerCase().includes(s)) out.push({ si, id: e.id }); })); return out; };
+    const hits = () => { const flat = (x) => x.toLowerCase().replace(/\s+/g, ' '), s = flat(q.value.trim()); if (!s) return []; const out = []; S.deck.slides.forEach((sl, si) => sl.elements.forEach(e => { if (flat(elementText(e)).includes(s)) out.push({ si, id: e.id }); })); return out; };
     const upd = () => { const h = hits(); cnt.textContent = q.value ? (h.length ? `${h.length}곳` : '없음') : ''; return h; };
     const go = (d) => {
       const h = upd(); if (!h.length) return; findPos = (findPos + d + h.length) % h.length; const t = h[findPos];
@@ -4219,7 +4240,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     };
     const all = () => {
       let n = 0; S.deck.slides.forEach(sl => sl.elements.forEach(e => { n += replaceInElement(e, q.value.trim(), r.value, false); }));
-      if (n) { commit({ all: true }); renderStage(); renderProps(); } toast(n ? `${n}곳을 바꿨습니다` : '바꿀 내용이 없습니다'); findPos = -1; upd();
+      if (n) { commit({ all: true }); renderStage(); renderProps(); } findPos = -1; const left = upd().length, same = r.value.toLowerCase().includes(q.value.trim().toLowerCase());
+      toast(n ? `${n}곳을 바꿨습니다` + (left && !same ? ` · 줄이 나뉘어 있거나 차트 · 수식 · 주소에 든 ${left}곳은 그대로입니다` : '') : left ? `찾은 ${left}곳은 줄이 나뉘어 있거나 차트 · 수식 · 주소에 들어 있어 바꾸지 못했습니다. 눌러서 직접 고쳐 주세요` : '바꿀 내용이 없습니다', 4000);
     };
     const close = () => { findEl.remove(); findEl = null; $('btnFind').classList.remove('active'); };
     $('btnFind').classList.add('active');
