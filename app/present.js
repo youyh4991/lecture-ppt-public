@@ -803,7 +803,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     /* 눌러 쓰는 화면(타이머 · 수업 도구 등)이 장을 넓게 덮으면 그 위에서는 장이 넘어가지 않으므로, 양옆에 작은 넘김 단추를 띄움 */
     const nav = document.createElement('div'); nav.className = 'pf-nav'; nav.hidden = true; nav.innerHTML = '<button data-v="-1" aria-label="이전 장">◀</button><button data-v="1" aria-label="다음 장">▶</button>'; document.body.appendChild(nav);
     nav.addEventListener('click', (ev) => { ev.stopPropagation(); const b = ev.target.closest('[data-v]'); if (!b) return; tapBlock = Date.now(); if (b.dataset.v === '1') next(); else prev(); });
-    const navCheck = () => { const sl = deck.slides[st.idx] || {}; nav.hidden = !(sl.elements || []).some((e) => e.type === 'embed' && !e.hide && !/fx\/(ecg-monitor\.html(?![^"]*ctl=1)|scene3d|particle-|photo-fx)/.test(e.url || '') && parseEmbed(e.url).kind === 'web' && e.w * e.h > SLIDE_W * SLIDE_H * 0.15); };
+    const navCheck = () => { const sl = deck.slides[st.idx] || {}; nav.hidden = !(sl.elements || []).some((e) => e.type === 'embed' && !e.hide && !/fx\/(ecg-monitor\.html(?![^"]*ctl=1)|scene3d|particle-|photo-fx|cinema)/.test(e.url || '') && parseEmbed(e.url).kind === 'web' && e.w * e.h > SLIDE_W * SLIDE_H * 0.15); };
     phoneTick = () => { if (st.idx === lastIdx) return; lastIdx = st.idx; slideAt = Date.now(); if (st.zoom > 1) setZoom(1); if (!strip.hidden) fillStrip(); navCheck(); };
 
     /* ---- 세로 보기: 가로로 돌아가지 않은 휴대폰(아이폰 등)은 위에 슬라이드, 아래에 노트 ---- */

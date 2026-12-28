@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="Pretendard Variable, Pretendard, Malgun Gothic, sans-serif">
+<rect width="1600" height="900" fill="#101A2C"/>
+<g stroke="#1C2A44" stroke-width="1"><path d="M0 100H1600M0 200H1600M0 300H1600M0 400H1600M0 500H1600M0 600H1600M0 700H1600M0 800H1600M100 0V900M200 0V900M300 0V900M400 0V900M500 0V900M600 0V900M700 0V900M800 0V900M900 0V900M1000 0V900M1100 0V900M1200 0V900M1300 0V900M1400 0V900M1500 0V900"/></g>
+<path d="M280 120H1320V330H1500V570H1320V780H280V570H100V330H280Z" fill="#17243B"/>
+<g fill="none" stroke="#DCE6F7" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M280 120H1320V330H1500V570H1320V780H280V570H100V330H280Z"/>
+<path d="M800 120V400M800 500V780M280 330V400H470M570 400H1030M1130 400H1320V330M280 570V500H470M570 500H1030M1130 500H1320V570"/></g>
+<g stroke="#7C90B4" stroke-width="4"><path d="M125 350V550M150 350V550M175 350V550M200 350V550M225 350V550M1475 350V550M1450 350V550M1425 350V550M1400 350V550M1375 350V550"/></g>
+<g fill="none" stroke="#7C90B4" stroke-width="3" stroke-dasharray="8 7"><path d="M470 400V310A90 90 0 0 1 560 400M1030 400V310A90 90 0 0 1 1120 400M470 500V590A90 90 0 0 0 560 500M1030 500V590A90 90 0 0 0 1120 500"/></g>
+<g fill="#C9D6EE" font-size="34" font-weight="700" text-anchor="middle"><text x="650" y="180">사무실 1</text><text x="1210" y="180">사무실 2</text><text x="660" y="740">회의실</text><text x="1210" y="740">창고</text><text x="800" y="462" fill="#8FA3C6" font-size="28">복도</text><text x="178" y="620" font-size="30">왼쪽 계단</text><text x="1425" y="620" font-size="30">오른쪽 계단</text></g>
+<text x="40" y="60" fill="#8FA3C6" font-size="28" font-weight="600">예시 도면 (실제 건물 아님)</text>
+</svg>

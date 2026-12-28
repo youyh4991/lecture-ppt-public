@@ -235,6 +235,8 @@ body.hide-cursor .pf-cd { cursor: none; }
 .ed-top .savestate.pf-just { color: var(--ui-ok-fg); }
 @media (prefers-reduced-motion: reduce) { .ed .thumb, .ed .thumb:active, .ed .thumb.pf-lift { transition: none; transform: none; } #btnSave.pf-saved .ico { animation: none; } }
 
+/* 시네마틱 모션: 누를 것이 없으므로 마우스 · 손가락을 통과시켜, 화면을 덮어도 그대로 다음으로 넘어가게 함 */
+body.present .el-embed iframe[src*="fx/cinema"], body.present .el-embed iframe.fx-cinema { pointer-events: none; }
 /* 휴대폰 발표: 꾸밈용 효과 화면(누를 것이 없는 것)은 손가락을 그냥 통과시켜, 그 위에서도 세 구역 누르기와 쓸기가 되게 함.
    누르는 단추가 있는 화면(타이머 · 번호 뽑기 · 박자 연습)은 그대로 둠 */
 @media (pointer: coarse) {

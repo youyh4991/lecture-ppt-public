@@ -2280,6 +2280,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
           <button class="btn sm" data-act="imgFx" data-v="water" title="방수 장면 사진: 물줄기 · 물방울 · 수증기">물줄기</button>
           <button class="btn sm" data-act="imgFx" data-v="focus" title="사진의 한 부분으로 다가가 테두리와 설명을 붙입니다 (기사 캡처 · 현장 사진)">집중 (다가가기)</button>
           <button class="btn sm" data-act="imgFx" data-v="compare" title="이 사진과 다른 사진을 겹쳐 놓고 손잡이를 밀어 비교합니다 (전 · 후)">비교 밀기</button>
+          <button class="btn sm" data-act="imgFx" data-v="opening" title="검은 띠가 닫히고 사진이 천천히 다가오며 제목이 떠오릅니다 (표지에)">영화 오프닝</button>
+          <button class="btn sm" data-act="imgFx" data-v="light" title="어두운 화면에서 마우스 · 손가락이 가는 곳만 밝아집니다">손전등</button>
+          <button class="btn sm" data-act="imgFx" data-v="lens" title="둥근 렌즈 안에만 다른 사진이 보입니다">투시 렌즈</button>
+          <button class="btn sm" data-act="imgFx" data-v="route" title="도면 · 항공 사진 위에 길이 차례로 그려집니다">동선 그리기</button>
           <button class="btn sm" data-act="imgFx" data-v="off" style="grid-column:1/-1">움직임 빼기</button>
         </div>
         ${hint(curSlide().elements.some(x => x.fxOf === e.id) ? '이 사진에는 움직임이 들어 있습니다. [미리보기]로 확인하세요.' : '사진 위에 움직임을 얹습니다. 편집 화면에서는 멈춰 보이고, 발표 화면에서 움직입니다.')}
@@ -2586,6 +2590,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     ['fx/class.html?tool=switch&sec=120', '2분 교대 타이머', 0], ['fx/class.html?tool=aed', '자동심장충격기 순서 맞추기', 0], ['fx/class.html?tool=check', '실습 평가표', 0], ['fx/class.html?tool=case', '상황 훈련 (고르기)', 0], ['fx/timer.html?sec=30&label=30초 안에 답하기', '문제 타이머 (30초)', 0], ['fx/ecg-monitor.html?ctl=1&bpm=72', '심전도 리듬 바꿔 보기', 0],
     ['fx/compare.html?a=assets/fire/fire-10-blocked-exit.jpg&b=assets/fire/fire-05-evacuation.jpg&la=전&lb=후&auto=1', '사진 비교 밀기 (전 · 후)', 0], ['fx/focus.html?img=assets/fire/fire-05-evacuation.jpg&spots=0.3,0.3,0.4,0.35,설명을 적으세요', '사진 · 기사 집중 (다가가기)', 0], ['fx/focus.html?img=assets/fire/fire-05-evacuation.jpg&pins=0.3,0.4,첫째|0.7,0.6,둘째', '사진에 번호 핀 찍기', 0],
     ['fx/bento.html?img=assets/fire/fire-02-extinguisher.jpg|assets/fire/fire-05-evacuation.jpg|assets/fire/fire-07-joint-drill.jpg|assets/fire/fire-09-assembly.jpg&cap=장면 하나|장면 둘|장면 셋|장면 넷', '사진 모음판 (여러 장 한 화면)', 0], ['fx/timeline.html?title=사고 경과&items=00:00::화재 발생|00:01::신고 · 전파|!00:10::초기대응 · 대피', '사고 경과 띠 (시간 순서)', 0],
+    ['fx/cinema.html?mode=opening&img=assets/fx-fireground.jpg&title=제목을 적으세요&sub=작은 글', '영화 오프닝 (제목이 떠오름)', 0], ['fx/cinema.html?mode=depth&img=assets/fx-depth-back.jpg&b=assets/fx-depth-front.webp', '입체 사진 (앞뒤가 다르게 움직임)', 0],
+    ['fx/cinema.html?mode=camera&img=assets/jobs/p-rescue.jpg&stops=0.5,0.5,1.05,훈련탑 전체|0.79,0.32,2,로프로 내려오는 대원', '카메라 이동 (전경 → 접근 → 핵심)', 0], ['fx/cinema.html?mode=rack&img=assets/jobs/p-instructor.jpg&b=assets/fx-rack-front.webp', '초점 이동 (앞 → 뒤)', 0],
+    ['fx/lens.html?mode=light&img=assets/fire/fx/flash-exit.jpg&gain=2.4&size=0.55&finds=0.674,0.52,쌓인 상자', '손전등 (비춘 곳만 보임)', 0], ['fx/lens.html?mode=lens&img=assets/fx-fireground.jpg&look=thermal&la=열화상 느낌', '투시 렌즈 (다른 모습 비춰 보기)', 0],
+    ['fx/route.html?img=assets/ui/art/plan-demo.svg&marks=0.6,0.27,화점&paths=green:대피로:0.26,0.27 0.325,0.35 0.325,0.5 0.12,0.5|orange:소방대 진입로 (예시):0.88,0.5 0.675,0.5 0.675,0.35 0.64,0.31', '동선 그리기 (도면 위 길)', 0],
     ['fx/realtime.html?sec=60', '체감 시계 (실제 시간 그대로)', 0], ['fx/evac.html?n=60', '대피 모의 (유도 없음 · 있음)', 0], ['fx/clip.html?src=assets/영상.mp4&marks=0:10:여기서 멈춰 설명', '영상 멈춤 지점 (구간마다 멈춤)', 0],
     ['fx/class.html?tool=aed&title=훈련 상황카드, 순서대로 누르세요&steps=화재발생|화재확대|폭발사고|소방대 도착|언론사 방문|완전진화', '훈련 상황카드 순서 맞추기', 0], ['fx/timer.html?min=5&warn=60&label=조별 토의', '타이머 (끝나기 1분 전 알림)', 0],
     ['fx/ecg-monitor.html?bpm=72', '심전도 배경 (정상)', 1], ['fx/ecg-monitor.html?vf=1', '심전도 배경 (심실세동)', 1], ['fx/ecg-monitor.html?flat=1', '심전도 배경 (무수축)', 1], ['fx/particle-tree.html?x=0.7', '빛 알갱이 나무 배경', 1]];
@@ -2639,16 +2647,20 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   function noteMinutes() { let m = 0, n = 0, s = 0; for (const sl of S.deck.slides) { if (sl.hidden) continue; const k = /(\d+(?:\.\d+)?)\s*(분|초)/.exec(String(sl.notes || '').slice(0, 30)); if (k) { const v = k[2] === '초' ? +k[1] / 60 : +k[1]; m += v; if (!sl.skipShort) s += v; n++; } } return { m: Math.round(m * 10) / 10, n, s: Math.round(s * 10) / 10 }; }
   function netSlides() { const out = []; S.deck.slides.forEach((sl, i) => { if (!sl.hidden && sl.elements.some(e => e.type === 'embed' && /^https?:/i.test(e.url || ''))) out.push(i + 1); }); return out; } // ⏱ 2분 · ⏱ 30초
   /* 수업 도구 · 타이머 · 번호 뽑기: 주소 속의 글자(제목 · 보기 · 시간)를 입력칸으로 고침 */
-  const FX_LABEL = { title: '제목', at: '시작 시각 (14:00)', q: '질문', opts: '보기 ( | 로 나눔)', teams: '조 이름 ( | 로 나눔)', sec: '시간 (초)', items: '항목 ( | 로 나눔)', class: '반 이름', s: '상황 (상황::*맞는 선택=>결과::틀린 선택=>결과)', sound: '소리 (beep · tick · off)', vol: '음량 (0~2)', steps: '순서 ( | 로 나눔)', min: '시간 (분)', label: '제목', n: '인원', bpm: '분당 횟수', ratio: '압박 대 호흡 (30 또는 15)', warn: '끝나기 전 알림 (초)', a: '왼쪽 사진', b: '오른쪽 사진', la: '왼쪽 이름', lb: '오른쪽 이름', img: '사진 (여러 장은 | 로 나눔)', spots: '집중할 자리 (x,y,너비,높이,설명 | …)', pins: '번호 핀 (x,y,설명 | …)', cap: '사진 설명 ( | 로 나눔)', src: '영상 파일', yt: 'YouTube 영상 번호', marks: '멈출 곳 (분:초:설명 | …)', from: '시작 숫자', to: '끝 숫자', end: '끝났을 때 글', auto: '스스로 넘김 (초)' };
-  const FX_PAGE = { compare: ['a', 'b', 'la', 'lb'], focus: ['img'], bento: ['img', 'cap'], timeline: ['title', 'items'], realtime: ['sec', 'end'], evac: ['n', 'la', 'lb'], clip: ['marks', 'title'], timer: ['label', 'warn'] };
+  const FX_LABEL = { title: '제목', at: '시작 시각 (14:00)', q: '질문', opts: '보기 ( | 로 나눔)', teams: '조 이름 ( | 로 나눔)', sec: '시간 (초)', items: '항목 ( | 로 나눔)', class: '반 이름', s: '상황 (상황::*맞는 선택=>결과::틀린 선택=>결과)', sound: '소리 (beep · tick · off)', vol: '음량 (0~2)', steps: '순서 ( | 로 나눔)', min: '시간 (분)', label: '제목', n: '인원', bpm: '분당 횟수', ratio: '압박 대 호흡 (30 또는 15)', warn: '끝나기 전 알림 (초)', a: '왼쪽 사진', b: '오른쪽 사진', la: '왼쪽 이름', lb: '오른쪽 이름', img: '사진 (여러 장은 | 로 나눔)', spots: '집중할 자리 (x,y,너비,높이,설명 | …)', pins: '번호 핀 (x,y,설명 | …)', cap: '사진 설명 ( | 로 나눔)', src: '영상 파일', yt: 'YouTube 영상 번호', marks: '멈출 곳 (분:초:설명 | …)', from: '시작 숫자', to: '끝 숫자', end: '끝났을 때 글', auto: '스스로 넘김 (초)', sub: '작은 글', stops: '카메라 자리 (x,y,배율,설명 | …)', hold: '머무는 시간 (초)', finds: '찾을 것 (x,y,설명 | …)', size: '둥근 크기 (0.1~1.2)', gain: '비춘 곳 밝기 (0.3~4)', amt: '움직임 세기 (0.2~3)', paths: '동선 (색:설명:x,y x,y … | …)' };
+  const FX_PAGE = { compare: ['a', 'b', 'la', 'lb'], focus: ['img'], bento: ['img', 'cap'], timeline: ['title', 'items'], realtime: ['sec', 'end'], evac: ['n', 'la', 'lb'], clip: ['marks', 'title'], cinema: ['img'], lens: ['img', 'size'], route: ['img', 'paths', 'marks'], timer: ['label', 'warn'] };
   const FX_DEFAULT = { standby: ['title', 'at'], poll: ['q', 'opts'], score: ['q', 'teams'], switch: ['sec'], aed: ['title', 'steps'], check: ['title', 'items'], roster: ['class'], case: ['s'] };
   function fxFields(e) {
-    const m = /^(fx\/(class|timer|picker|cpr-metronome|compare|focus|bento|timeline|realtime|evac|clip)\.html)(?:\?(.*))?$/.exec(e.url || ''); if (!m) return '';
+    const m = /^(fx\/(class|timer|picker|cpr-metronome|compare|focus|bento|timeline|realtime|evac|clip|cinema|lens|route)\.html)(?:\?(.*))?$/.exec(e.url || ''); if (!m) return '';
     const q = new URLSearchParams(m[3] || ''), keys = new Set([...q.keys()].filter(k => FX_LABEL[k]));
     for (const k of (FX_DEFAULT[q.get('tool')] || FX_PAGE[m[2]] || [])) keys.add(k);
+    const md = q.get('mode'), label = Object.assign({}, FX_LABEL); // 같은 이름의 칸이라도 효과마다 뜻이 다름
+    if (m[2] === 'cinema') { for (const k of ({ opening: ['title', 'sub'], depth: ['b', 'amt'], camera: ['stops', 'hold'], rack: ['b', 'la', 'lb', 'hold'] })[md] || []) keys.add(k); label.b = '앞사람 그림 (배경을 지운 것)'; label.la = '앞 이름'; label.lb = '뒤 이름'; }
+    if (m[2] === 'lens') { for (const k of md === 'lens' ? ['b', 'la'] : ['finds', 'gain']) keys.add(k); label.b = '렌즈 안에 보일 사진'; label.la = '렌즈 이름'; }
+    if (m[2] === 'route') label.marks = '표시 (x,y,글 | …)';
     if (!keys.size) return '';
-    const tip = m[2] === 'focus' ? ' · 자리 숫자는 주소 끝에 &edit=1 을 붙여 [미리보기] 에서 사진 위를 끌면 나옵니다' : m[2] === 'clip' ? ' · 멈출 곳은 주소 끝에 &edit=1 을 붙이고 영상을 보며 M 을 누르면 나옵니다' : '';
-    return [...keys].map(k => row(FX_LABEL[k], `<input type="text" data-fxk="${k}" value="${esc(q.get(k) || '')}">`)).join('') + hint('여기서 고치면 주소가 함께 바뀝니다. 비워 두면 기본값을 씁니다.' + tip);
+    const tip = m[2] === 'focus' ? ' · 자리 숫자는 주소 끝에 &edit=1 을 붙여 [미리보기] 에서 사진 위를 끌면 나옵니다' : m[2] === 'route' ? ' · 동선 숫자는 주소 끝에 &edit=1 을 붙여 [미리보기] 에서 도면 위를 차례로 누르면 나옵니다' : m[2] === 'clip' ? ' · 멈출 곳은 주소 끝에 &edit=1 을 붙이고 영상을 보며 M 을 누르면 나옵니다' : '';
+    return [...keys].map(k => row(label[k], `<input type="text" data-fxk="${k}" value="${esc(q.get(k) || '')}">`)).join('') + hint('여기서 고치면 주소가 함께 바뀝니다. 비워 두면 기본값을 씁니다.' + tip);
   }
   props.addEventListener('change', (ev) => {
     const t = ev.target; if (!t || !t.dataset || !t.dataset.fxk) return; const e = elById(S.sel[0]); if (!e || e.type !== 'embed') return;
@@ -2828,10 +2840,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         for (let i = els.length - 1; i >= 0; i--) if (els[i].fxOf === e.id) els.splice(i, 1);
         if (v && v !== 'off') {
           if (!e.src || /^(data:|blob:|https?:)/i.test(e.src)) { commit(); renderStage(); renderProps(); toast('저장된 사진에만 넣을 수 있습니다. 먼저 [저장] 을 누른 뒤 다시 해 보세요', 5000); break; }
-          const img = encodeURIComponent(e.src), url = v === 'particle' ? 'fx/particle-image.html?img=' + img : v === 'focus' ? 'fx/focus.html?img=' + img + '&spots=0.3,0.3,0.4,0.35,' + encodeURIComponent('설명을 적으세요') : v === 'compare' ? 'fx/compare.html?a=' + img + '&b=' + img + '&la=' + encodeURIComponent('전') + '&lb=' + encodeURIComponent('후') + '&auto=1' : 'fx/photo-fx.html?mode=' + v + '&img=' + img;
+          const img = encodeURIComponent(e.src), url = v === 'particle' ? 'fx/particle-image.html?img=' + img : v === 'focus' ? 'fx/focus.html?img=' + img + '&spots=0.3,0.3,0.4,0.35,' + encodeURIComponent('설명을 적으세요') : v === 'compare' ? 'fx/compare.html?a=' + img + '&b=' + img + '&la=' + encodeURIComponent('전') + '&lb=' + encodeURIComponent('후') + '&auto=1' : v === 'opening' ? 'fx/cinema.html?mode=opening&img=' + img + '&title=' + encodeURIComponent('제목을 적으세요') : v === 'light' ? 'fx/lens.html?mode=light&img=' + img : v === 'lens' ? 'fx/lens.html?mode=lens&img=' + img + '&look=thermal&la=' + encodeURIComponent('열화상 느낌') : v === 'route' ? 'fx/route.html?img=' + img + '&fit=cover&paths=' + encodeURIComponent('orange:설명:0.2,0.7 0.5,0.7 0.5,0.3') : 'fx/photo-fx.html?mode=' + v + '&img=' + img;
           els.splice(els.indexOf(e) + 1, 0, { id: uid(), step: e.step || 0, anim: 'fade', rotate: 0, opacity: 1, type: 'embed', x: e.x, y: e.y, w: e.w, h: e.h, url, radius: e.radius || 0, autoplay: true, shadow: false, po: true, enter: true, dur: 1, fxOf: e.id });
         }
-        commit(); renderStage(); renderProps(); toast(v === 'off' ? '움직임을 뺐습니다' : v === 'focus' ? '사진 위의 덮개를 고르면 속성 창에서 집중할 자리와 설명을 고칠 수 있습니다' : v === 'compare' ? '사진 위의 덮개를 고르고 속성 창의 「오른쪽 사진」에 비교할 사진 주소를 적으세요' : '발표 화면에서 사진이 움직입니다 — [미리보기] 로 확인하세요', 4500);
+        commit(); renderStage(); renderProps(); toast(v === 'off' ? '움직임을 뺐습니다' : v === 'focus' ? '사진 위의 덮개를 고르면 속성 창에서 집중할 자리와 설명을 고칠 수 있습니다' : v === 'compare' ? '사진 위의 덮개를 고르고 속성 창의 「오른쪽 사진」에 비교할 사진 주소를 적으세요' : /^(opening|light|lens|route)$/.test(v) ? '사진 위의 덮개를 고르면 속성 창에서 글 · 자리 · 사진을 고칠 수 있습니다' : '발표 화면에서 사진이 움직입니다 — [미리보기] 로 확인하세요', 4500);
       } break;
       case 'insertHub': openInsertHub(); break;
       case 'deckTools': openDeckTools(); break;

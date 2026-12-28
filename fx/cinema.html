@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시네마틱 모션</title>
+<style>
+  /* 사진 한 장을 영화 장면처럼 움직입니다. 누를 것이 없는 화면이라 발표 화면에서는 눌러도 그대로 다음으로 넘어갑니다.
+     주소 옵션: ?mode=
+       opening  영화 오프닝: 검은 띠가 닫히고 사진이 천천히 다가오며 제목이 떠오름   &title=제목 &sub=작은 글
+       depth    입체 사진: 앞사람(b)과 뒤 배경(img)이 다른 속도로 움직임   &b=배경을 지운 앞사람 그림(webp · png, img 와 같은 크기) &amt=1(세기)
+       camera   카메라 이동: 전경 → 접근 → 핵심을 끊김 없이   &stops=x,y,배율,설명|x,y,배율,설명 (x,y 는 0~1) &hold=3(머무는 초) &loop=1
+       rack     초점 이동: 앞(b)이 선명하다가 뒤(img)로 초점이 옮겨 감   &b=배경을 지운 앞사람 그림 &hold=3 &loop=1 &la=앞 이름 &lb=뒤 이름
+     함께: &img=assets/사진.jpg &bars=0(검은 띠 없이) &still=1(멈춘 한 장면) */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060A; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+  #stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+  .ly { position: absolute; background: center/100% 100% no-repeat; will-change: transform, opacity; }
+  .bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; z-index: 5; }
+  #t { top: 0; transform: translateY(-101%); } #u { bottom: 0; transform: translateY(101%); }
+  #black { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 4; pointer-events: none; }
+  #shade { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(5, 6, 10, .62), rgba(5, 6, 10, .28) 55%, rgba(5, 6, 10, .7)); }
+  #ttl { position: absolute; left: 6vw; right: 6vw; top: 50%; transform: translateY(-50%); text-align: center; z-index: 6; text-shadow: 0 .6vmin 3vmin rgba(0, 0, 0, .7); word-break: keep-all; }
+  #ttl b { display: block; font-size: 11vmin; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+  #ttl i { display: block; width: 0; height: .5vmin; margin: 3vmin auto; background: #FF6A2B; }
+  #ttl span { display: block; font-size: 4.2vmin; font-weight: 600; color: #F1E6DF; }
+  #cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; box-sizing: border-box; min-height: 11vh; padding: 1.6vmin 4vmin; display: flex; align-items: center; justify-content: center; font-size: 5vmin; line-height: 1.25; font-weight: 800; opacity: 0; transition: opacity .5s; text-align: center; word-break: keep-all; background: #000; }
+  #cap.on { opacity: 1; }
+  .tag { position: absolute; top: 4vmin; left: 4vmin; z-index: 6; padding: 1.1vmin 2.6vmin; border-radius: 99vmin; font-size: 4vmin; font-weight: 800; background: rgba(8, 10, 16, .72); opacity: 0; }
+  .fr { position: absolute; border: .45vmin solid #FFD23F; border-radius: .8vmin; } .fr b { position: absolute; left: -.45vmin; top: -.45vmin; background: #FFD23F; color: #10131A; font-size: 4vmin; line-height: 1; padding: 1.2vmin 1.8vmin; }
+</style>
+</head>
+<body>
+<div id="stage"></div><div id="shade"></div><div id="black"></div>
+<div class="bar" id="t"></div><div class="bar" id="u"></div>
+<div id="ttl"></div><div id="cap"></div><div class="tag" id="la"></div><div class="tag" id="lb"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var mode = q.get('mode') || 'opening', still = q.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches, bars = q.get('bars') !== '0';
+  var src = q.get('img') || 'assets/ui/list-bg.webp', near = q.get('b'), im = new Image(), st = $('stage'), layers = [], R = {}, fit = null;
+  function el(cls, parent) { var d = document.createElement('div'); d.className = cls; (parent || st).appendChild(d); return d; }
+  function layer(s, css) { var d = el('ly'); d.style.backgroundImage = 'url("' + url(s) + '")'; if (css) d.style.cssText += css; layers.push(d); return d; }
+  /* 사진은 화면을 꽉 채우고(cover), 겹치는 그림은 같은 자리에 놓임 */
+  function layout() {
+    var W = innerWidth, H = innerHeight, k = Math.max(W / im.width, H / im.height);
+    R = { w: im.width * k, h: im.height * k }; R.x = (W - R.w) / 2; R.y = (H - R.h) / 2;
+    layers.forEach(function (d) { d.style.left = R.x + 'px'; d.style.top = R.y + 'px'; d.style.width = R.w + 'px'; d.style.height = R.h + 'px'; });
+    if (fit) fit();
+  }
+  function an(d, frames, sec, o) { o = o || {}; return d.animate(frames, { duration: sec * 1000, delay: (o.delay || 0) * 1000, easing: o.ease || 'cubic-bezier(.2,.7,.2,1)', fill: 'both', iterations: o.n || 1, direction: o.dir || 'normal' }); }
+  function showBars() { if (!bars) return; if (still) { $('t').style.transform = $('u').style.transform = 'none'; return; } an($('t'), [{ transform: 'translateY(-101%)' }, { transform: 'none' }], 1.6, { delay: .3 }); an($('u'), [{ transform: 'translateY(101%)' }, { transform: 'none' }], 1.6, { delay: .3 }); }
+
+  var MODES = {
+    opening: function () {
+      var a = layer(src), T = $('ttl'), b = document.createElement('b'), i = document.createElement('i'), s = document.createElement('span');
+      b.textContent = q.get('title') || ''; s.textContent = q.get('sub') || ''; if (b.textContent) { T.appendChild(b); T.appendChild(i); } if (s.textContent) T.appendChild(s);
+      showBars();
+      if (still) { $('shade').style.opacity = b.textContent ? 1 : 0; i.style.width = '16vmin'; return; }
+      an($('black'), [{ opacity: 1 }, { opacity: 0 }], 2, { ease: 'ease-out' });
+      an(a, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }], 24, { ease: 'cubic-bezier(.25,.4,.5,1)' });
+      if (b.textContent) an($('shade'), [{ opacity: 0 }, { opacity: 1 }], 1.6, { delay: 1.2 });
+      an(b, [{ opacity: 0, transform: 'scale(1.12)', letterSpacing: '.14em', filter: 'blur(10px)' }, { opacity: 1, transform: 'none', letterSpacing: '-.02em', filter: 'blur(0)' }], 2, { delay: 1.5 });
+      an(i, [{ width: 0 }, { width: '16vmin' }], 1, { delay: 2.8 });
+      an(s, [{ opacity: 0, transform: 'translateY(2vmin)' }, { opacity: 1, transform: 'none' }], 1, { delay: 3.1 });
+    },
+    depth: function () {
+      var m = Math.min(3, Math.max(.2, +(q.get('amt') || 1))), a = layer(src), b = near ? layer(near) : null;
+      if (still) return;
+      /* 뒤는 왼쪽, 앞은 오른쪽으로 조금씩. 앞사람은 발밑을 기준으로 아주 천천히 다가옴 */
+      var z = 1.03 + .025 * m;
+      an(a, [{ transform: 'translateX(' + (1.1 * m) + '%) scale(' + z + ')' }, { transform: 'translateX(' + (-1.1 * m) + '%) scale(' + z + ')' }], 9, { ease: 'ease-in-out', n: Infinity, dir: 'alternate' });
+      if (b) { b.style.transformOrigin = '50% 100%'; an(b, [{ transform: 'translateX(' + (-1.3 * m) + '%) scale(' + z + ')' }, { transform: 'translateX(' + (1.3 * m) + '%) scale(' + (z + .03 * m) + ')' }], 9, { ease: 'ease-in-out', n: Infinity, dir: 'alternate' }); }
+    },
+    camera: function () {
+      layer(src); if (!still) showBars();
+      var stops = (q.get('stops') || '').split('|').filter(Boolean).map(function (x) { var p = x.split(','); return { x: +p[0], y: +p[1], z: Math.min(4, Math.max(1, +p[2] || 1)), t: p.slice(3).join(',') }; }).filter(function (o) { return isFinite(o.x) && isFinite(o.y); });
+      if (!stops.length) stops = [{ x: .5, y: .5, z: 1.2, t: '' }];
+      var W, H, cap = $('cap'), hold = +(q.get('hold') || 3), go = 2.8, wide = { x: .5, y: .5, z: 1, t: '' }, cur = wide;
+      function put(o) {
+        cur = o; W = innerWidth; H = innerHeight; /* 사진 밖(빈 곳)이 보이지 않게 가장자리에서 멈춤 */
+        var tx = W / 2 - (R.x + o.x * R.w) * o.z, ty = H / 2 - (R.y + o.y * R.h) * o.z;
+        tx = Math.min(-R.x * o.z, Math.max(W - (R.x + R.w) * o.z, tx)); ty = Math.min(-R.y * o.z, Math.max(H - (R.y + R.h) * o.z, ty));
+        st.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + o.z + ')';
+      }
+      function say(s) { cap.classList.toggle('on', !!s); if (s) cap.textContent = s; }
+      if (still) { fit = function () { st.querySelectorAll('.fr').forEach(function (n) { n.remove(); }); stops.forEach(function (o, i) { if (o.z < 1.15) return; var w = innerWidth / o.z, h = innerHeight / o.z, d = el('fr'), n = document.createElement('b'); d.style.cssText = 'left:' + Math.max(8, Math.min(innerWidth - w - 8, R.x + o.x * R.w - w / 2)) + 'px;top:' + Math.max(8, Math.min(innerHeight - h - 8, R.y + o.y * R.h - h / 2)) + 'px;width:' + w + 'px;height:' + h + 'px'; n.textContent = i + 1; d.appendChild(n); }); }; return; }
+      fit = function () { put(cur); };
+      var i = 0, from = wide, t0 = performance.now() + 1500, said = false, ease = function (x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+      (function step(now) {
+        var t = (now - t0) / 1000, to = stops[i];
+        if (t >= 0) {
+          var k = ease(Math.min(1, t / go)); if (t < .3 && said) { say(''); said = false; }
+          if (t <= go + .1) put({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, z: from.z * Math.pow(to.z / from.z, k) });
+          if (t > go * .7 && !said) { say(to.t); said = true; }
+          if (t > go + hold) { if (i === stops.length - 1 && q.get('loop') !== '1') return; from = to; i = (i + 1) % stops.length; t0 = now; }
+        }
+        requestAnimationFrame(step);
+      })(performance.now());
+    },
+    rack: function () {
+      /* 흐린 사본을 미리 만들어 두고 투명도만 바꿈 (흐림 정도를 매번 다시 계산하지 않아 태블릿에서도 가벼움) */
+      var soft = 'filter:blur(1.3vmin);transform:scale(1.03);', back = layer(src), backB = layer(src, soft), fr = near ? layer(near) : null, frB = near ? layer(near, 'filter:blur(1.3vmin);') : null;
+      $('la').textContent = q.get('la') || ''; $('lb').textContent = q.get('lb') || '';
+      if (!near) { if (still) backB.style.opacity = 0; else an(backB, [{ opacity: 1 }, { opacity: 0 }], 1.8, { delay: 1.2, ease: 'ease-in-out' }); return; }
+      if (still) { backB.style.opacity = 0; fr.style.opacity = 0; return; }
+      frB.style.opacity = 0; if (q.get('la')) $('la').style.opacity = 1;
+      var far = false, hold = +(q.get('hold') || 3);
+      function to(x) {
+        far = x; var o = { ease: 'ease-in-out' }, f = function (d, a, b) { an(d, [{ opacity: a }, { opacity: b }], 1.5, o); };
+        /* 선명한 그림은 흐린 그림이 다 덮인 뒤에 빠져야 뒤가 비치지 않음 */
+        f(backB, x ? 1 : 0, x ? 0 : 1);
+        if (x) { f(frB, 0, 1); an(fr, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], 1.5, o); } else { an(fr, [{ opacity: 0 }, { opacity: 1 }], 1.5, o); an(frB, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], 1.5, o); }
+        if (q.get('la')) f($('la'), x ? 1 : 0, x ? 0 : 1); if (q.get('lb')) f($('lb'), x ? 0 : 1, x ? 1 : 0);
+        if (q.get('loop') === '1') setTimeout(function () { to(!far); }, (hold + 1.5) * 1000);
+      }
+      setTimeout(function () { to(true); }, hold * 1000);
+    }
+  };
+  im.onload = function () { (MODES[mode] || MODES.opening)(); layout(); };
+  im.src = url(src); addEventListener('resize', layout);
+})();
+</script>
+</body>
+</html>
