@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>장비 돌려 보기</title>
+<style>
+  /* 빙 둘러 찍은 사진을 끌어서 돌려 봅니다. 누르면 다음 이름표가 있는 각도로 돕니다.
+     주소 옵션: ?img=assets/모음판.webp &cols=6 &n=24 (한 장 안에 가로 6칸으로 24장이 이어 붙은 그림. 사진 24장을 주면 Claude 가 만들어 줌)
+       &pins=장번호,x,y,글|… (그 각도에서 보일 이름표. 장 번호는 1부터, 자리는 0~1) &title=아래 글 &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; word-break: keep-all; }
+  body { cursor: grab; touch-action: none; background: radial-gradient(circle at 50% 42%, #33405E, #0B0E16 72%); } body.dn { cursor: grabbing; }
+  #f { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); background-repeat: no-repeat; }
+  .n { position: absolute; transform: translate(-50%, -50%); font-size: 4vmin; font-weight: 800; white-space: nowrap; background: #FFD23F; color: #10131A; padding: .8vmin 2vmin; border-radius: 99vmin; opacity: 0; transition: opacity .3s; pointer-events: none; } .n.on { opacity: 1; }
+  #h { position: absolute; left: 0; right: 0; bottom: 3vmin; text-align: center; font-size: 3.2vmin; font-weight: 600; color: #DDE3F1; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="f"></div><div id="h"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var bg = function (el, s) { el.style.backgroundImage = 'url("' + url(s) + '")'; }, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
+  function mk(tag, cls, txt, into) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; (into || D).appendChild(e); return e; }
+  var n = Math.max(2, +(q.get('n') || 24)), cols = Math.max(1, +(q.get('cols') || 6)), rows = Math.ceil(n / cols), src = q.get('img') || 'assets/fx-spin-extinguisher.webp', pos = 0, vel = 0, raf = 0, tgt = null, pk = -1, im = new Image();
+  var N = (q.get('pins') || '').split('|').filter(Boolean).map(function (s) { var p = s.split(','), e = mk('div', 'n', p.slice(3).join(','), $('f')); e.style.left = p[1] * 100 + '%'; e.style.top = p[2] * 100 + '%'; return { f: +p[0] - 1, e: e }; });
+  $('h').textContent = q.get('title') || '끌면 돌아갑니다';
+  function show() { var i = ((Math.round(pos) % n) + n) % n; $('f').style.backgroundPosition = (cols > 1 ? i % cols / (cols - 1) * 100 : 0) + '% ' + (rows > 1 ? Math.floor(i / cols) / (rows - 1) * 100 : 0) + '%'; N.forEach(function (p) { var d = Math.abs(((i - p.f) % n + n + n / 2) % n - n / 2); p.e.classList.toggle('on', d <= n / 24 && (pk < 0 || tgt === null || true)); }); }
+  im.onload = function () { var a = (im.naturalWidth / cols) / (im.naturalHeight / rows); (function fit() { var h = Math.min(innerHeight * .92, innerWidth / a), s = $('f').style; s.width = h * a + 'px'; s.height = h + 'px'; })(); $('f').style.backgroundImage = 'url("' + url(src) + '")'; $('f').style.backgroundSize = cols * 100 + '% ' + rows * 100 + '%'; if (still && N[0]) pos = N[0].f; show(); };
+  addEventListener('resize', function () { im.onload(); }); im.src = url(src); if (still) return;
+  function loop() { raf = 0; if (tgt !== null) { var d = tgt - pos; pos += d * .12; if (Math.abs(d) < .05) { pos = tgt; tgt = null; } } else { pos += vel; vel *= .94; if (Math.abs(vel) < .01) vel = 0; } show(); if (tgt !== null || vel) raf = requestAnimationFrame(loop); }
+  function go() { if (!raf) raf = requestAnimationFrame(loop); } if (!calm) { vel = .55; go(); }
+  var x0 = null, x1 = 0, far = 0;
+  addEventListener('pointerdown', function (e) { x0 = x1 = e.clientX; far = 0; vel = 0; tgt = null; D.classList.add('dn'); try { D.setPointerCapture(e.pointerId); } catch (z) { } });
+  addEventListener('pointermove', function (e) { if (x0 === null) return; var d = (x1 - e.clientX) / innerWidth * n * 1.4; x1 = e.clientX; far = Math.max(far, Math.abs(e.clientX - x0)); pos += d; vel = d; show(); });
+  addEventListener('pointerup', function () { if (x0 === null) return; x0 = null; D.classList.remove('dn'); if (far < 6 && N.length) { pk = (pk + 1) % N.length; var g = N[pk].f; tgt = pos + ((g - pos) % n + n + n / 2) % n - n / 2; } go(); back(); });
+  addEventListener('pointercancel', function () { x0 = null; });
+})();
+</script>
+</body>
+</html>

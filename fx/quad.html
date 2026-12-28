@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>네 화면 동시 진행</title>
+<style>
+  /* 한 시계에 맞춰 두 ~ 네 화면이 함께 진행됩니다. 화면을 누르면 시작 · 멈춤, 아래 막대를 누르면 그 시각으로 갑니다.
+     주소 옵션: ?names=지휘|진압|구조|구급 &img=assets/a.jpg|assets/b.jpg|… &ev=번호,분:초,글|번호,분:초,글 (번호는 1부터)
+       &dur=5:00(전체 길이) &speed=10(1초에 10초씩) &t0=현장 도착 후(시계 앞의 글) &note=아래 작은 글 &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; word-break: keep-all; }
+  #g { position: absolute; inset: 0 0 13vmin; display: grid; grid-template-columns: 1fr 1fr; gap: .8vmin; } #g.two { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+  .p { position: relative; overflow: hidden; background: #131826; } .p i { position: absolute; inset: 0; background: center/cover no-repeat; filter: grayscale(.9) brightness(.35); transform: scale(1.02); transition: filter .8s, transform 6s linear; } .p.on i { filter: brightness(.72); transform: scale(1.09); }
+  .p::after { content: ""; position: absolute; inset: 0; border: 0 solid #FFD23F; transition: border-width .2s; } .p.new::after { border-width: .9vmin; }
+  .p b { position: absolute; left: 2.4vmin; top: 2vmin; font-size: 4vmin; background: var(--c); color: #0B0E16; padding: .5vmin 2vmin; border-radius: 1vmin; z-index: 1; }
+  .p u { position: absolute; left: 0; right: 0; bottom: 0; padding: 7vmin 2.4vmin 2.2vmin; text-decoration: none; background: linear-gradient(transparent, rgba(5, 7, 13, .92) 45%); z-index: 1; } .p u s { display: block; text-decoration: none; font-size: 3vmin; line-height: 1.4; color: #AEB8CC; } .p u em { display: block; font-style: normal; font-weight: 800; font-size: 4.8vmin; line-height: 1.25; }
+  .p:nth-child(2n) b { left: auto; right: 2.4vmin; } .p:nth-child(2n) u { text-align: right; }
+  #ck { position: absolute; left: 50%; top: calc(50% - 6.5vmin); transform: translate(-50%, -50%); background: #0B0E16; border: .5vmin solid #fff; border-radius: 99vmin; padding: 1vmin 3.4vmin; text-align: center; z-index: 3; } #ck span { display: block; font-size: 2.6vmin; color: #C9D1E3; } #ck b { font-size: 7vmin; line-height: 1; font-variant-numeric: tabular-nums; }
+  #bar { position: absolute; left: 3vmin; right: 3vmin; bottom: 5.8vmin; height: 5vmin; touch-action: none; } #bar::before { content: ""; position: absolute; left: 0; right: 0; top: 2vmin; height: 1vmin; border-radius: 1vmin; background: rgba(255, 255, 255, .22); } #fill { position: absolute; left: 0; top: 2vmin; height: 1vmin; border-radius: 1vmin; background: #FFD23F; }
+  .d { position: absolute; top: 1.35vmin; width: 2.3vmin; height: 2.3vmin; margin-left: -1.15vmin; border-radius: 50%; border: .4vmin solid #0B0E16; box-sizing: border-box; }
+  #nt { position: absolute; left: 3vmin; right: 3vmin; bottom: 1.5vmin; font-size: 2.6vmin; color: #C9D1E3; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div id="g"></div><div id="ck"><span></span><b></b></div><div id="bar"><div id="fill"></div></div><div id="nt"><span></span><span></span></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var bg = function (el, s) { el.style.backgroundImage = 'url("' + url(s) + '")'; }, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
+  function mk(tag, cls, txt, into) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; (into || D).appendChild(e); return e; }
+  var sec = function (s) { var p = String(s).split(':').map(Number); return p.length > 1 ? p[0] * 60 + p[1] : p[0]; }, C = ['#FFD23F', '#FF8A5C', '#5AB0FF', '#2EE59D'], imgs = (q.get('img') || '').split('|'), names = (q.get('names') || '지휘|진압|구조|구급').split('|').slice(0, 4), dur = Math.max(1, sec(q.get('dur') || '5:00')), sp = Math.max(.1, +(q.get('speed') || 10)), t = 0, run = false, last = 0;
+  if (names.length < 3) $('g').className = 'two';
+  var P = names.map(function (n, i) { var d = mk('div', 'p', '', $('g')), a = mk('i', '', '', d); d.style.setProperty('--c', C[i]); if (imgs[i]) bg(a, imgs[i]); mk('b', '', n, d); return { d: d, u: mk('u', '', '', d), at: -2 }; });
+  var E = (q.get('ev') || '').split('|').filter(Boolean).map(function (s) { var p = s.split(','); return { i: +p[0] - 1, s: sec(p[1]), t: p.slice(2).join(',') }; }).filter(function (e) { return P[e.i] && isFinite(e.s); }).sort(function (a, b) { return a.s - b.s; });
+  E.forEach(function (e) { var d = mk('div', 'd', '', $('bar')); d.style.left = e.s / dur * 100 + '%'; d.style.background = C[e.i]; });
+  $('ck').firstChild.textContent = q.get('t0') || '현장 도착 후'; $('nt').firstChild.textContent = q.get('note') || '';
+  function mmss(s) { s = Math.floor(s + .001); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function paint() {
+    $('ck').lastChild.textContent = mmss(t); $('fill').style.width = t / dur * 100 + '%'; $('nt').lastChild.textContent = run ? '누르면 멈춥니다' : t >= dur ? '누르면 처음부터' : t ? '누르면 이어서' : '누르면 시작합니다';
+    P.forEach(function (p, i) {
+      var my = E.filter(function (e) { return e.i === i && e.s <= t; }), n = my.length; if (n === p.at) return; p.u.textContent = '';
+      my.slice(-3, -1).forEach(function (e) { mk('s', '', mmss(e.s) + '  ' + e.t, p.u); }); if (n) mk('em', '', my[n - 1].t, p.u); else mk('s', '', '대기', p.u); p.d.classList.toggle('on', n > 0);
+      if (n > p.at && p.at > -2 && run) { p.d.classList.add('new'); clearTimeout(p.k); p.k = setTimeout(function () { p.d.classList.remove('new'); }, 900); } p.at = n;
+    });
+  }
+  function tick(now) { if (!run) return; t = Math.min(dur, t + Math.min(.2, (now - last) / 1000) * sp); last = now; if (t >= dur) run = false; paint(); if (run) requestAnimationFrame(tick); }
+  if (still) { t = dur * .62; paint(); $('nt').lastChild.textContent = ''; return; }
+  paint();
+  var bar = $('bar'), drag = false, seek = function (e) { var r = bar.getBoundingClientRect(); t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * dur; paint(); };
+  bar.addEventListener('pointerdown', function (e) { drag = true; run = false; bar.setPointerCapture(e.pointerId); seek(e); }); bar.addEventListener('pointermove', function (e) { if (drag) seek(e); }); bar.addEventListener('pointerup', function () { drag = false; back(); });
+  addEventListener('click', function (e) { if (e.target.closest('#bar')) return; if (t >= dur) { t = 0; } run = !run; last = performance.now(); paint(); if (run) requestAnimationFrame(tick); back(); });
+})();
+</script>
+</body>
+</html>

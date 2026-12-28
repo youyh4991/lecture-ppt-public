@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멈추고 예측하기</title>
+<style>
+  /* 장면이 결정적인 순간에 멈추고 질문이 나옵니다. 속으로 고른 뒤 화면을 누르면 답이 나옵니다.
+     &br=0.45 처럼 적으면 질문이 나올 때 사진이 어두워집니다(밝은 사진일 때. 어두운 사진은 1.35).
+     &key=1 을 붙이면 리모컨 · 키보드의 다음 단추로도 답이 나옵니다.
+     주소 옵션: ?img=assets/사진.jpg &b=assets/결과 사진.jpg(없으면 같은 사진) &q=질문 &opts=가|*나|다 (맞는 답 앞에 *) &ans=답 설명
+       &mark=x,y,너비,높이 (답에서 테두리 칠 곳, 0~1) &pos=60% 50% (사진 위치)
+       영상으로: &src=assets/영상.mp4&stop=5 (5초에 멈추고, 누르면 이어서 재생)  · 함께: &wait=2.4(멈출 때까지 초) &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; word-break: keep-all; }
+  .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .5s, opacity .8s; }
+  #a { animation: near 2.4s linear both; } @keyframes near { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #b { opacity: 0; transform: scale(1.06); } .open #b { opacity: 1; }
+  .stop .pic { filter: grayscale(.6) brightness(calc(var(--br) * .8)); } .open .pic { filter: brightness(var(--br)); }
+  #fl { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } .stop #fl { animation: fl .45s; } @keyframes fl { from { opacity: .75; } }
+  #ps { position: absolute; right: 4vmin; top: 4vmin; font-size: 3.4vmin; font-weight: 800; background: #FFD23F; color: #10131A; border-radius: 99vmin; padding: 1vmin 2.6vmin; opacity: 0; } .stop #ps { opacity: 1; }
+  #box { position: absolute; left: 5vmin; right: 5vmin; bottom: 5vmin; opacity: 0; transform: translateY(3vmin); transition: opacity .45s .2s, transform .45s .2s; } .stop #box, .open #box { opacity: 1; transform: none; }
+  #q { font-size: 6vmin; line-height: 1.25; font-weight: 800; margin-bottom: 2.4vmin; text-shadow: 0 .3vmin 1.6vmin #000; }
+  .o { display: flex; align-items: center; gap: 2vmin; font-size: 4.4vmin; font-weight: 700; background: rgba(10, 13, 22, .82); border: .35vmin solid rgba(255, 255, 255, .35); border-radius: 2vmin; padding: 1.5vmin 2.6vmin; margin-top: 1.4vmin; width: fit-content; min-width: 46%; box-sizing: border-box; transition: all .4s; }
+  .o b { color: #FFD23F; } .open .o { opacity: .4; } .open .o.y { opacity: 1; background: #17935F; border-color: #7CF0BD; } .open .o.y b { color: #fff; }
+  #ans { max-height: 0; overflow: hidden; font-size: 4.2vmin; line-height: 1.4; font-weight: 600; transition: max-height .5s .2s, margin .5s .2s; text-shadow: 0 .2vmin 1vmin #000; } .open #ans { max-height: 30vmin; margin-top: 2.4vmin; }
+  #mk { position: absolute; border: .8vmin solid #FFD23F; border-radius: 1.6vmin; opacity: 0; box-sizing: border-box; box-shadow: 0 0 4vmin rgba(255, 210, 63, .6); } .open #mk { opacity: 1; transition: opacity .5s .5s; }
+  .calm #a { animation: none; }
+</style>
+</head>
+<body>
+<div id="st"></div><div id="mk"></div><div id="fl"></div><div id="ps">❚❚ 멈춤</div><div id="box"><div id="q"></div><div id="os"></div><div id="ans"></div></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var bg = function (el, s) { el.style.backgroundImage = 'url("' + url(s) + '")'; }, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
+  function mk(tag, cls, txt, into) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; (into || D).appendChild(e); return e; }
+  var src = q.get('src'), st = 0, t = 0, wait = Math.max(.3, +(q.get('wait') || 2.4)), stopAt = +(q.get('stop') || 3), a = mk(src ? 'video' : 'img', 'pic', '', $('st')), b = src ? null : mk('img', 'pic', '', $('st'));
+  D.style.setProperty('--br', Math.max(.2, Math.min(2, +(q.get('br') || 1)))); a.id = 'a'; if (calm) D.classList.add('calm');
+  a.src = url(src || q.get('img') || 'assets/fire/fx/flash-exit.jpg'); if (src) { a.playsInline = true; a.preload = 'auto'; } else { b.id = 'b'; b.src = url(q.get('b') || q.get('img') || 'assets/fire/fx/flash-exit.jpg'); [a, b].forEach(function (x) { x.style.objectPosition = q.get('pos') || '50% 50%'; }); }
+  $('q').textContent = q.get('q') || '다음에 어떤 일이 벌어집니까?'; $('ans').textContent = q.get('ans') || '';
+  (q.get('opts') || '').split('|').filter(Boolean).forEach(function (s, i) { var y = /^\*/.test(s), d = mk('div', 'o' + (y ? ' y' : ''), '', $('os')); mk('b', '', String(i + 1), d); mk('span', '', s.replace(/^\*/, ''), d); });
+  /* 테두리 자리: 화면을 꽉 채운 사진에 맞춤 */
+  function place() { var m = (q.get('mark') || '').split(',').map(Number); if (m.length < 4 || src) { $('mk').style.display = 'none'; return; } var W = innerWidth, H = innerHeight, k = Math.max(W / (b.naturalWidth || 16), H / (b.naturalHeight || 9)), w = b.naturalWidth * k, h = b.naturalHeight * k, p = (q.get('pos') || '50% 50%').split(' ').map(parseFloat), z = 1.06, x0 = (W - w) * p[0] / 100, y0 = (H - h) * p[1] / 100, X = function (v) { return (x0 + v * w - W / 2) * z + W / 2; }, Y = function (v) { return (y0 + v * h - H / 2) * z + H / 2; }, s = $('mk').style; s.left = X(m[0]) + 'px'; s.top = Y(m[1]) + 'px'; s.width = m[2] * w * z + 'px'; s.height = m[3] * h * z + 'px'; }
+  if (b) b.onload = place; addEventListener('resize', place);
+  function freeze() { if (st) return; st = 1; clearTimeout(t); if (src) a.pause(); D.classList.add('stop'); }
+  function start() { st = 0; D.className = calm ? 'calm' : ''; if (src) { a.currentTime = 0; a.muted = q.get('sound') !== '1'; a.play().catch(freeze); } else { a.style.animation = 'none'; a.offsetWidth; a.style.animation = ''; t = setTimeout(freeze, calm ? 200 : wait * 1000); } }
+  if (src) a.addEventListener('timeupdate', function () { if (!st && a.currentTime >= stopAt) freeze(); });
+  function show() { st = 2; D.classList.remove('stop'); D.classList.add('open'); if (src) a.play().catch(function () { }); }
+  if (still) { place(); freeze(); return; }
+  start();
+  window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0) { if (st === 2) return false; if (!st) freeze(); else show(); return true; } if (st !== 2) return false; D.classList.remove('open'); st = 0; freeze(); return true; };
+  addEventListener('click', function () { if (!st) freeze(); else if (st === 1) show(); else start(); back(); });
+  addEventListener('contextmenu', function (e) { e.preventDefault(); if (st === 2) { D.classList.remove('open'); st = 0; freeze(); } else start(); });
+})();
+</script>
+</body>
+</html>

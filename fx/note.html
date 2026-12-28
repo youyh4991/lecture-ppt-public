@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손글씨 표시</title>
+<style>
+  /* 사진이나 글 위에 펜으로 그리듯 표시합니다. 누를 때마다 하나씩 그려집니다.
+     주소 옵션: ?img=assets/사진.jpg (없으면 바탕이 투명해서 장의 글 위에 겹쳐 쓸 수 있음: 이때 주소에 &clear=1)
+       &marks=모양:색:x,y,너비,높이:글|…   모양: circle 동그라미 · line 밑줄 · box 네모 · hi 형광펜 · arrow 화살표(x,y 에서 너비,높이 만큼) · x 가위표   (0~1)
+       색: red · yellow · green · blue · white  · &fit=contain(다 보이게) &auto=1.5(몇 초마다 스스로) &edit=1(끌어서 자리 숫자 뽑기) &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; word-break: keep-all; }
+  html.clear, .clear body { background: transparent; }
+  #pic { position: absolute; background: center/100% 100% no-repeat; } svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .t { position: absolute; font-size: 4.4vmin; font-weight: 800; white-space: nowrap; transform: translate(-50%, 0) rotate(-2deg); opacity: 0; transition: opacity .35s; text-shadow: 0 .2vmin 1vmin #000, 0 0 .5vmin #000; } .t.on { opacity: 1; }
+  #ed { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6vmin 2.4vmin; background: rgba(5, 6, 10, .95); font: 600 2.6vmin/1.5 ui-monospace, Consolas, monospace; color: #FFD23F; user-select: text; -webkit-user-select: text; display: none; }
+</style>
+</head>
+<body>
+<div id="pic"></div><svg id="sv"></svg><div id="ts"></div><div id="ed"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var bg = function (el, s) { el.style.backgroundImage = 'url("' + url(s) + '")'; }, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
+  function mk(tag, cls, txt, into) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; (into || D).appendChild(e); return e; }
+  var NS = 'http://www.w3.org/2000/svg', COL = { red: '#FF4B3A', yellow: '#FFD23F', green: '#2EE59D', blue: '#5AB0FF', white: '#FFFFFF' }, R = { x: 0, y: 0, w: 1, h: 1 }, im = new Image(), src = q.get('img'), cur = 0;
+  if (q.get('clear') === '1') document.documentElement.classList.add('clear');
+  var M = (q.get('marks') || '').split('|').filter(Boolean).map(function (s) { var p = s.split(':'), r = (p[2] || '').split(',').map(Number); return { k: p[0].trim(), c: COL[p[1]] || COL.red, r: r, t: p.slice(3).join(':') }; }).filter(function (m) { return m.r.length > 3 && m.r.every(isFinite); });
+  var seed = 1, rnd = function () { seed = seed * 16807 % 2147483647; return seed / 2147483647 - .5; };
+  /* 점들을 지나는 부드러운 선. 조금씩 흔들려 손으로 그린 듯 보임 */
+  function curve(P, j) { P = P.map(function (p) { return [p[0] + rnd() * j, p[1] + rnd() * j]; }); var d = 'M' + P[0]; for (var i = 0; i < P.length - 1; i++) { var a = P[i - 1] || P[i], b = P[i], c = P[i + 1], e = P[i + 2] || c; d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6] + ' ' + [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6] + ' ' + c; } return d; }
+  function strokes(m, u) {
+    var x = R.x + m.r[0] * R.w, y = R.y + m.r[1] * R.h, w = m.r[2] * R.w, h = m.r[3] * R.h, j = 1.1 * u, P = [], i, a;
+    if (m.k === 'line') return [curve([[x, y + h], [x + w * .35, y + h - .5 * u], [x + w, y + h]], j), curve([[x + w * .96, y + h + 1.6 * u], [x + w * .5, y + h + 1.2 * u], [x + w * .06, y + h + 1.9 * u]], j)];
+    if (m.k === 'hi') return [curve([[x, y + h / 2], [x + w * .5, y + h / 2], [x + w, y + h / 2]], j * .5)];
+    if (m.k === 'x') return [curve([[x, y], [x + w * .5, y + h * .52], [x + w, y + h]], j), curve([[x + w, y], [x + w * .5, y + h * .48], [x, y + h]], j)];
+    if (m.k === 'box') return [curve([[x, y], [x + w * .5, y], [x + w, y]], j), curve([[x + w, y - u], [x + w, y + h * .5], [x + w, y + h]], j), curve([[x + w + u, y + h], [x + w * .5, y + h], [x, y + h]], j), curve([[x, y + h + u], [x, y + h * .5], [x, y - u]], j)];
+    if (m.k === 'arrow') { var ex = x + w, ey = y + h, L = Math.hypot(w, h) || 1, ux = w / L, uy = h / L, s = 5 * u; return [curve([[x, y], [x + w * .5 - uy * L * .1, y + h * .5 + ux * L * .1], [ex, ey]], j * .6), curve([[ex - ux * s - uy * s * .7, ey - uy * s + ux * s * .7], [ex, ey], [ex - ux * s + uy * s * .7, ey - uy * s - ux * s * .7]], 0)]; }
+    for (i = 0; i <= 13; i++) { a = -2.3 + i / 13 * Math.PI * 2.16; P.push([x + w / 2 + Math.cos(a) * w / 2 * (1 + i * .006), y + h / 2 + Math.sin(a) * h / 2 * (1 + i * .006)]); } return [curve(P, j)];
+  }
+  function draw(live) {
+    var u = Math.min(innerWidth, innerHeight) / 100; $('sv').textContent = ''; $('ts').textContent = ''; 
+    M.slice(0, cur).forEach(function (m, n) {
+      seed = 77 + n * 991; var at = 0, go = live && !calm && n === cur - 1;
+      strokes(m, u).forEach(function (d) {
+        var p = document.createElementNS(NS, 'path'), hi = m.k === 'hi'; p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', m.c); p.setAttribute('stroke-linecap', hi ? 'butt' : 'round'); p.setAttribute('stroke-linejoin', 'round'); p.setAttribute('stroke-width', hi ? m.r[3] * R.h : 1.1 * u); if (hi) { p.setAttribute('opacity', '.5'); p.style.mixBlendMode = src ? 'multiply' : 'normal'; }
+        $('sv').appendChild(p); if (!go) return; var L = p.getTotalLength(), ms = Math.min(750, Math.max(180, L / u * 6)); p.style.strokeDasharray = L + 1; p.animate([{ strokeDashoffset: L + 1 }, { strokeDashoffset: 0 }], { duration: ms, delay: at, easing: 'ease-in-out', fill: 'both' }); at += ms;
+      });
+      if (m.t) { var e = mk('div', 't', m.t, $('ts')), down = m.r[1] + m.r[3] < .84, tail = m.k === 'arrow'; e.style.color = m.c; e.style.left = R.x + (m.r[0] + (tail ? 0 : m.r[2] / 2)) * R.w + 'px'; e.style.top = (tail ? R.y + m.r[1] * R.h + (m.r[3] < 0 ? 1.5 * u : -7.5 * u) : down ? R.y + (m.r[1] + m.r[3]) * R.h + 2 * u : R.y + m.r[1] * R.h - 7.5 * u) + 'px'; setTimeout(function () { e.classList.add('on'); }, at + (go ? 60 : 0)); if (!go) e.classList.add('on'); }
+    });
+  }
+  function layout() { var W = innerWidth, H = innerHeight, iw = src ? im.naturalWidth || 16 : W, ih = src ? im.naturalHeight || 9 : H, k = (q.get('fit') === 'contain' ? Math.min : Math.max)(W / iw, H / ih); R = { w: iw * k, h: ih * k }; R.x = (W - R.w) / 2; R.y = (H - R.h) / 2; var s = $('pic').style; s.left = R.x + 'px'; s.top = R.y + 'px'; s.width = R.w + 'px'; s.height = R.h + 'px'; draw(false); }
+  if (still) cur = M.length;
+  if (src) { bg($('pic'), src); im.onload = layout; im.src = url(src); } layout(); addEventListener('resize', layout);
+  if (still) return;
+  if (q.get('edit') === '1') {
+    var ed = $('ed'), s0 = null, all = []; ed.style.display = 'block'; ed.textContent = '표시할 곳을 끌어서 잡으세요. 여기에 나오는 줄을 복사해 「표시」 칸에 붙입니다.'; D.style.cursor = 'crosshair'; var f = function (n) { return Math.round(n * 1000) / 1000; };
+    addEventListener('pointerdown', function (e) { if (!e.target.closest('#ed')) s0 = [e.clientX, e.clientY]; }); addEventListener('pointerup', function (e) { if (!s0) return; var w = Math.abs(e.clientX - s0[0]), h = Math.abs(e.clientY - s0[1]); if (w > 6 && h > 6) { all.push('circle:red:' + [(Math.min(e.clientX, s0[0]) - R.x) / R.w, (Math.min(e.clientY, s0[1]) - R.y) / R.h, w / R.w, h / R.h].map(f).join(',') + ':설명'); ed.textContent = all.join('|'); var p = all[all.length - 1].split(':'); M.push({ k: 'circle', c: COL.red, r: p[2].split(',').map(Number), t: '' }); cur = M.length; draw(true); } s0 = null; }); return;
+  }
+  function next() { cur = cur >= M.length ? 0 : cur + 1; draw(true); }
+  var tm = +q.get('auto') > 0 ? setInterval(function () { if (cur >= M.length) clearInterval(tm); else next(); }, Math.max(.4, +q.get('auto')) * 1000) : 0;
+  window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0 ? cur >= M.length : cur <= 0) return false; clearInterval(tm); cur += d; draw(d > 0); return true; };
+  addEventListener('click', function () { clearInterval(tm); next(); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); clearInterval(tm); cur = Math.max(0, cur - 1); draw(false); });
+})();
+</script>
+</body>
+</html>

@@ -460,10 +460,19 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   }
   setInterval(() => { if (st.showTimer) updateHud(); }, 1000);
 
+  /* 주소에 key=1 을 붙인 효과 화면: 리모컨 · 키보드 · 빈 곳 누르기로도 그 화면의 다음 단계가 먼저 나오고, 다 나오면 장이 넘어감 */
+  function fxStep(d) {
+    for (const { n, e } of curNodes || []) {
+      const f = e && e.type === 'embed' && !n.classList.contains('step-hidden') && n.querySelector('iframe');
+      try { if (f && f.contentWindow.fxStep && f.contentWindow.fxStep(d)) return true; } catch (x) { }   // 다른 사이트(YouTube 등)는 들여다볼 수 없음
+    }
+    return false;
+  }
   function next() {
     if (cold) { startShow(); return; }
     if (st.ended) { return; }
     if (!st.timerStart) startTimer();
+    if (fxStep(1)) return;
     if (st.step < maxStep(slideOf(st.idx))) { st.step++; applyStep(); return; }
     const j = nextVisible(st.idx, 1);
     if (j < N) show(j, 0, 1);
@@ -472,6 +481,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function prev() {
     if (cold) return;
     if (st.ended) { st.ended = false; $('pend').classList.remove('show'); broadcast(); return; }
+    if (fxStep(-1)) return;
     if (st.step > 0) { st.step--; applyStep(true); return; }
     const j = nextVisible(st.idx, -1);
     if (j >= 0) show(j, maxStep(slideOf(j)), -1);

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>살아 있는 연기</title>
+<style>
+  /* 연기의 흐름을 그 자리에서 계산해 그립니다. 원리를 보여 주는 그림이며 실제 측정값이 아닙니다.
+     주소 옵션: ?mode=
+       room  조건 바꿔 보기: 방과 복도를 옆에서 본 단면. 문과 창문을 열고 닫으면 연기 흐름이 바로 달라짐  &door=100 &win=0 (처음 열린 정도 %)
+       free  살아 있는 연기: 긴 복도의 천장을 타고 퍼지는 연기. 마우스나 손가락으로 저으면 흩어짐
+     함께: &note=작은 글 &heat=1(불의 세기 0.3~2) &still=1 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; word-break: keep-all; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; } body { cursor: default; }
+  #ui { position: absolute; left: 0; right: 0; bottom: 0; height: 17vmin; display: flex; align-items: center; justify-content: center; gap: 5vmin; background: #10141F; padding: 0 4vmin 3vmin; box-sizing: border-box; } #ui label { display: flex; align-items: center; gap: 2vmin; font-size: 4vmin; font-weight: 800; white-space: nowrap; } #ui input { width: 26vw; max-width: 60vmin; height: 5vmin; accent-color: #FF8A3D; cursor: pointer; } #ui output { color: #FFD23F; min-width: 11vmin; font-variant-numeric: tabular-nums; }
+  #ui button { font: 800 3.4vmin "Pretendard Variable", "Malgun Gothic", sans-serif; background: #fff; color: #10131A; border: 0; border-radius: 1.4vmin; padding: 1.4vmin 2.4vmin; cursor: pointer; }
+  #nt { position: absolute; left: 0; right: 0; bottom: 1vmin; text-align: center; font-size: 2.5vmin; color: #AEB8CC; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="ui"></div><div id="nt"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; };
+  var bg = function (el, s) { el.style.backgroundImage = 'url("' + url(s) + '")'; }, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
+  function mk(tag, cls, txt, into) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; (into || D).appendChild(e); return e; }
+  var room = (q.get('mode') || 'room') !== 'free', NX = 200, NY = 72, N = NX * NY, F32 = function () { return new Float32Array(N); }, u = F32(), v = F32(), u2 = F32(), v2 = F32(), d = F32(), T = F32(), p = F32(), w = F32(), q2 = F32(), po = F32(), fu = F32(), fv = F32(), cv = $('cv'), g = cv.getContext('2d'), sc = document.createElement('canvas'), sg, px, heat = Math.min(2, Math.max(.3, +(q.get('heat') || 1)));
+  sc.width = NX; sc.height = NY; sg = sc.getContext('2d'); px = sg.createImageData(NX, NY); $('nt').textContent = q.get('note') || '원리를 보여 주는 그림입니다. 실제 측정값이 아닙니다.';
+  /* po: 지나갈 수 있는 정도 (0 벽 ~ 1 트임). 가로 200칸 = 20미터, 세로 72칸 = 바깥 여유 포함. y 는 아래로 커짐 */
+  var CE = 8, FL = 66, WL = 6, DW = 96, DT = FL - 42, door = q.has('door') ? +q.get('door') : 100, win = +(q.get('win') || 0), FX = room ? 44 : 22;
+  function walls() {
+    for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+      var o = y > CE && y < FL ? 1 : 0;
+      if (room) { if (x < WL) o = 0; if (x >= WL - 3 && x < WL && y > 20 && y < 42) o = win / 100; if (x < WL - 3 && y > 2 && y < FL) o = 1; if (x >= DW && x < DW + 3 && o) o = y > DT ? Math.max(.004, door / 100) : 0; } else if (x < 3) o = 0;
+      po[y * NX + x] = o;
+    }
+    for (y = 0; y < NY; y++) for (x = 0; x < NX; x++) { var k = y * NX + x; fu[k] = x ? Math.min(po[k], po[k - 1]) : 0; fv[k] = y ? Math.min(po[k], po[k - NX]) : 0; }
+  }
+  function smp(a, x, y) { x = x < .5 ? .5 : x > NX - 1.5 ? NX - 1.5 : x; y = y < .5 ? .5 : y > NY - 1.5 ? NY - 1.5 : y; var i = x | 0, j = y | 0, s = x - i, t = y - j, k = j * NX + i; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + NX] * (1 - s) + a[k + NX + 1] * s) * t; }
+  /* 계산: u 는 칸의 왼쪽 면, v 는 칸의 위쪽 면의 속도(칸/걸음). 면 단위로 나르므로 연기의 양이 저절로 생기거나 사라지지 않음 */
+  function step() {
+    var x, y, k, i, a, b;
+    for (y = FL - 8; y < FL; y++) for (x = FX - 8; x <= FX + 8; x++) { k = y * NX + x; a = Math.exp(-(x - FX) * (x - FX) / 14) * Math.min(1, (y - FL + 9) / 7) * heat; T[k] = Math.min(1.8, T[k] + .12 * a); d[k] = Math.min(4, d[k] + .16 * a); }
+    for (k = NX; k < N; k++) { v[k] -= ((T[k] + T[k - NX]) * .5 + Math.min(1.5, (d[k] + d[k - NX]) * .5) * .1) * .07; }
+    for (k = 0; k < N; k++) T[k] *= .997;
+    /* 작은 소용돌이를 살려 연기답게 */
+    for (y = 2; y < NY - 2; y++) for (x = 2; x < NX - 2; x++) { k = y * NX + x; w[k] = v[k] - v[k - 1] - u[k] + u[k - NX]; }
+    for (y = 3; y < NY - 3; y++) for (x = 3; x < NX - 3; x++) { k = y * NX + x; if (d[k] < .02 || !po[k]) continue; a = Math.abs(w[k + 1]) - Math.abs(w[k - 1]); b = Math.abs(w[k + NX]) - Math.abs(w[k - NX]); var L = Math.sqrt(a * a + b * b) + 1e-4; u[k] += .04 * b / L * w[k]; v[k] -= .04 * a / L * w[k]; }
+    /* 흐름 스스로 옮겨 감 */
+    for (y = 1; y < NY - 1; y++) for (x = 1; x < NX; x++) { k = y * NX + x; a = u[k]; b = (v[k] + v[k - 1] + v[k + NX] + v[k + NX - 1]) * .25; u2[k] = smp(u, x - a, y - b) * .999; }
+    for (y = 1; y < NY - 1; y++) for (x = 1; x < NX - 1; x++) { k = y * NX + x; b = v[k]; a = (u[k] + u[k + 1] + u[k - NX] + u[k - NX + 1]) * .25; v2[k] = smp(v, x - a, y - b) * .999; }
+    var z = u; u = u2; u2 = z; z = v; v = v2; v2 = z; shut();
+    /* 빈 곳이 생기거나 겹치지 않게 압력으로 맞춤 */
+    for (i = 0; i < 20; i++) for (y = 1; y < NY - 1; y++) for (x = 1 + (y + i) % 2; x < NX - 1; x++) { k = y * NX + x; if (!po[k]) continue; var l = fu[k], r = fu[k + 1], t0 = fv[k], bt = fv[k + NX], s = l + r + t0 + bt; if (!s) continue; p[k] += 1.75 * ((l * p[k - 1] + r * p[k + 1] + t0 * p[k - NX] + bt * p[k + NX] - (u[k + 1] - u[k] + v[k + NX] - v[k])) / s - p[k]); }
+    for (y = 1; y < NY - 1; y++) for (x = 1; x < NX; x++) { k = y * NX + x; u[k] -= fu[k] * (p[k] - p[k - 1]); if (x < NX - 1) v[k] -= fv[k] * (p[k] - p[k - NX]); }
+    for (k = 0; k < N; k++) { u[k] = Math.max(-1.8, Math.min(1.8, u[k])); v[k] = Math.max(-1.8, Math.min(1.8, v[k])); }
+    for (i = 0; i < 4; i++) { carry(d, i); carry(T, i); }
+  }
+  /* 면을 지나는 양만큼 이쪽에서 빼고 저쪽에 더함 (한 걸음을 넷으로 나눔) */
+  function carry(q0, i) {
+    var x, y, k, f, D = (i & 1) ? NX : 1, W = (i & 1) ? v : u, G = (i & 1) ? fv : fu; q2.set(q0);
+    for (y = 1; y < NY - 1; y++) for (x = 1; x < NX; x++) { k = y * NX + x; if (!G[k]) continue; f = W[k] * .5; if (!f) continue; var c = f > 0 ? k - D : k, n = f > 0 ? k : k - D, o = f > 0 ? c - D : c + D, a = q0[c] - (o >= 0 && o < N && po[o] ? q0[o] : q0[c]), b = q0[n] - q0[c], lim = a * b > 0 ? 2 * a * b / (a + b) : 0, m = Math.abs(f); f *= q0[c] + .5 * (1 - m) * lim; q2[k - D] -= f; q2[k] += f; }
+    for (y = 0; y < NY; y++) { q2[y * NX + NX - 1] = q2[y * NX + NX - 2] * (u[y * NX + NX - 1] > 0 ? 1 : 0); q2[y * NX] = 0; } for (x = 0; x < NX; x++) { q2[x] = 0; } for (k = 0; k < N; k++) q0[k] = q2[k] > 0 ? q2[k] : 0;
+  }
+  function shut() { for (var k = 0; k < N; k++) { if (fu[k] < 1) u[k] *= fu[k] ? .5 + fu[k] / 2 : 0; if (fv[k] < 1) v[k] *= fv[k] ? 1 : 0; } }
+  var A = { x: 0, y: 0, k: 1 }, t = 0;
+  function X(x) { return A.x + x * A.k; } function Y(y) { return A.y + y * A.k; }
+  function box(x, y, w, h, c) { g.fillStyle = c; g.fillRect(X(x), Y(y), w * A.k, h * A.k); }
+  function man(x, c) { g.fillStyle = c; var h = 34; g.beginPath(); g.arc(X(x), Y(FL - h + 3), 2.7 * A.k, 0, 7); g.fill(); g.beginPath(); g.roundRect(X(x - 3.6), Y(FL - h + 7), 7.2 * A.k, 14 * A.k, 2.4 * A.k); g.fill(); box(x - 2.8, FL - h + 19, 2.4, 15, c); box(x + .4, FL - h + 19, 2.4, 15, c); }
+  function txt(s, x, y, z, c) { g.font = '800 ' + z * A.k + 'px "Pretendard Variable","Malgun Gothic",sans-serif'; g.fillStyle = c || '#fff'; g.textAlign = 'center'; g.lineWidth = z * A.k * .22; g.strokeStyle = 'rgba(8,10,16,.75)'; g.lineJoin = 'round'; g.strokeText(s, X(x), Y(y)); g.fillText(s, X(x), Y(y)); }
+  function draw() {
+    var r = Math.min(2, devicePixelRatio || 1), W = innerWidth * r, H = innerHeight * r, ui = room ? 17 * Math.min(W, H) / 100 : 0; if (cv.width !== Math.round(W) || cv.height !== Math.round(H)) { cv.width = W; cv.height = H; }
+    A.k = Math.max(W / (NX - 2), 0); var vh = NY * A.k; if (vh > H - ui) A.k = (H - ui) / NY; A.x = (W - NX * A.k) / 2; A.y = Math.max(0, (H - ui - NY * A.k) / 2); if (!room && NY * A.k < H) { A.k = H / NY; A.x = 0; A.y = 0; }
+    g.fillStyle = '#0B0E16'; g.fillRect(0, 0, W, H); var i, k, c;
+    if (room) { box(0, 0, WL, FL, '#16233A'); box(WL, CE, DW - WL, FL - CE, '#39455F'); box(DW, CE, NX - DW + 4, FL - CE, '#2E3850'); box(12, FL - 15, 18, 2, '#1D2436'); box(14, FL - 13, 1.6, 13, '#1D2436'); box(27, FL - 13, 1.6, 13, '#1D2436'); box(60, FL - 24, 24, 24, '#2A3348'); box(61, FL - 23, 22, 6, '#333E57'); box(61, FL - 15, 22, 6, '#333E57'); }
+    else { box(0, CE, NX + 60, FL - CE, '#2E3850'); for (i = 0; i < 8; i++) { box(34 + i * 34, FL - 42, 17, 42, '#222B40'); box(35.5 + i * 34, FL - 40.5, 14, 40.5, '#3A4663'); } for (i = 0; i < 9; i++) box(12 + i * 26, CE, 12, 1.2, '#E9EEF8'); }
+    for (i = 0; i < (room ? 1 : 2); i++) { c = room ? 186 : 90 + i * 68; box(c - 8, CE + 5, 16, 7, '#12A66A'); g.font = '800 ' + 4.6 * A.k + 'px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('비상구', X(c), Y(CE + 10.2)); }
+    if (room) { man(132, '#8FA3C9'); man(160, '#8FA3C9'); } else { man(112, '#8FA3C9'); man(128, '#8FA3C9'); }
+    /* 불 */
+    g.save(); g.globalCompositeOperation = 'lighter'; for (i = 0; i < 14; i++) { var a = (i * .37 + t * .021 * (1 + i % 3 * .2)) % 1, fx = FX + Math.sin(i * 9 + t * .06) * 4.4 * (1 - a), R = (7 - a * 5) * A.k * (.8 + heat * .2), gr = g.createRadialGradient(X(fx), Y(FL - 3 - a * 20), 0, X(fx), Y(FL - 3 - a * 20), R); gr.addColorStop(0, 'rgba(255,' + Math.round(210 - a * 130) + ',70,' + (.55 * (1 - a)) + ')'); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.fillRect(X(fx) - R, Y(FL - 3 - a * 20) - R, R * 2, Math.min(R * 2, Y(FL) - Y(FL - 3 - a * 20) + R)); } g.restore();
+    var D8 = px.data; for (k = 0; k < N; k++) { var h = Math.max(0, Math.min(1, T[k] * 1.1 - .6)); D8[k * 4] = 104 + h * 140; D8[k * 4 + 1] = 106 + h * 20; D8[k * 4 + 2] = 112 - h * 70; D8[k * 4 + 3] = 246 * (1 - Math.exp(-1.9 * d[k])); }
+    sg.putImageData(px, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(sc, A.x, A.y, NX * A.k, NY * A.k);
+    box(-40, 0, NX + 120, CE, '#525F7C'); box(-40, FL, NX + 120, NY - FL + 40, '#525F7C'); if (!room) return;
+    box(0, 0, WL, CE, '#16233A'); box(WL - 3, CE - 1, 3, 13, '#6B7896'); box(WL - 3, 42, 3, FL - 42, '#6B7896'); box(WL - 3 + 1, 20, 1.2, 22 * (1 - win / 100), '#9BD4FF');
+    box(DW, CE, 3, DT - CE, '#6B7896'); /* 문: 열릴수록 옆으로 돌아가 폭이 넓어 보임 */ var o = door / 100; box(DW + (o ? 3 : .4), DT + .5, 2.2 + o * 15, FL - DT - .5, o ? 'rgba(196,128,72,' + (1 - o * .35) + ')' : '#C48048'); box(DW + (o ? 3 + 15 * o : 1), DT + 21, 1, 3, '#FFE3A8');
+    txt('불이 난 방', 74, 17, 6); txt('복도', 146, 17, 6);
+  }
+  walls();
+  function many(n) { while (n--) { t++; step(); } draw(); }
+  if (room) { var ui = $('ui'); [['문', 'door', door], ['창문', 'win', win]].forEach(function (x) { var l = mk('label', '', x[0], ui), i = mk('input', '', '', l), o = mk('output', '', '', l); i.type = 'range'; i.min = 0; i.max = 100; i.step = 5; i.value = x[2]; i.setAttribute('aria-label', x[0] + ' 열린 정도'); var s = function () { var n = +i.value; o.textContent = n === 0 ? '닫힘' : n === 100 ? '열림' : n + '%'; if (x[1] === 'door') door = n; else win = n; walls(); if (calm && !still) many(120); }; i.oninput = s; i.onchange = function () { i.blur(); back(); }; s(); }); var bt = mk('button', '', '연기 비우기', ui); bt.type = 'button'; bt.onclick = function () { [u, v, d, T, p].forEach(function (a) { a.fill(0); }); back(); }; } else { $('ui').remove(); $('nt').style.textShadow = '0 0 1vmin #000'; }
+  if (still) { many(+(q.get('steps') || (room ? 900 : 480))); return; }
+  var m = null; function stir(e) { var r = cv.width / innerWidth, x = (e.clientX * r - A.x) / A.k, y = (e.clientY * r - A.y) / A.k; if (m) { var dx = Math.max(-3, Math.min(3, x - m[0])), dy = Math.max(-3, Math.min(3, y - m[1])); for (var j = -8; j <= 8; j++) for (var i = -8; i <= 8; i++) { var a = Math.round(x) + i, b = Math.round(y) + j, q0 = Math.exp(-(i * i + j * j) / 24); if (a > 1 && b > 1 && a < NX - 2 && b < NY - 2 && po[b * NX + a]) { var k = b * NX + a; u[k] += dx * q0 * .4; v[k] += dy * q0 * .4; } } } m = [x, y]; }
+  cv.addEventListener('pointermove', stir); cv.addEventListener('pointerleave', function () { m = null; }); cv.addEventListener('pointerup', function () { back(); }); addEventListener('resize', draw);
+  if (calm) { many(420); return; }
+  many(60); var acc = 0, last = performance.now(); (function f(now) { acc = Math.min(2, acc + (now - last) / 1000 * 45); last = now; var n = Math.floor(acc); acc -= n; if (n > 0) many(n); requestAnimationFrame(f); })(last);
+})();
+</script>
+</body>
+</html>
