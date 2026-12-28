@@ -48,8 +48,11 @@
   function go(k) { var me = ++id, z0 = z || goal(k), z1 = goal(k), t0 = performance.now(), up = k > cur; cur = k; (function f(now) { if (me !== id) return; var p = calm ? 1 : Math.min(1, Math.max(0, (now - t0) / 1300)), a = Math.min(1, p / .6), g = up ? Math.max(0, (p - .35) / .65) : 1; a = a * a * (3 - 2 * a); g = 1 - Math.pow(1 - g, 3); z = Math.exp(Math.log(z0) + (Math.log(z1) - Math.log(z0)) * a); g0 = g; draw(z, g); if (p < 1) requestAnimationFrame(f); })(t0); }
   addEventListener('resize', function () { z = goal(cur); draw(z, 1); });
   if (still) { cur = I.length; z = goal(cur); return draw(z, 1); } go(1);
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : I.length - cur; };
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (cur + d < 1 || cur + d > I.length) return false; go(cur + d); return true; };
-  addEventListener('click', function () { go(cur >= I.length ? 1 : cur + 1); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); go(Math.max(1, cur - 1)); });
+  addEventListener('click', function (e) { if (out(e)) return back(); go(cur >= I.length ? 1 : cur + 1); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); go(Math.max(1, cur - 1)); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>

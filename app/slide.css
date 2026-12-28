@@ -104,6 +104,15 @@
 .embed-play { position: relative; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,0,0,.88); display: flex; align-items: center; justify-content: center; font-size: 64px; padding-left: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 .embed-label { position: relative; font-size: 34px; font-weight: 700; text-shadow: 0 2px 10px rgba(0,0,0,.6); line-height: 1.4; }
 .embed-label small { font-size: 22px; font-weight: 400; opacity: .85; }
+.embed-fx { container-type: size; background-color: #171C28; justify-content: flex-end; align-items: flex-start; text-align: left; padding: min(40px, 4cqw) min(48px, 5cqw); }
+.embed-fx::before { background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,.12) 60%); }
+.embed-fx .embed-play { position: absolute; --s: min(112px, 26cqh); left: 50%; top: 34%; margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); width: var(--s); height: var(--s); flex: none; padding-left: calc(var(--s) * .07); font-size: calc(var(--s) * .43); background: rgba(255,90,31,.92); }
+.embed-fx .embed-label { font-size: min(40px, 7cqw, 12cqh); word-break: keep-all; }
+.embed-fx0 { justify-content: center; align-items: center; text-align: center; gap: min(28px, 5cqh); }
+.embed-fx0::before { background: none; }
+.embed-fx0 .embed-play { position: relative; left: auto; top: auto; margin: 0; }
+.embed-fx.embed-fx0 .embed-label { font-size: min(56px, 8cqw, 14cqh); }
+.embed-fx .embed-label small { font-size: min(26px, 4.5cqw, 8cqh); }
 .embed-off { position: absolute; inset: 0; background: #111 center/cover no-repeat; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; color: #fff; font-family: inherit; text-align: center; pointer-events: auto; } /* 단독 HTML: 재생할 수 없을 때의 안내와 주소 */
 .embed-off::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.66); }
 .embed-off > * { position: relative; max-width: 100%; }

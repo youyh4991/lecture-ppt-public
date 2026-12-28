@@ -37,8 +37,11 @@
   if (still) return set(G.length, false); set(0, false);
   /* run=1: 한 번에 끝까지 차례로 */
   function go(k) { set(k, !calm); if (q.get('run') === '1' && k && k < G.length) { var id = run; setTimeout(function () { if (run === id) go(k + 1); }, calm ? 0 : Math.min(1800, 400 + G[k - 1].n * 32) + 350); } }
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : q.get('run') === '1' ? (cur ? 0 : 1) : G.length - cur; };
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0) { if (cur >= G.length || (q.get('run') === '1' && cur)) return false; go(cur + 1); return true; } if (!cur) return false; set(q.get('run') === '1' ? 0 : cur - 1, false); return true; };
-  addEventListener('click', function () { if (cur >= G.length) set(0, false); else go(cur + 1); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); set(Math.max(0, cur - 1), false); });
+  addEventListener('click', function (e) { if (out(e)) return back(); if (cur >= G.length) set(0, false); else go(cur + 1); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); set(Math.max(0, cur - 1), false); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>

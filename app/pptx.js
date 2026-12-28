@@ -419,6 +419,23 @@ const PPTX = (() => {
     g.font = '700 40px "Malgun Gothic", sans-serif'; g.textAlign = 'center'; g.fillText(label, 640, 500);
     return new Uint8Array(await (await canvasBlob(c)).arrayBuffer());
   }
+  /* 효과 화면(fx/…): 바탕 사진 위에 제목과 이름을 얹은 그림. 상자 크기에 맞춰 그림 */
+  async function fxJpg(fx, w, h) {
+    const k = Math.min(1, 1600 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.scale(k, k);
+    g.fillStyle = '#171C28'; g.fillRect(0, 0, w, h);
+    if (fx.img) try {
+      const u = URL.createObjectURL(await getBlob(fx.img)), im = new Image();
+      try { im.src = u; await im.decode(); const z = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * z, ih = im.naturalHeight * z; g.drawImage(im, (w - iw) / 2, (h - ih) / 2, iw, ih); } finally { URL.revokeObjectURL(u); }
+    } catch (err) { console.warn('pptx: 효과 화면의 사진을 넣지 못함', fx.img, err); }
+    const mid = !fx.img;   // 사진이 없는 효과는 이름을 가운데 크게
+    if (!mid) { const sh = g.createLinearGradient(0, h, 0, h * .4); sh.addColorStop(0, 'rgba(0,0,0,.72)'); sh.addColorStop(1, 'rgba(0,0,0,.12)'); g.fillStyle = sh; g.fillRect(0, 0, w, h); }
+    const big = Math.min(mid ? 56 : 40, h * .12), small = Math.min(26, h * .08), pad = Math.min(48, w * .05), face = 'Pretendard, "Malgun Gothic", sans-serif', lines = [];
+    g.font = `700 ${big}px ${face}`; let ln = '';
+    for (const wd of (fx.text || fx.name).split(/\s+/).filter(Boolean)) { const t = ln ? ln + ' ' + wd : wd; if (ln && g.measureText(t).width > w - pad * 2) { lines.push(ln); ln = wd; } else ln = t; } if (ln) lines.push(ln);
+    g.fillStyle = '#fff'; let y = mid ? h / 2 + (lines.length * big * 1.35 + small) / 2 : h - pad; const X0 = mid ? w / 2 : pad; if (mid) g.textAlign = 'center'; g.font = `400 ${small}px ${face}`; g.fillText((fx.text ? fx.name + ' · ' : '') + 'RyuPT 발표 화면에서 움직입니다', X0, y); y -= small * 1.7;
+    g.font = `700 ${big}px ${face}`; for (const t of lines.reverse()) { g.fillText(t, X0, y); y -= big * 1.35; }
+    return new Uint8Array(await (await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88))).arrayBuffer());
+  }
   function videoMeta(blob) { return new Promise((res) => { const u = URL.createObjectURL(blob), v = document.createElement('video'); const done = (d) => { URL.revokeObjectURL(u); res(d); }; v.preload = 'metadata'; v.onloadedmetadata = () => done(isFinite(v.duration) ? v.duration : 0); v.onerror = () => done(0); setTimeout(() => done(0), 8000); v.src = u; }); }
 
   /* 상자 안에 그림이 놓이는 자리 (CSS object-fit · object-position · 확대 · 뒤집기와 같은 계산)
@@ -593,6 +610,8 @@ const PPTX = (() => {
             const ps = p.kind === 'video' ? embedPoster(e) : p.kind === 'youtube' ? `https://i.ytimg.com/vi/${p.id}/hqdefault.jpg` : '';
             let im = ps ? await image(ps) : null;
             if (!im && p.kind === 'youtube') im = await image(`https://img.youtube.com/vi/${p.id}/hqdefault.jpg`); // 표지 그림을 다른 주소에서 한 번 더
+            const fx = !im && p.kind === 'web' && typeof fxInfo === 'function' && fxInfo(e.url);
+            if (fx) { posterKey = 'fx:' + [e.w, e.h, e.url].join(' '); if (!media.has(posterKey)) posterData = await fxJpg(fx, e.w, e.h); im = Object.assign(addMedia(posterKey, posterData, 'jpeg'), { w: e.w, h: e.h }); }
             if (!im) { posterKey = 'poster:' + p.kind; if (!media.has(posterKey)) posterData = await posterPng(p.kind === 'web' ? '웹 페이지' : p.kind === 'video' ? '동영상' : p.kind === 'youtube' ? (opts.online !== false ? 'YouTube 영상 · 누르면 재생' : 'YouTube 영상') : (opts.online !== false ? 'Vimeo 영상 · 누르면 재생' : 'Vimeo 영상')); im = Object.assign(addMedia(posterKey, posterData, 'png'), { w: 1280, h: 720 }); }
             const pl = placeImage(e.w, e.h, im.w, im.h, 'cover', 50, 50, 1) || { x: 0, y: 0, w: e.w, h: e.h, crop: null };
             const imgRid = rel(REL + 'image', '../media/' + im.name), spPr = xfrm(e.x, e.y, e.w, e.h, e.rotate) + roundGeom(e.radius || 0, e.w, e.h) + (e.shadow ? SHADOW(48, 16, 0.25) : '');

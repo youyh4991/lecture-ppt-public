@@ -61,8 +61,11 @@
   }
   function next() { cur = cur >= M.length ? 0 : cur + 1; draw(true); }
   var tm = +q.get('auto') > 0 ? setInterval(function () { if (cur >= M.length) clearInterval(tm); else next(); }, Math.max(.4, +q.get('auto')) * 1000) : 0;
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : M.length - cur; };
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0 ? cur >= M.length : cur <= 0) return false; clearInterval(tm); cur += d; draw(d > 0); return true; };
-  addEventListener('click', function () { clearInterval(tm); next(); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); clearInterval(tm); cur = Math.max(0, cur - 1); draw(false); });
+  addEventListener('click', function (e) { if (out(e)) return back(); clearInterval(tm); next(); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); clearInterval(tm); cur = Math.max(0, cur - 1); draw(false); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>

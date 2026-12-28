@@ -464,10 +464,31 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function fxStep(d) {
     for (const { n, e } of curNodes || []) {
       const f = e && e.type === 'embed' && !n.classList.contains('step-hidden') && n.querySelector('iframe');
-      try { if (f && f.contentWindow.fxStep && f.contentWindow.fxStep(d)) return true; } catch (x) { }   // 다른 사이트(YouTube 등)는 들여다볼 수 없음
+      try { if (f && f.contentWindow.fxStep && f.contentWindow.fxStep(d)) { broadcast(); return true; } } catch (x) { }   // 다른 사이트(YouTube 등)는 들여다볼 수 없음
     }
     return false;
   }
+  /* 이 장의 효과 화면에 남은 단계 수: 발표자 보기의 「다음」 자리에 적음 */
+  function fxLeft() {
+    let c = 0;
+    for (const { n, e } of curNodes || []) { const f = e && e.type === 'embed' && !n.classList.contains('step-hidden') && n.querySelector('iframe'); try { if (f && f.contentWindow.fxLeft) c += f.contentWindow.fxLeft(); } catch (x) { } }
+    return c;
+  }
+  window.fxReady = () => broadcast();   // 효과 화면이 다 뜨면 남은 단계 수를 알림
+  /* 효과 화면을 직접 누른 때: 남은 단계가 있으면 그 단계, 다 나왔으면 다음 장 */
+  window.fxNext = (ev, win) => { if (st.pen || anyOverlayOpen() || Date.now() - tapBlock < 600) return; if (st.blank) { setBlank(st.blank); return; }
+    /* 터치 화면에서 장을 넓게 덮은 효과: 다른 장과 같이 왼쪽 = 이전, 가운데 = 메뉴(화면을 거의 다 덮었을 때만), 오른쪽 = 다음 */
+    if (!cold && !st.ended && ev && (ev.pointerType ? ev.pointerType !== 'mouse' : matchMedia('(pointer: coarse)').matches)) {
+      if (st.zoom > 1) { hud('확대 중 — 두 손가락을 오므리면 원래대로'); return; }
+      const hit = (curNodes || []).find(({ n, e }) => { const f = e && e.type === 'embed' && n.querySelector('iframe'); return f && f.contentWindow === win; });
+      if (hit && hit.e.w > SLIDE_W * 0.6) {
+        const x = (hit.e.x + hit.e.w * ev.clientX / win.innerWidth) / SLIDE_W;
+        if (x < 1 / 3) { prev(); return; }
+        if (x <= 2 / 3 && hit.e.h > SLIDE_H * 0.9) { if (chromeShown()) sleep(); else wake(); return; }
+      }
+    }
+    next();
+  };
   function next() {
     if (cold) { startShow(); return; }
     if (st.ended) { return; }
@@ -499,7 +520,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       `<div class="psum-s">장별 시간은 편집기의 <b>점검</b>에서 볼 수 있습니다 (이 브라우저에 저장)</div>`;
   }
   let phoneTick = null, tapBlock = 0, fingerBusy = () => false;
-  function broadcast() { if (phoneTick) phoneTick(); if (channel) channel.postMessage({ type: 'state', idx: st.idx, step: st.step, ended: st.ended, timerStart: st.timerStart, pausedAt: st.pausedAt, mark: T.mark, blank: st.blank }); }
+  function broadcast() { if (phoneTick) phoneTick(); if (channel) channel.postMessage({ type: 'state', idx: st.idx, step: st.step, ended: st.ended, timerStart: st.timerStart, pausedAt: st.pausedAt, mark: T.mark, blank: st.blank, fx: fxLeft() }); }
   if (channel) channel.onmessage = (ev) => {
     const m = ev.data || {};
     if (m.type === 'hello') broadcast();
@@ -1238,22 +1259,28 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       </div>
       <div class="nv-goto" id="ngoto"></div></div>`;
     const $ = (id) => document.getElementById(id);
-    let s = { idx: 0, step: 0, timerStart: null, pausedAt: null, mark: 0, ended: false, blank: '' };
+    let s = { idx: 0, step: 0, timerStart: null, pausedAt: null, mark: 0, ended: false, blank: '', fx: 0 };
+    let drawn = '', nextLabel = '';
     const last = PresTime.last(name);
     /* 지금 구역 (발표 화면의 진행 막대와 같은 기준: 큰 두 자리 번호 · PART · 단독 「제1절」 글이 있는 장이 둘 이상일 때) */
     const DIVS = deck.slides.map((sl, i) => !sl.hidden && divider(sl)).map((d, i) => d ? Object.assign({ i }, d) : null).filter(Boolean).filter((d, j, a) => !j || a[j - 1].no !== d.no);
     const secAt = (i) => { if (DIVS.length < 2) return ''; let g = null; for (const d of DIVS) if (d.i <= i) g = d; return g ? `${g.no} ${g.title}`.trim() : ''; };
     function render() {
       if (!deck.slides[s.idx]) return; // 발표 창과 교안 사본이 다른 경우
-      const cur = $('cur'), nx = $('next'); cur.innerHTML = ''; nx.innerHTML = '';
+      const cur = $('cur'), nx = $('next'), at = s.idx + '/' + s.step;
+      if (at === drawn) { posLine(); return; } // 같은 장 · 같은 단계면 그림을 다시 그리지 않음
+      drawn = at; cur.innerHTML = ''; nx.innerHTML = '';
       const a = renderSlide(deck.slides[s.idx], deck, { mode: 'present', step: s.step }); cur.appendChild(a); fitSlide(cur, a);
       const ms = maxStep(deck.slides[s.idx]);
-      let nextLabel = '';
+      nextLabel = '';
       if (s.step < ms) { const b = renderSlide(deck.slides[s.idx], deck, { mode: 'present', step: s.step + 1 }); nx.appendChild(b); fitSlide(nx, b); nextLabel = `다음 클릭: 단계 ${s.step + 1}/${ms}`; }
       else { let j = s.idx + 1; while (j < N && deck.slides[j].hidden) j++; if (j < N) { const b = renderSlide(deck.slides[j], deck, { mode: 'present', step: 0 }); nx.appendChild(b); fitSlide(nx, b); nextLabel = `다음 슬라이드 ${j + 1}`; } else nextLabel = '마지막 슬라이드'; }
-      nx.previousElementSibling.textContent = nextLabel;
       $('notes').innerHTML = `<div class="lbl">노트</div>` + (esc(deck.slides[s.idx].notes || '').trim() || `<span class="muted">${NO_NOTE || '(노트 없음)'}</span>`);
-      const sg = secAt(s.idx);
+      posLine();
+    }
+    function posLine() {
+      const ms = maxStep(deck.slides[s.idx]), sg = secAt(s.idx);
+      $('next').previousElementSibling.textContent = s.fx ? `다음 클릭: 이 장의 효과 (${s.fx}번 남음)` : nextLabel;
       $('pos').textContent = (sg ? sg + '  ·  ' : '') + `${s.idx + 1} / ${N}` + (ms ? ` · ${s.step}/${ms}` : '') + (deck.slides[s.idx].hidden ? ' · 숨긴 슬라이드' : '') + (s.ended ? ' · 종료' : '');
       const bt = $('blankTag'); bt.hidden = !s.blank; bt.textContent = s.blank === 'white' ? '흰 화면 중 (W)' : '검은 화면 중 (B)';
     }
@@ -1288,7 +1315,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     setInterval(tick, 1000); tick();
     const send = (m) => channel && channel.postMessage(Object.assign({ type: 'nav' }, m));
     const edge = (d) => { let j = d > 0 ? 0 : N - 1; while (j >= 0 && j < N && deck.slides[j].hidden) j += d; return j >= 0 && j < N ? j : (d > 0 ? 0 : N - 1); }; // 숨긴 슬라이드를 건너뛴 처음 · 끝
-    if (channel) channel.onmessage = (ev) => { const m = ev.data || {}; if (m.type === 'bye') { window.close(); return; } if (m.type === 'state') { s = { idx: m.idx, step: m.step, timerStart: m.timerStart, pausedAt: m.pausedAt || null, mark: m.mark || 0, ended: m.ended, blank: m.blank || '' }; render(); tick(); } };
+    if (channel) channel.onmessage = (ev) => { const m = ev.data || {}; if (m.type === 'bye') { window.close(); return; } if (m.type === 'state') { s = { idx: m.idx, step: m.step, timerStart: m.timerStart, pausedAt: m.pausedAt || null, mark: m.mark || 0, ended: m.ended, blank: m.blank || '', fx: m.fx || 0 }; render(); tick(); } };
     $('bNext').onclick = () => send({ cmd: 'next' }); $('bPrev').onclick = () => send({ cmd: 'prev' });
     $('tReset').onclick = async () => { if (s.timerStart && elapsed() > 60 && !(await uiConfirm('타이머를 0 으로 되돌릴까요?', '이번 발표의 장별 시간도 새로 잽니다.', '0 으로'))) return; send({ cmd: 'timer', value: Date.now() }); };
     $('tPause').onclick = () => send({ cmd: 'pause' });

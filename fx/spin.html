@@ -35,8 +35,13 @@
   var x0 = null, x1 = 0, far = 0;
   addEventListener('pointerdown', function (e) { x0 = x1 = e.clientX; far = 0; vel = 0; tgt = null; D.classList.add('dn'); try { D.setPointerCapture(e.pointerId); } catch (z) { } });
   addEventListener('pointermove', function (e) { if (x0 === null) return; var d = (x1 - e.clientX) / innerWidth * n * 1.4; x1 = e.clientX; far = Math.max(far, Math.abs(e.clientX - x0)); pos += d; vel = d; show(); });
-  addEventListener('pointerup', function () { if (x0 === null) return; x0 = null; D.classList.remove('dn'); if (far < 6 && N.length) { pk = (pk + 1) % N.length; var g = N[pk].f; tgt = pos + ((g - pos) % n + n + n / 2) % n - n / 2; } go(); back(); });
+  addEventListener('pointerup', function (e) { if (x0 === null) return; x0 = null; D.classList.remove('dn'); if (far < 6 && out(e)) return back(); if (far < 6 && N.length) { pk = (pk + 1) % N.length; var g = N[pk].f; tgt = pos + ((g - pos) % n + n + n / 2) % n - n / 2; } go(); back(); });
   addEventListener('pointercancel', function () { x0 = null; });
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  function pin(k) { pk = k; var g = N[k].f; vel = 0; tgt = pos + ((g - pos) % n + n + n / 2) % n - n / 2; if (calm) { pos = tgt; tgt = null; } go(); }
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : N.length - 1 - pk; };
+  window.fxStep = function (d) { if (q.get('key') !== '1' || pk + d < 0 || pk + d >= N.length) return false; pin(pk + d); return true; };
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>

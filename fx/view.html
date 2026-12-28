@@ -27,8 +27,11 @@
   names.forEach(function (n, i) { if (!n) return; var b = mk('button', '', n, $('tabs')); b.type = 'button'; b.onclick = function (e) { e.stopPropagation(); show(i); back(); }; B.push(b); });
   function show(i) { var was = cur; cur = i; P.forEach(function (p, k) { p.className = 'pic' + (k === i ? ' on' : k === was ? ' gone' : ''); }); B.forEach(function (b, k) { b.className = k === i ? 'on' : ''; }); var f = $('inf'); f.textContent = ''; [['보이는 것', see[i]], ['모르는 것', no[i]]].forEach(function (x) { if (!x[1]) return; var d = mk('div', '', '', f); mk('span', '', x[0], d); d.appendChild(document.createTextNode(x[1])); }); if (q.get('note')) mk('p', '', q.get('note'), f); }
   show(0); if (still) { P.forEach(function (p) { p.style.transition = 'none'; }); return; }
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : P.length - 1 - cur; };
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (cur + d < 0 || cur + d >= P.length) return false; show(cur + d); return true; };
-  addEventListener('click', function () { show((cur + 1) % Math.max(1, P.length)); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); show((cur + P.length - 1) % P.length); });
+  addEventListener('click', function (e) { if (out(e)) return back(); show((cur + 1) % Math.max(1, P.length)); back(); }); addEventListener('contextmenu', function (e) { e.preventDefault(); show((cur + P.length - 1) % P.length); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>

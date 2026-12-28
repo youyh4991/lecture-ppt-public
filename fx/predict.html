@@ -50,9 +50,12 @@
   function show() { st = 2; D.classList.remove('stop'); D.classList.add('open'); if (src) a.play().catch(function () { }); }
   if (still) { place(); freeze(); return; }
   start();
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') !== '1' ? 0 : st === 2 ? 0 : 1; };
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0) { if (st === 2) return false; if (!st) freeze(); else show(); return true; } if (st !== 2) return false; D.classList.remove('open'); st = 0; freeze(); return true; };
-  addEventListener('click', function () { if (!st) freeze(); else if (st === 1) show(); else start(); back(); });
+  addEventListener('click', function (e) { if (out(e)) return back(); if (!st) freeze(); else if (st === 1) show(); else start(); back(); });
   addEventListener('contextmenu', function (e) { e.preventDefault(); if (st === 2) { D.classList.remove('open'); st = 0; freeze(); } else start(); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>
