@@ -41,6 +41,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .chips button { font-size: 14px; padding: 5px 11px; min-height: 36px; font-weight: 600; background: var(--ask); border-color: transparent; }
   .drop.over { border-color: #C4321A; box-shadow: 0 0 0 3px rgba(196, 50, 26, .25); }
+  .res { margin: 12px 0 0; padding: 0; list-style: none; } .res li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere; } .res b { font-weight: 800; } .res i { font-style: normal; display: inline-block; min-width: 84px; font-size: 14px; font-weight: 700; color: var(--mut); } .res s { text-decoration: none; background: var(--hit); color: var(--hitfg); border-radius: 5px; padding: 1px 4px; font-weight: 700; } .res u { text-decoration: none; background: var(--ask); border-radius: 5px; padding: 1px 4px; font-weight: 700; }
+  .ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .ask label { font-size: 15.5px; font-weight: 700; }
+  select { flex: 1; min-width: 160px; font: inherit; font-size: 16px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: inherit; }
+  select:focus-visible, summary:focus-visible { outline: 3px solid #3B7BFF; outline-offset: 2px; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-size: 15px; font-weight: 700; padding: 8px 0; } details .out { min-height: 0; font-size: 15px; }
+  .cap { font-size: 16px; margin: 16px 0 0; }
   .back { margin-top: 14px; } .back textarea, .back .out { min-height: 150px; }
 </style>
 </head>
@@ -60,6 +66,10 @@
       <div id="ask"></div>
       <div class="row"><input type="text" id="word" placeholder="더 가릴 말 (예: 소속, 사건 번호)" aria-label="더 가릴 말"><button id="add" type="button">가리기</button></div>
       <div class="row"><button class="main" id="copy" type="button" disabled>가린 글 복사</button><span class="small" id="count" style="margin:0"></span></div>
+      <div class="ask"><label for="job">AI 에 부탁할 일</label>
+        <div class="row" style="margin-top:6px"><select id="job"></select><button id="copyAsk" type="button" disabled>요청문과 함께 복사</button></div>
+        <details id="askBox"><summary>요청문 보기</summary><div class="out" id="askText" tabindex="0"></div></details>
+      </div>
       <p class="small">잘못 가린 말은 누르면 풀립니다. 놓치는 것이 있을 수 있으니 <b>복사하기 전에 눈으로 한 번 읽어 보세요.</b> 드문 직책과 날짜 · 장소가 합쳐지면 누구인지 드러날 수 있습니다.</p>
     </section>
   </div>
@@ -69,11 +79,23 @@
       <div><div class="out" id="res" tabindex="0" data-empty="되돌린 글이 여기에 나옵니다."></div>
       <div class="row"><button id="copy2" type="button" disabled>되돌린 글 복사</button><span class="small" id="left" style="margin:0"></span></div></div>
     </div>
+    <details><summary>답변이 마음에 들지 않을 때 다시 부탁하는 글</summary><div class="out" id="again" tabindex="0"></div><div class="row"><button id="copyAgain" type="button">다시 부탁하는 글 복사</button></div></details>
+    <details><summary>답변의 숫자와 날짜가 맞는지 AI 에 확인시키는 글</summary><div class="out" id="check" tabindex="0"></div><div class="row"><button id="copyCheck" type="button">확인시키는 글 복사</button></div></details>
     <p class="small">이 화면을 닫거나 새로 고치면 짝을 잊어 되돌릴 수 없습니다. 답변을 받을 때까지 열어 두세요.</p>
+  </section>
+  <section class="back" id="cmp"><h2>4. 고친 글 확인하기</h2>
+    <p class="small" style="margin:0 0 10px">AI 가 고친 글에서 숫자 · 날짜 · 조문 · 기관 이름이 바뀌었는지, 「해야 한다」가 「할 수 있다」로 바뀌었는지 찾습니다. 다른 글을 견주려면 두 칸에 바로 붙여 넣으세요.</p>
+    <div class="steps">
+      <textarea id="was" placeholder="고치기 전 글" aria-label="고치기 전 글" spellcheck="false"></textarea>
+      <textarea id="now" placeholder="고친 글" aria-label="고친 글" spellcheck="false"></textarea>
+    </div>
+    <div class="row"><button id="fill" type="button">위의 1번 글과 3번 글 가져오기</button><span class="small" id="diffN" style="margin:0" role="status" aria-live="polite"></span></div>
+    <div id="diff"></div>
   </section>
 </div>
 <script src="app/hwp/zip.js"></script>
 <script src="app/mask-core.js"></script>
+<script src="app/say-check.js"></script>
 <script src="app/mask.js"></script>
 </body>
 </html>

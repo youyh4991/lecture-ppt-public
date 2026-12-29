@@ -2645,7 +2645,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     });
   }
   /* 교안 도구: 목차 · 정리 장 자동 초안, 글자 크기 · 장 전환 한 번에, 용어 점검, 노트 시간 합계 */
-  const TERM_SETS = [['가슴압박', '흉부압박', '가슴 압박', '흉부 압박'], ['심폐소생술', 'CPR'], ['자동심장충격기', '자동제세동기', 'AED', '자동 제세동기'], ['심정지', '심장정지', '심장마비'], ['인공호흡', '구조호흡'], ['제세동', '심장충격'], ['영아', '유아'], ['환자', '대상자', '요구조자']];
+  const TERM_SETS = [['가슴압박', '흉부압박', '가슴 압박', '흉부 압박'], ['심폐소생술', 'CPR'], ['자동심장충격기', '자동제세동기', 'AED', '자동 제세동기'], ['심정지', '심장정지', '심장마비'], ['인공호흡', '구조호흡'], ['제세동', '심장충격'], ['영아', '유아'], ['환자', '대상자']];
   const TYPOS = [['됬', '됐'], ['할수', '할 수'], ['될수', '될 수'], ['있읍니다', '있습니다'], ['몇일', '며칠'], ['않되', '안 되'], ['안됩니다', '안 됩니다'], ['되요', '돼요'], ['금새', '금세'], ['어떻해', '어떡해'], ['로써의', '로서의'], ['갯수', '개수']];
   function noteMinutes() { let m = 0, n = 0, s = 0; for (const sl of S.deck.slides) { if (sl.hidden) continue; const k = /(\d+(?:\.\d+)?)\s*(분|초)/.exec(String(sl.notes || '').slice(0, 30)); if (k) { const v = k[2] === '초' ? +k[1] / 60 : +k[1]; m += v; if (!sl.skipShort) s += v; n++; } } return { m: Math.round(m * 10) / 10, n, s: Math.round(s * 10) / 10 }; }
   function netSlides() { const out = []; S.deck.slides.forEach((sl, i) => { if (!sl.hidden && sl.elements.some(e => e.type === 'embed' && /^https?:/i.test(e.url || ''))) out.push(i + 1); }); return out; } // ⏱ 2분 · ⏱ 30초
@@ -2695,7 +2695,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         <button class="btn" data-t="agenda">목차 장 만들기</button><button class="btn" data-t="summary">정리 장 (장 제목 여섯 개)</button><button class="btn" data-t="summary2" style="grid-column:1/-1">정리 장 (구역마다 한 줄)</button>
         <button class="btn" data-t="up">글자 전체 크게 (+10%)</button><button class="btn" data-t="down">글자 전체 작게 (−10%)</button>
         <label class="btn" style="justify-content:space-between">장 전환 한 번에 <select id="dtTr">${TRANS.filter(x => x[0]).map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></label><button class="btn" data-t="trans">모든 장에 적용</button>
-        <button class="btn" data-t="terms" style="grid-column:1/-1">용어 · 띄어쓰기 점검</button>
+        <button class="btn" data-t="terms">용어 · 띄어쓰기 점검</button><button class="btn" data-t="tone">말투 점검 (강의 대본까지)</button>
         <button class="btn" data-t="short" style="grid-column:1/-1" title="슬라이드 속성의 「짧게 할 때 뺌」을 켠 장을 건너뛰고 발표합니다">짧게 발표 (${S.deck.slides.filter(x => !x.hidden && !x.skipShort).length}장 · 뺄 장 ${S.deck.slides.filter(x => x.skipShort && !x.hidden).length}개)</button>
         <label class="btn" style="justify-content:space-between">표지 장 새로 넣기 <select id="dtCover"><option value="left">왼쪽 정렬 · 색 띠</option><option value="center">가운데 정렬</option><option value="band">굵은 색 판</option><option value="ecg">어두운 판 · 심전도</option></select></label><button class="btn" data-t="cover">맨 앞에 넣기</button>
         <button class="btn" data-t="everyOff" style="grid-column:1/-1" title="개체를 고르면 속성 창 맨 위에 「모든 장에 넣기 (로고)」 단추가 있습니다. 그렇게 넣은 것을 여기서 한 번에 뺍니다">모든 장에 넣은 개체(로고) 빼기</button>
@@ -2708,6 +2708,18 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     bg.querySelector('#dtClose').onclick = close;
     const textOf = (sl) => sl.elements.filter(e => e.type === 'text').map(e => stripHtml(e.html || '')).join(' ');
     const isCover = (sl, i) => i > 0 && i < S.deck.slides.length - 1 && !sl.hidden && textOf(sl).replace(/\s/g, '').length <= 34 && sl.elements.filter(e => e.type === 'text').length <= 4 && !sl.elements.some(e => e.type === 'chart' || e.type === 'table');
+    /* 말투 점검: 되풀이되는 표현과 어색한 말을 장의 글과 노트(강의 대본)에서 찾는다 (판단은 app/say-check.js) */
+    let toneList = [];
+    const showTone = () => {
+      const ch = [], where = {};
+      S.deck.slides.forEach((sl, i) => {
+        sl.elements.forEach(e => { if ((e.type === 'text' || e.type === 'shape') && e.html) { const id = i + ':' + e.id; where[id] = { i, el: e.id }; ch.push({ id, text: stripHtml(e.html) }); } });
+        if ((sl.notes || '').trim()) { where[i + ':n'] = { i, el: '' }; ch.push({ id: i + ':n', text: String(sl.notes) }); }
+      });
+      toneList = SayCheck.tone(ch).map(x => Object.assign(x, where[x.id]));
+      const by = new Map(); toneList.forEach((x, n) => { if (!by.has(x.msg)) by.set(x.msg, []); by.get(x.msg).push([x, n]); });
+      out.innerHTML = by.size ? Array.from(by).map(([msg, l]) => `<div style="margin-bottom:12px"><b>${esc(l[0][0].kind)}</b> ${esc(msg)}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">${l.slice(0, 24).map(([x, n]) => `<button class="btn sm" data-tone-go="${x.i}" title="이 장으로 갑니다">${x.i + 1}장${x.el ? '' : ' 대본'} · ${esc(x.find.slice(0, 26))}</button>${x.rep ? `<button class="btn sm ink" data-tone-fix="${n}">「${esc(x.rep)}」(으)로</button>` : ''}`).join('')}${l.length > 24 ? `<span class="muted">외 ${l.length - 24}곳</span>` : ''}</div></div>`).join('') + '<div class="muted">기계가 찾은 것이라 일부러 쓴 말이면 그대로 두세요. 장 번호를 누르면 그 장으로 갑니다.</div>' : '되풀이되거나 어색한 말투를 찾지 못했습니다.';
+    };
     const listSlide = (title, lines) => {
       close(); addSlide('content');
       const sl = curSlide(), tx = sl.elements.filter(e => e.type === 'text'), head = tx.find(e => e.role === 'title' || e.role === 'heading') || tx[0], body = tx.filter(e => e !== head).sort((a, b) => b.h * b.w - a.h * a.w)[0];
@@ -2722,6 +2734,22 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         const fix = (h) => String(h || '').split(/(<[^>]*>)/).map(part => part.startsWith('<') ? part : from.reduce((acc, w) => acc.split(w).map((seg, i, arr) => { if (i < arr.length - 1) c++; return seg; }).join(to), part)).join('');
         for (const sl of S.deck.slides) for (const e of sl.elements) if ((e.type === 'text' || e.type === 'shape') && e.html) e.html = fix(e.html);
         commit({ all: true }); renderAll(); out.innerHTML = `「${esc(to)}」(으)로 ${c}곳을 바꿨습니다. Ctrl+Z 로 되돌립니다.`; return;
+      }
+      const sd = ev.target.closest('[data-std]');
+      if (sd) { // 기존 용어를 소방 표준 용어로 (조사까지 맞춤, 「 」 안의 이름은 그대로)
+        const old = sd.dataset.std; let c = 0;
+        const fix = (h) => String(h || '').split(/(<[^>]*>)/).map(p => { if (p.startsWith('<')) return p; for (const x of SayCheck.terms(p).filter(y => y.old === old && y.rep).reverse()) { p = p.slice(0, x.a) + x.rep + p.slice(x.z); c++; } return p; }).join('');
+        for (const sl of S.deck.slides) for (const e of sl.elements) if (e.type === 'text' && e.html) e.html = fix(e.html);
+        commit({ all: true }); renderAll(); out.innerHTML = c ? `「${esc(old)}」 ${c}곳을 표준 용어로 바꿨습니다. 강의 대본은 그대로입니다. Ctrl+Z 로 되돌립니다.` : '글자 모양이 나뉘어 있어 바꾸지 못했습니다. 장에서 직접 고쳐 주세요.'; return;
+      }
+      const go = ev.target.closest('[data-tone-go]'); if (go) { close(); gotoSlide(+go.dataset.toneGo); return; }
+      const tf = ev.target.closest('[data-tone-fix]');
+      if (tf) { /* 바꿀 말이 분명한 곳만 고친다. 글 상자는 태그를 건드리지 않고 글자 조각 안에서, 노트는 그 자리에서 */
+        const x = toneList[+tf.dataset.toneFix], sl = S.deck.slides[x.i]; let ok = false;
+        const once = (h) => { const at = h.indexOf(x.find); if (at < 0 || ok) return h; ok = true; return h.slice(0, at) + x.rep + h.slice(at + x.find.length); };
+        if (x.el) { const e = sl.elements.find(y => y.id === x.el); if (e) e.html = String(e.html || '').split(/(<[^>]*>)/).map(p => p.startsWith('<') ? p : once(p)).join(''); } else sl.notes = once(String(sl.notes || ''));
+        if (ok) { commit({ all: true }); renderAll(); toast(`「${x.find}」 → 「${x.rep}」 (Ctrl+Z 로 되돌림)`, 2600); } else toast('글자 모양이 나뉘어 있어 바꾸지 못했습니다. 장에서 직접 고쳐 주세요', 3200);
+        showTone(); return;
       }
       const t = ev.target.closest('[data-t]'); if (!t) return; const k = t.dataset.t;
       if (k === 'agenda') {
@@ -2768,8 +2796,12 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         let mine = []; try { mine = (localStorage.getItem('ryu:terms') || '').split('\n').map(l => l.split('=').map(x => x.trim()).filter(Boolean)).filter(a => a.length > 1); } catch (e) { }
         for (const set of TERM_SETS.concat(mine)) { const hit = set.map(w => [w, per.map((t, i) => t.includes(w) ? i + 1 : 0).filter(Boolean)]).filter(x => x[1].length); if (hit.length > 1) rows.push('<b>같은 뜻, 다른 말</b> ' + hit.map(x => `${esc(x[0])} (${x[1].slice(0, 8).join(', ')}장)`).join(' · ') + '<br>' + hit.map(x => `<button class="btn sm" data-uni="${esc(x[0])}" data-from="${esc(hit.map(y => y[0]).filter(y => y !== x[0]).join('|'))}">모두 「${esc(x[0])}」(으)로</button>`).join(' ')); }
         for (const [bad, good] of TYPOS) { const at = per.map((t, i) => t.includes(bad) ? i + 1 : 0).filter(Boolean); if (at.length) rows.push(`<b>고칠 말</b> "${esc(bad)}" → "${esc(good)}" (${at.slice(0, 10).join(', ')}장)`); }
+        const std = new Map(); if (window.SayCheck) for (const x of SayCheck.terms(per.map((t, i) => ({ id: i, text: t })))) { if (!std.has(x.old)) std.set(x.old, { to: x.to, rep: false, at: new Set() }); const s = std.get(x.old); s.at.add(x.id + 1); if (x.rep) s.rep = true; }
+        for (const [old, s] of std) rows.push(`<b>소방 표준 용어</b> ${esc(old)} → 「${esc(s.to)}」 (${[...s.at].slice(0, 10).join(', ')}장)` + (s.rep ? `<br><button class="btn sm" data-std="${esc(old)}">「${esc(s.to)}」(으)로 바꾸기</button>` : ''));
+        if (std.size) rows.push('<span class="muted">표준 용어는 「소방분야 전문용어 표준화 고시」(소방청고시 제2026-31호)의 별표입니다. 자리 잡을 때까지 기존 용어를 함께 쓸 수 있으니, 법령 이름이나 원문을 옮긴 곳은 그대로 두세요.</span>');
         out.innerHTML = (rows.length ? rows.map(r => `<div style="margin-bottom:8px">· ${r}</div>`).join('') + '<div class="muted" style="margin-top:6px">자주 섞어 쓰는 말만 봅니다. 일부러 구분해 쓴 것이면 그대로 두세요. 단추를 누르면 슬라이드의 글에서 한 번에 바뀝니다 (노트는 그대로, Ctrl+Z 로 되돌림).</div>' : '섞어 쓴 용어나 자주 틀리는 말을 찾지 못했습니다.')
           + `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">내 낱말 묶음 고치기</summary><div class="muted" style="margin:6px 0">한 줄에 한 묶음, 같은 뜻인 말을 = 로 이어 적습니다. 예: 구급차=앰뷸런스</div><textarea id="dtTerms" rows="4" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:8px">${esc((() => { try { return localStorage.getItem('ryu:terms') || ''; } catch (e) { return ''; } })())}</textarea><button class="btn sm" data-t="termSave" style="margin-top:6px">묶음 저장하고 다시 점검</button></details>`;
+      } else if (k === 'tone') { showTone();
       } else if (k === 'termSave') {
         try { localStorage.setItem('ryu:terms', bg.querySelector('#dtTerms').value); } catch (e) { }
         bg.querySelector('[data-t="terms"]').click();

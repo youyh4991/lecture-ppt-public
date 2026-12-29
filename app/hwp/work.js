@@ -245,7 +245,7 @@
   ].map(([p, rep, hint]) => ({ re: new RegExp(p, 'g'), rep, hint }));
   // 서술식 → 개조식 끝맺음
   const ENDS = [[/했습니다\.?$/, '했음'], [/하였습니다\.?$/, '하였음'], [/합니다\.?$/, '함'], [/입니다\.?$/, '임'], [/됩니다\.?$/, '됨'], [/있습니다\.?$/, '있음'], [/없습니다\.?$/, '없음'], [/겠습니다\.?$/, '겠음'], [/습니다\.?$/, '음']];
-  const CATS = { form: '공문서 표기', plain: '쉬운 말', space: '띄어쓰기', sent: '문장', slot: '빈칸', shape: '짜임' };
+  const CATS = { form: '공문서 표기', plain: '쉬운 말', space: '띄어쓰기', sent: '문장', slot: '빈칸', shape: '짜임', tone: '말투', term: '표준 용어' };
 
   function scan() {
     const res = []; if (!W.doc) return { list: res, stat: {} };
@@ -345,11 +345,14 @@
     // 1쪽 보고서가 한 장을 넘음
     const pages = W.pages ? W.pages.length : 1;
     if (/보고/.test(title) && !/결과|자기기술서/.test(title) && pages > 1 && !gong) res.push({ cat: 'shape', b: nonEmpty[0] || blocks[0], a: 0, z: 0, find: '', msg: `보고서가 ${pages}쪽입니다 — 결재용이라면 1쪽으로 줄이고 나머지는 붙임으로 빼세요`, rep: null });
+    // 어색한 말투와 소방 표준 용어 (판단은 app/say-check.js)
+    if (window.SayCheck) for (const x of SayCheck.tone(blocks.map((b, i) => ({ id: i, text: texts.get(b) })))) res.push({ cat: 'tone', b: blocks[x.id], a: x.a, z: x.z, find: x.find, msg: x.msg, rep: x.rep });
+    if (window.SayCheck) for (const x of SayCheck.terms(blocks.map((b, i) => ({ id: i, text: texts.get(b) })))) res.push({ cat: 'term', b: blocks[x.id], a: x.a, z: x.z, find: x.find, msg: x.msg, rep: x.rep });
     // 겹치는 지적은 앞의 것만
     res.sort((x, y) => (blocks.indexOf(x.b) - blocks.indexOf(y.b)) || (x.a - y.a));
     const out = []; let lastB = null, lastZ = -1;
     for (const x of res) { if (x.b === lastB && x.z > x.a && x.a < lastZ) continue; out.push(x); if (x.z > x.a) { lastB = x.b; lastZ = x.z; } }
-    const real = out.filter(x => x.cat !== 'slot').length;
+    const real = out.filter(x => x.cat !== 'slot' && x.cat !== 'tone' && x.cat !== 'term').length; // 말투는 우수 문서 실측(1,000자당 1~3건)에 없던 항목이라 빼고 셈
     return { list: out, stat: { chars, pages, avg: sentN ? Math.round(sentLen / sentN) : 0, gong, press, per1k: chars ? +(real / chars * 1000).toFixed(1) : 0 } };
   }
 

@@ -14,7 +14,7 @@ const GateFind = (() => {
     ['DOC 한글 문서', '한글 문서를 만들고 고칩니다.', '한글 문서 hwp hwpx 공문 보고서 DOC', 'hangul.html', 1],
     ['VIDEO 영상 편집', '강의 영상을 자르고 자막을 넣습니다.', '영상 동영상 편집 자막 VIDEO 비디오', 'videos.html', 1],
     ['Fire box 파일 상자', '회사 · 집 · 휴대폰 사이에 파일을 주고받습니다.', '파일 상자 자료 공유 주고받기 카톡 사진 전송 파이어박스', 'fire-box.html', 1],
-    ['개인정보 가리기', 'AI 에 넣을 글의 이름과 연락처를 가립니다.', '개인정보 가리기 마스킹 이름 연락처 주민번호 AI', 'mask.html'],
+    ['개인정보 가리기', 'AI 에 넣을 글의 이름과 연락처를 가립니다.', '개인정보 가리기 마스킹 이름 연락처 주민번호 AI 요청문 프롬프트 회의 메모 요약', 'mask.html'],
     ['강사 소개', '강사 소개 화면을 엽니다.', '강사 소개 프로필 경력 류영현 자기소개', 'intro.html'],
     ['타이머', '실습과 쉬는 시간을 큰 글씨로 잽니다.', '타이머 시간 재기 쉬는 시간 초시계 카운트다운', 'fx/timer.html'],
     ['번호 뽑기', '교육생 번호를 무작위로 뽑습니다.', '번호 뽑기 추첨 발표자 무작위 랜덤', 'fx/picker.html'],
@@ -83,7 +83,7 @@ const GateFind = (() => {
   }
 
   /* ---------- 인터넷 ---------- */
-  const WEB = [['구글', '전체 검색', 'https://www.google.com/search?q='], ['네이버', '전체 검색', 'https://search.naver.com/search.naver?query='], ['네이버 뉴스', '최신 기사부터', 'https://search.naver.com/search.naver?where=news&sort=1&query='], ['구글 이미지', '사진과 그림', 'https://www.google.com/search?udm=2&q='], ['유튜브', '영상', 'https://www.youtube.com/results?search_query='], ['소방청 자료', '구글에서 소방청 누리집만', 'https://www.google.com/search?q=' + enc('site:nfa.go.kr ')], ['정부 기관 자료', '구글에서 go.kr 누리집만', 'https://www.google.com/search?q=' + enc('site:go.kr ')], ['네이버 학술정보', '논문과 연구', 'https://academic.naver.com/search.naver?query=']];
+  const WEB = [['구글', '전체 검색', 'https://www.google.com/search?q='], ['네이버', '전체 검색', 'https://search.naver.com/search.naver?query='], ['네이버 뉴스', '최신 기사부터', 'https://search.naver.com/search.naver?where=news&sort=1&query='], ['구글 이미지', '사진과 그림', 'https://www.google.com/search?udm=2&q='], ['유튜브', '영상', 'https://www.youtube.com/results?search_query='], ['119 소방영상', '소방 기관의 교육 · 홍보 영상', 'https://119firevideo.net/search?q='], ['소방법령정보', '법령과 화재안전기준 조문', 'https://fire-law-static.pages.dev/?q='], ['소방청 자료', '구글에서 소방청 누리집만', 'https://www.google.com/search?q=' + enc('site:nfa.go.kr ')], ['중앙소방학교 자료', '구글에서 소방학교 누리집만', 'https://www.google.com/search?q=' + enc('site:nfsa.go.kr ')], ['정부 기관 자료', '구글에서 go.kr 누리집만', 'https://www.google.com/search?q=' + enc('site:go.kr ')], ['네이버 학술정보', '논문과 연구', 'https://academic.naver.com/search.naver?query=']];
   function web(body) {
     body.innerHTML = `<h3>「${esc(q)}」 찾을 곳을 고르십시오</h3><div class="gf-web">${WEB.map(w => `<a href="${w[2] + enc(q)}" target="_blank" rel="noopener noreferrer"><b>${w[0]}</b><span>${w[1]}</span></a>`).join('')}</div><p class="fd-src">누르면 검색 결과가 새 창으로 열립니다. 넣은 말은 고른 곳으로만 전해집니다. 강의에 쓸 때는 정부 기관이나 언론사처럼 출처가 분명한 자료인지 확인해 주십시오.</p>`;
   }
