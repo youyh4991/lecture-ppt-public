@@ -15,8 +15,7 @@
 <style>
   * { box-sizing: border-box; margin: 0; } html, body { height: 100%; background: #0B0E16; color: #fff; overflow: hidden; font-family: 'Pretendard Variable', Pretendard, sans-serif; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
   .film { position: fixed; inset: 0; background: #0B0E16 center / cover no-repeat; } .film video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .shade { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(11, 14, 22, .82) 0, rgba(11, 14, 22, .5) 38%, rgba(11, 14, 22, 0) 58%); }
-  .shade.last { background: linear-gradient(0deg, rgba(11, 14, 22, .9) 10%, rgba(11, 14, 22, 0) 62%); }
+  .shade { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(11, 14, 22, .9) 0, rgba(11, 14, 22, .7) 34%, rgba(11, 14, 22, 0) 60%); }
   .slide { position: fixed; left: 5.2vw; top: 0; bottom: 0; width: 42vw; display: flex; flex-direction: column; justify-content: center; perspective: 1200px; visibility: hidden; font-size: min(1.32vw, 2.5vh); }
   .slide.on { visibility: visible; } .slide > * { opacity: 0; }
   .slide.on > * { animation: come .75s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--d, 0s) + var(--n, 0) * .14s); }
@@ -25,7 +24,7 @@
   .main { font-size: 1.62em; font-weight: 700; line-height: 1.5; } .sub { font-size: 1.3em; line-height: 1.6; color: #D5DBE6; margin-top: 1em; }
   .row { font-size: 1.42em; line-height: 1.5; padding: .62em 0 .62em 1em; border-left: 3px solid #FF9A5C; margin-bottom: .55em; } .row b { display: block; font-size: 1.12em; } .row span { color: #C3CBD9; font-size: .88em; }
   .row.blue { border-color: #8CC4FF; } .lic { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; margin-top: 1em; } .lic div { font-size: 1.2em; font-weight: 600; padding: .7em .95em; border: 1px solid rgba(140, 196, 255, .45); border-radius: 12px; background: rgba(18, 26, 44, .75); }
-  .end { left: 0; width: 100%; align-items: center; justify-content: flex-end; text-align: center; padding-bottom: 15vh; } .end h2 { margin-bottom: .35em; font-size: 3.3em; } .end .sub { margin-top: .4em; } .note { font-size: 1em; color: #9AA5B8; margin-top: 1.6em; }
+  .note { font-size: 1em; color: #9AA5B8; margin-top: 1.6em; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 5.2vw calc(18px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; z-index: 5; }
   button, .bar a { all: unset; box-sizing: border-box; cursor: pointer; font: 600 15px/1 'Pretendard Variable', Pretendard, sans-serif; color: #fff; padding: 12px 15px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(14, 18, 29, .72); white-space: nowrap; }
   button:hover, .bar a:hover { border-color: #FF9A5C; } button:focus-visible, .bar a:focus-visible { outline: 3px solid #FF9A5C; outline-offset: 2px; } button[aria-pressed=true] { background: #FF9A5C; color: #1B120C; } button:disabled { opacity: .35; cursor: default; }
@@ -33,9 +32,9 @@
   .text .film, .text .bar { display: none; } .text, .text body { background: transparent; } .still .slide.on > *, .text .slide.on > * { animation: none; opacity: 1; }
   @media (orientation: portrait) {
     .film { bottom: auto; height: 46%; } .film video, .film { object-position: 82% 50%; background-position: 82% 50%; } .shade { height: 46.2%; background: linear-gradient(180deg, rgba(11, 14, 22, .1) 60%, #0B0E16 100%); }
-    .slide { left: 6vw; right: 6vw; width: auto; top: 43%; bottom: 84px; justify-content: flex-start; font-size: min(3.2vw, 1.48vh); } h2 { margin: .1em 0 .4em; } .end { justify-content: center; padding: 0; } .film.last video { object-position: 50% 50%; } .film.last { background-position: 50% 50%; }
+    .slide { left: 6vw; right: 6vw; width: auto; top: 43%; bottom: 84px; justify-content: flex-start; font-size: min(3.2vw, 1.48vh); } h2 { margin: .1em 0 .4em; }
     .dots i { width: 11px; } .bar { padding-left: 4vw; padding-right: 4vw; gap: 5px; } .bar button, .bar a { padding: 12px 9px; font-size: 14px; } .dots { margin-left: 2px; gap: 0; } .dots button { padding: 14px 2px !important; } #full { display: none; } }
-  @media (orientation: landscape) and (max-width: 1500px) { .slide:not(.end) { width: 46vw; } }
+  @media (orientation: landscape) and (max-width: 1500px) { .slide { width: 46vw; } }
   @media (orientation: landscape) and (max-height: 480px) { .slide { bottom: 46px; } .bar { padding-bottom: 8px; } .bar button, .bar a { padding: 9px 11px; font-size: 13px; } .slide { font-size: min(1.32vw, 2.45vh); } }
   @media (prefers-reduced-motion: reduce) { .slide.on > * { animation: none; opacity: 1; } }
 </style>
@@ -53,7 +52,7 @@
 
 <section class="slide" style="--d:1.9s"><p class="tag">표창과 자격</p><h2>현장과 교육에서<br>쌓은 기록</h2><div class="row"><b>소방청장 표창</b><span>제64주년 소방의 날 유공 (2026)</span></div><div class="row"><b>인천광역시장 표창</b><span>2022년 소방안전교육 업무유공</span></div><div class="lic"><div>1급 응급구조사</div><div>화재감식평가기사</div><div>위험물기능사</div><div>소형선박조종사</div></div></section>
 
-<section class="slide end" style="--d:1.9s"><h2>현장에서 배운 것을 나누겠습니다</h2><p class="main">류영현</p><p class="sub">인천소방학교 지휘역량강화센터 교수요원<br>유한대학교 응급구조과 겸임조교수</p><p class="note">화면의 인물 · 현장 사진은 AI 로 만든 그림입니다.</p></section>
+<section class="slide" style="--d:1.9s"><h2>현장에서 배운 것을<br>나누겠습니다</h2><p class="main">류영현</p><p class="sub">인천소방학교 지휘역량강화센터 교수요원<br>유한대학교 응급구조과 겸임조교수</p><p class="note">화면의 인물 · 현장 사진은 AI 로 만든 그림입니다.</p></section>
 
 <nav class="bar" aria-label="넘기기"><button id="prev" type="button">이전</button><button id="next" type="button">다음</button><div class="dots" id="dots"></div><button id="auto" type="button" aria-pressed="false">자동 재생</button><button id="full" type="button">전체 화면</button><a id="save" href="assets/intro/ryu-intro.mp4" download="류영현 강사 소개.mp4">영상 저장</a></nav>
 <script>
@@ -67,7 +66,7 @@
   function go(i) {
     i = Math.max(0, Math.min(N - 1, i)); if (i === cur) return; var fwd = i === cur + 1; cur = i; clearTimeout(timer); t0 = Date.now();
     S.forEach(function (s, k) { s.classList.toggle('on', k === i); }); [].forEach.call($('dots').children, function (d, k) { d.classList.toggle('on', k === i); if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
-    $('prev').disabled = !i; $('next').textContent = i === N - 1 ? '처음으로' : '다음'; $('film').classList.toggle('last', i === N - 1); document.querySelector('.shade').classList.toggle('last', i === N - 1);
+    $('prev').disabled = !i; $('next').textContent = i === N - 1 ? '처음으로' : '다음'; 
     if (only) return;
     $('film').style.backgroundImage = 'url(assets/intro/c' + i + '.jpg)';   /* 영상이 아직 안 왔거나 못 틀 때 보이는 멈춘 그림 */
     if (ok) { if (!(fwd && Math.abs(v.currentTime - CH[i]) < .25)) v.currentTime = calm ? endOf(i) : CH[i] + .001; if (!calm) { var p = v.play(); if (p) p.catch(function () { }); } }

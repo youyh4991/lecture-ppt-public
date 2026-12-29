@@ -13,10 +13,10 @@
 <link rel="apple-touch-icon" href="app/icons/icon-192.png">
 <style>
   /* 들어가는 문: 게스트(보기 전용) 또는 관리자(접속코드)를 고른다. 켤 때마다 이 화면에서 고른다. 교안 목록 주소(gyoan.html)를 바로 열면 건너뛴다.
-     2026-12-29: 가운데 안내 대원(fx/gate3d.html, 그림 assets/gate/gate-ryu.webp), 왼쪽 시계와 날씨(app/gate-hud.js), 오른쪽 들어가는 문. 화면은 늘 어두운 바탕. */
+     2026-12-29: 가운데 안내 대원(fx/gate3d.html, 그림 assets/gate/gate-ryu-full.webp), 왼쪽 시계와 날씨(app/gate-hud.js), 오른쪽 들어가는 문. 화면은 늘 어두운 바탕. */
   html { height: 100%; background: #0B0E16; } body { min-height: 100%; margin: 0; box-sizing: border-box; }
   body { background: #0B0E16 center / cover no-repeat fixed; color: #fff; --line: rgba(255, 255, 255, .14); --pane: rgba(14, 18, 29, .72); --dim: #B4BDCD; --or: #FF9A5C; }
-  body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .84), rgba(11, 14, 22, .74) 50%, rgba(11, 14, 22, .92)); }
+  body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .8), rgba(11, 14, 22, .56) 45%, rgba(11, 14, 22, .86)); }
   .gate { position: relative; box-sizing: border-box; width: min(1500px, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 22px 34px 20px; display: grid; grid-template: auto 1fr auto / minmax(270px, 340px) minmax(0, 1fr) minmax(310px, 380px); gap: 14px 26px; }
   .gate[hidden] { display: none; }
   .gate-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
@@ -51,6 +51,7 @@
   .gate-choice b { font-size: 23px; font-weight: 800; } .gate-choice.admin b { color: #FFB08A; } .gate-choice span { font-size: 15.5px; line-height: 1.5; color: #DCE1EA; word-break: keep-all; }
   .gate-choice.box { grid-column: auto; min-height: 0; align-items: flex-start; } .gate-choice.box .txt { padding: 15px 16px; } .gate-choice.box b { font-size: 18px; color: #fff; } .gate-choice.box span { font-size: 14px; color: var(--dim); }
   .gate-choice.ws { align-items: flex-end; min-height: 112px; } .gate-choice.ws img { position: absolute; right: 0; top: 0; width: 66%; height: 100%; object-fit: cover; object-position: 60% 22%; } .gate-choice.ws::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0D111B 34%, rgba(13, 17, 27, 0) 78%); }
+  #asBox::after, #asMask::after { background: linear-gradient(90deg, #0D111B 42%, rgba(13, 17, 27, 0) 74%); } #asBox img, #asMask img { width: 62%; object-position: 50% 50%; }
   .gate-bot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14.5px; color: var(--dim); }
   .gate-bot button { all: unset; cursor: pointer; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--pane); } .gate-bot button:hover, .gate-bot button:focus-visible { border-color: var(--or); } .gate-bot em { margin-left: auto; font-style: normal; }
   .gate-bot .me { background: var(--or); border-color: var(--or); color: #1B120C; margin-right: 10px; } .gate-bot .me:hover, .gate-bot .me:focus-visible { background: #FFB386; }
@@ -97,11 +98,11 @@
     <button class="gate-choice box ws" id="asVideo" type="button">
       <img alt="" src="assets/ui/card-video.webp"><div class="txt"><b>VIDEO</b><span>영상 편집<br>(관리자)</span></div>
     </button>
-    <button class="gate-choice box" id="asBox" type="button">
-      <div class="txt"><b>Fire box</b><span>집 · 휴대폰과 주고받는 내 파일 상자 (관리자)</span></div>
+    <button class="gate-choice box ws" id="asBox" type="button">
+      <img alt="" src="assets/gate/card-box.webp"><div class="txt"><b>Fire box</b><span>내 파일 상자<br>(관리자)</span></div>
     </button>
-    <button class="gate-choice box" id="asMask" type="button">
-      <div class="txt"><b>개인정보 가리기</b><span>AI 에 글을 넣기 전에 이름과 연락처를 가립니다</span></div>
+    <button class="gate-choice box ws" id="asMask" type="button">
+      <img alt="" src="assets/gate/card-mask.webp"><div class="txt"><b>개인정보<br>가리기</b><span>AI 에 넣기 전</span></div>
     </button>
   </div>
   <footer class="gate-bot"><button type="button" data-tool="intro.html" class="me">강사 소개</button><span>바로 쓰는 수업 도구</span><button type="button" data-tool="fx/timer.html">타이머</button><button type="button" data-tool="fx/picker.html">번호 뽑기</button><button type="button" data-tool="fx/cpr-metronome.html">가슴압박 박자</button><em>들어간 뒤에도 왼쪽 위 모드 표식을 눌러 바꿀 수 있습니다.</em></footer>
