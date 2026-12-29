@@ -1,4 +1,4 @@
-/* 3D 화면이 함께 쓰는 도구 (device3d · alarmflow · receiver-r). three.lite.js 를 먼저 불러야 합니다.
+/* 3D 화면이 함께 쓰는 도구 (device3d · alarmflow · receiver-r). three.lite.js 와 room-env.js 를 먼저 불러야 합니다.
    var K = Kit3D({ fov: 30, need: … }) → 무대 · 재질 · 글자판 · 모형 읽기 · 이름표 · 발표 화면 잇기 */
 window.Kit3D = function (o) {
   'use strict'; o = o || {};
@@ -8,7 +8,7 @@ window.Kit3D = function (o) {
   if (!T) { K.fail('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); return null; }
   var R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: K.still }); } catch (e) { K.fail('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); return null; }
   K.R = R; R.domElement.className = 'view'; D.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
-  var S = K.S = new T.Scene(), C = K.C = new T.PerspectiveCamera(o.fov || 30, 1, .05, 120); S.environment = new T.PMREMGenerator(R).fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = o.env || .45; S.background = new T.Color(o.bg || '#161C2B');
+  var S = K.S = new T.Scene(), C = K.C = new T.PerspectiveCamera(o.fov || 30, 1, .05, 120); S.environment = RoomEnv(T, R); S.environmentIntensity = o.env || .45; S.background = new T.Color(o.bg || '#161C2B');
   K.M = function (c, r, m, x) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, x || {})); };
   K.box = function (w, h, d, mat, x, y, z, to) { var b = new T.Mesh(new T.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; (to || S).add(b); return b; };
   K.pipe = function (a, b, r, mat, to) { var p = new T.Vector3().fromArray(a), e = new T.Vector3().fromArray(b), d = e.clone().sub(p), c = new T.Mesh(new T.CylinderGeometry(r, r, d.length(), 12), mat); c.position.copy(p).add(e).multiplyScalar(.5); c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); (to || S).add(c); return c; };

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html data-low="0.35" lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,6 +23,7 @@
 </style>
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
+<script src="../app/vendor/room-env.js"></script>
 </head>
 <body>
 <div id="shade"></div><svg id="sv"></svg><div id="ls"></div><div id="ti"></div><div id="cap"></div><div id="nt"></div>
@@ -33,7 +34,7 @@
   if (!window.THREE) return say('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return say('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
   D.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = day ? .95 : .92; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false;
-  var S = new T.Scene(), C = new T.PerspectiveCamera(30, 1, .5, 420), V = function (x, y, z) { return new T.Vector3(x, y, z); }, pm = new T.PMREMGenerator(R); S.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = day ? .4 : .22;
+  var S = new T.Scene(), C = new T.PerspectiveCamera(30, 1, .5, 420), V = function (x, y, z) { return new T.Vector3(x, y, z); }; S.environment = RoomEnv(T, R); S.environmentIntensity = day ? .4 : .22;
   var seed = 7, rn = function () { seed = (seed * 16807) % 2147483647; return (seed & 0xfffff) / 0x100000; }, pick = function (a) { return a[Math.floor(rn() * a.length)]; };
   function paint(w, h, f) { var c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
   var font = function (n) { return '800 ' + n + 'px "Pretendard Variable","Malgun Gothic","Noto Sans KR",sans-serif'; };
@@ -58,7 +59,7 @@
   S.background = paint(16, 512, function (g) { var a = g.createLinearGradient(0, 0, 0, 512); (day ? [[0, '#7FB2E8'], [.6, '#C9DFF3'], [1, '#EAF1F6']] : [[0, '#20284F'], [.42, '#544F86'], [.7, '#A8748F'], [1, '#D9977F']]).forEach(function (s) { a.addColorStop(s[0], s[1]); }); g.fillStyle = a; g.fillRect(0, 0, 16, 512); });
   S.fog = new T.Fog(day ? '#CFE0EE' : '#6D5F88', 85, 260);
   S.add(day ? new T.HemisphereLight('#DCEBFF', '#8A8478', 1.5) : new T.HemisphereLight('#7F93EE', '#4A3C55', 1.15));
-  var sun = new T.DirectionalLight(day ? '#FFF2DC' : '#FFB183', day ? 2.7 : 1.75); sun.position.set(-34, 52, 46); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); (function (c) { c.left = c.bottom = -58; c.right = c.top = 58; c.near = 5; c.far = 190; })(sun.shadow.camera); sun.shadow.bias = -.0004; sun.shadow.normalBias = .08; S.add(sun);
+  var sun = new T.DirectionalLight(day ? '#FFF2DC' : '#FFB183', day ? 2.7 : 1.75); sun.position.set(-34, 52, 46); sun.castShadow = true; (function (n) { sun.shadow.mapSize.set(n, n); })(window.FxSmooth && FxSmooth.q < 1 ? 2048 : 4096); (function (c) { c.left = c.bottom = -58; c.right = c.top = 58; c.near = 5; c.far = 190; })(sun.shadow.camera); sun.shadow.bias = -.0004; sun.shadow.normalBias = .08; S.add(sun);
 
   /* ---------- 거리 세우기 ---------- */
   var ROAD = '#4B4E60', WALK = '#B3AFB8', LINE = '#E9E7E4';

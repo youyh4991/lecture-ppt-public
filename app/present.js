@@ -175,6 +175,8 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function show(i, step, dir) {
     const old = curLayer, fromIdx = st.idx;
     if (old && fromIdx !== i) account();
+    /* 앞 장의 효과 화면은 넘기는 순간 멈춤: 전환하는 동안 두 장이 함께 그리지 않게 하고, 치울 때 화면이 서지 않게 함 */
+    if (old) old.querySelectorAll('iframe').forEach(f => { try { f.contentWindow.requestAnimationFrame = () => 0; if (f.contentWindow.FxSmooth) f.contentWindow.FxSmooth.stop(); } catch (e) { } });
     const layer = makeLayer(i, step, dir < 0);
     const tr = old ? transitionOf(i) : 'none';
     if (tr === 'morph') {

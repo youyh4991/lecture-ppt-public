@@ -21,6 +21,7 @@
 </style>
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
+<script src="../app/vendor/room-env.js"></script>
 </head>
 <body>
 <svg id="sv"></svg><div id="ls"></div><div id="cap"></div>
@@ -31,7 +32,7 @@
   if (!window.THREE) { cap('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); return; }
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still, alpha: q.get('bare') === '1' }); } catch (e) { cap('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); return; }
   document.body.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
-  var S = new T.Scene(), C = new T.PerspectiveCamera(40, 1, .05, 200), V = function (x, y, z) { return new T.Vector3(x, y, z); }, pm = new T.PMREMGenerator(R); S.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = .55;
+  var S = new T.Scene(), C = new T.PerspectiveCamera(40, 1, .05, 200), V = function (x, y, z) { return new T.Vector3(x, y, z); }; S.environment = RoomEnv(T, R); S.environmentIntensity = .55;
   var M = function (c, r, m, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, o || {})); }, glow = function (c) { return new T.MeshBasicMaterial({ color: c }); };
   function put(geo, mat, x, y, z, to, cast) { var o = new T.Mesh(geo, mat); o.position.set(x || 0, y || 0, z || 0); if (cast !== false) o.castShadow = o.receiveShadow = true; (to || S).add(o); return o; }
   function box(w, h, d, mat, x, y, z, to, cast) { return put(new T.BoxGeometry(w, h, d), mat, x, y, z, to, cast); } function cyl(a, b, h, mat, x, y, z, to, n) { return put(new T.CylinderGeometry(a, b, h, n || 32), mat, x, y, z, to); }
