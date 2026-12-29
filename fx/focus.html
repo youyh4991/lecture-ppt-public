@@ -10,7 +10,7 @@
      주소 옵션: ?img=assets/사진.jpg
        &spots=x,y,w,h,설명|x,y,w,h,설명   (0~1 사이 값, 왼쪽 위 기준 네모)
        &pins=x,y,설명|x,y,설명             (번호 핀. spots 대신 쓰면 화면은 그대로 두고 핀만 차례로 찍힘)
-       &auto=4(몇 초마다 스스로 넘김) &loop=0(스스로 넘길 때 마지막 자리에서 멈춤) &fit=contain(기사 캡처처럼 잘리면 안 될 때) &zoom=0(다가가지 않고 테두리만) &dark=0 &still=1
+       &auto=4(몇 초마다 스스로 넘김) &loop=0(스스로 넘길 때 마지막 자리에서 멈춤) &fit=contain(기사 캡처처럼 잘리면 안 될 때) &zoom=0(다가가지 않고 테두리만) &dark=0 &still=1 &key=1(발표 리모컨으로 한 곳씩)
        &edit=1  자리 잡기 도우미: 사진 위에서 끌어 네모를 그리면(또는 한 번 누르면 핀) 주소에 넣을 숫자가 아래에 나옵니다 */
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0A0C11; }
   body { font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; cursor: pointer; }
@@ -92,7 +92,12 @@
     return;
   }
   if (q.get('still') !== '1') addEventListener('contextmenu', function (ev) { ev.preventDefault(); clearInterval(timer); go(cur < 0 ? list.length - 1 : cur - 1); });
-  if (q.get('still') !== '1') addEventListener('click', function () { clearInterval(timer); next(); try { if (parent !== window) parent.focus(); } catch (e) { } });
+  /* key=1: 발표 리모컨 · 키보드의 다음 단추로 한 곳씩 가고, 다 본 뒤에 장이 넘어감 */
+  var KEY = q.get('key') === '1';
+  window.fxLeft = function () { return KEY ? list.length - 1 - cur : 0; };
+  window.fxStep = function (d) { if (!KEY) return false; if (d > 0) { if (cur + 1 >= list.length) return false; go(cur + 1); return true; } if (cur < 0) return false; go(cur - 1); return true; };
+  if (q.get('still') !== '1') addEventListener('click', function (e) { clearInterval(timer); var sent = false; try { if (KEY && parent !== window && parent.fxNext) { parent.fxNext(e, window); sent = true; } } catch (x) { } if (!sent) next(); try { if (parent !== window) parent.focus(); } catch (x) { } });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
 })();
 </script>
 </body>
