@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>첫 화면 안내 대원</title>
 <!-- 첫 화면(index.html) 가운데의 3D 안내 대원과 날씨 구슬. 바탕은 비어 있어(투명) 뒤의 화면이 비칩니다.
-     대원: GPT 로 만든 실사 전신 그림(2026-12-29). 내민 손 위에 날씨 구슬이 떠 있음.
+     대원: GPT 로 만든 실사 전신 그림(2026-12-29). 내민 손 위에 날씨 구슬(sky-orb.js)이 떠 있음.
      밖에서 부르는 것: window.gateScene.weather('sun|part|cloud|fog|rain|snow|storm', 밤인지) · wave() · look(-1~1, -1~1)
-     주소: still=1 멈춘 모습 · w=날씨 · night=1 -->
+     주소: still=1 멈춘 모습 · w=날씨 · night=1 · moon=0~1(달 나이, 시험용) -->
 <style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; } canvas { display: block; width: 100%; height: 100%; }</style>
 </head>
 <body>
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
-<script src="../app/vendor/room-env.js"></script>
+<script src="sky-orb.js"></script>
 <script>
 (function () {
   'use strict';
@@ -21,18 +21,10 @@
   try { R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: still }); } catch (e) { return; }   /* 3D 를 못 쓰면 비워 둠: 첫 화면은 그대로 쓸 수 있음 */
   document.body.appendChild(R.domElement); R.setClearColor(0, 0); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
   var S = new T.Scene(), C = new T.PerspectiveCamera(28, 1, .1, 60);
-  S.environment = RoomEnv(T, R); S.environmentIntensity = .32;
-  S.add(new T.HemisphereLight('#CFE0FF', '#4A3226', .55));
-  var key = new T.DirectionalLight('#FFEBD8', 1.75); key.position.set(2.5, 4, 5); S.add(key);
-  var rim = new T.DirectionalLight('#FF7A3C', 2.6); rim.position.set(-3, 3, -4); S.add(rim);
-  var rim2 = new T.DirectionalLight('#6FB4FF', 1.6); rim2.position.set(4, 2, -3); S.add(rim2);
-
-  function std(c, r, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .8 : r }, o || {})); }
   function add(g, m, x, y, z, to, sx, sy, sz) { var o = new T.Mesh(g, m); o.position.set(x, y, z); if (sx) o.scale.set(sx, sy || sx, sz || sx); (to || S).add(o); return o; }
   function group(x, y, z, to) { var g = new T.Group(); g.position.set(x, y, z); (to || S).add(g); return g; }
   function canvas(w, h, f) { var c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
   function glow(map, o) { return new T.MeshBasicMaterial(Object.assign({ map: map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }, o || {})); }
-  var ball = new T.SphereGeometry(1, 28, 20), small = new T.SphereGeometry(1, 14, 10);
 
   /* ---------- 홀로그램 고리 ---------- */
   function ringTex(kind) {
@@ -67,29 +59,12 @@
   im.onload = function () { var t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; pm.map = t; pm.needsUpdate = true; shown = last; if (still) draw(0); }; im.src = '../assets/gate/gate-ryu-full.webp';
   var shown = -1, OX = PX + (PALM[0] - .5) * PW - .02, OY = .16 + (1 - PALM[1]) * PH + .47;
 
-  /* ---------- 날씨 구슬: 뼈대만 있는 이십면체 안에 지금 날씨 ---------- */
-  var orb = group(OX, OY, .25); orb.scale.setScalar(.82); var wire = group(0, 0, 0, orb), inside = group(0, 0, 0, orb), G = (1 + Math.sqrt(5)) / 2, V = [];
-  [[-1, G, 0], [1, G, 0], [-1, -G, 0], [1, -G, 0], [0, -1, G], [0, 1, G], [0, -1, -G], [0, 1, -G], [G, 0, -1], [G, 0, 1], [-G, 0, -1], [-G, 0, 1]].forEach(function (a) { var l = Math.hypot(a[0], a[1], a[2]); V.push(new T.Vector3(a[0], a[1], a[2]).multiplyScalar(.5 / l)); });
-  var wm = new T.MeshBasicMaterial({ color: '#8CC4FF', transparent: true, opacity: .75, toneMapped: false }), stick = new T.CylinderGeometry(.0055, .0055, 1, 6), up = new T.Vector3(0, 1, 0);
-  V.forEach(function (p, i) { add(small, wm, p.x, p.y, p.z, wire, .016); for (var j = i + 1; j < 12; j++) { var q = V[j], L = p.distanceTo(q); if (L < .54) { var o = add(stick, wm, (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, wire, 1, L, 1); o.quaternion.setFromUnitVectors(up, q.clone().sub(p).normalize()); } } });
-  add(quad, glow(rt[3], { opacity: .35 }), 0, 0, -.3, orb, 1.5);
-  var CL = std('#E9EEF7', .95), DK = std('#8A94A8', .95), DROP = new T.MeshBasicMaterial({ color: '#8FC7FF', toneMapped: false }), SNOW = std('#FFFFFF', .7), falls = [];
-  function weather(k, night) {
-    while (inside.children.length) inside.remove(inside.children[0]); falls = [];
-    function sun(x, y, s) { if (night) { var c = add(ball, std('#FFE9A8', .6, { emissive: '#C79A3A', emissiveIntensity: .7 }), x, y, -.02, inside, s); add(small, std('#B98F3C', .9), x + s * .35, y + s * .3, s * .7, inside, s * .16); add(small, std('#B98F3C', .9), x - s * .3, y - s * .25, s * .75, inside, s * .22); return c; }
-      var g = group(x, y, -.02, inside); add(ball, std('#FFC24A', .5, { emissive: '#FF8A1E', emissiveIntensity: .9 }), 0, 0, 0, g, s); for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, o = add(new T.CapsuleGeometry(.014, .045, 4, 8), DROP.clone(), Math.cos(a) * s * 1.5, Math.sin(a) * s * 1.5, 0, g); o.material.color.set('#FFB347'); o.rotation.z = a + Math.PI / 2; } g.userData.spin = .35; return g; }
-    function cloud(m, x, y, s) { var g = group(x, y, .04, inside); [[0, 0, 0, .15], [-.14, -.03, 0, .1], [.15, -.03, 0, .11], [.06, .07, -.02, .12], [-.06, .05, .03, .1]].forEach(function (a) { add(ball, m, a[0] * s, a[1] * s, a[2], g, a[3] * s, a[3] * s * .82, a[3] * s); }); return g; }
-    if (k === 'sun') sun(0, 0, .17);
-    else if (k === 'part') { sun(.09, .08, .13); cloud(CL, -.04, -.06, 1); }
-    else if (k === 'cloud') { cloud(DK, .09, .08, .9); cloud(CL, -.04, -.04, 1.05); }
-    else if (k === 'fog') { [.12, .03, -.06, -.15].forEach(function (y, i) { var o = add(new T.CapsuleGeometry(.022, .34 - (i % 2) * .1, 4, 10), CL, i % 2 ? .04 : -.03, y, 0, inside); o.rotation.z = Math.PI / 2; }); }
-    else {
-      cloud(k === 'snow' ? CL : DK, 0, .1, 1.05);
-      if (k === 'storm') { var bolt = group(.02, -.12, .06, inside), bm = new T.MeshBasicMaterial({ color: '#FFD84A', toneMapped: false }); add(new T.BoxGeometry(.04, .13, .02), bm, .015, .05, 0, bolt).rotation.z = -.4; add(new T.BoxGeometry(.04, .13, .02), bm, -.01, -.04, 0, bolt).rotation.z = -.4; }
-      for (var i = 0; i < (k === 'storm' ? 5 : 9); i++) { var o = k === 'snow' ? add(small, SNOW, 0, 0, 0, inside, .02) : add(new T.CapsuleGeometry(.0095, .05, 4, 8), DROP, 0, 0, 0, inside); o.position.x = -.17 + (i * 5 % 9) * .043; o.position.z = -.05 + (i % 3) * .06; o.userData.p = i / 9; o.userData.v = k === 'snow' ? .22 : .9; falls.push(o); }
-    }
-    if (still) draw(0);
-  }
+  /* ---------- 날씨 구슬: 유리구슬 안의 실제 같은 하늘 (fx/sky-orb.js) ---------- */
+  var orb = group(OX, OY, .25); orb.scale.setScalar(.86);
+  add(quad, glow(rt[3], { opacity: .3 }), 0, 0, -.3, orb, 1.7);
+  [[2, 1.3, .12], [0, 1.16, -.05]].forEach(function (a, i) { var o = add(quad, glow(rt[a[0]], { opacity: i ? .3 : .55 }), 0, 0, -.05, orb, a[1]); o.userData.v = a[2]; rings.push(o); });
+  var globe = SkyOrb(T, orb, '../assets/gate/', function () { if (still) draw(0); });
+  function weather(k, night) { globe.weather(k, night); if (still) draw(0); }
 
   /* ---------- 움직임 ---------- */
   var look = [0, 0], cur = [0, 0], waveAt = -9, t0 = 0, last = 0;
@@ -101,10 +76,8 @@
     /* 숨 쉬듯 아주 조금 움직이고, 마우스를 따라 화면이 살짝 돌아 앞뒤가 느껴지게 */
     pic.scale.y = PH * (1 + Math.sin(t * 1.5) * .0022); pic.position.y = pic.scale.y / 2; pm.opacity = shown < 0 ? 0 : still ? 1 : ease((t - shown) / .8);
     C.position.x = VX + cur[0] * .32; C.position.y = VY - cur[1] * .1; C.lookAt(at);
-    var w = t - waveAt, on = w >= 0 && w < 1.6 ? Math.sin(w / 1.6 * Math.PI) : 0; back.scale.setScalar(1 + on * .05); wire.scale.setScalar(1 + on * .12);   /* 말을 걸 때 고리와 구슬이 한 번 커졌다 돌아옴 */
-    orb.position.y = OY + Math.sin(t * 1.3) * .045; wire.rotation.set(t * .16, t * .23, 0); inside.rotation.y = Math.sin(t * .5) * .3;
-    inside.children.forEach(function (o) { if (o.userData.spin) o.rotation.z = t * o.userData.spin; });
-    falls.forEach(function (o) { var p = (o.userData.p + t * o.userData.v) % 1; o.position.y = .03 - p * .36; o.scale.setScalar((o.geometry === small ? .02 : 1) * Math.min(1, (1 - p) * 5, p * 8 + .01)); });
+    var w = t - waveAt, on = w >= 0 && w < 1.6 ? Math.sin(w / 1.6 * Math.PI) : 0; back.scale.setScalar(1 + on * .05); orb.scale.setScalar(.86 * (1 + on * .06));   /* 말을 걸 때 고리와 구슬이 한 번 커졌다 돌아옴 */
+    orb.position.y = OY + Math.sin(t * 1.3) * .045; globe.draw(t, on);
     dots.forEach(function (o) { var u = o.userData, y = (u.y + t * u.v) % 3, a = u.a + t * .06; o.position.set(Math.cos(a) * u.r, y + .1, Math.sin(a) * u.r * .6 - .2); o.material.opacity = .75 * Math.min(1, y * 2, (3 - y) * 2); });
     R.render(S, C);
   }
