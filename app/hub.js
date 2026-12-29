@@ -151,7 +151,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* 게스트가 폴더 코드(접속코드)로 직접 연 잠긴 폴더의 교안은 공개 범위와 상관없이 보임 (관리자가 코드를 따로 준 것) */
   const codeOpened = (id) => !!(id && lockedFolder(id) && Access.folderOpened('pres', Folders.get(id)));
   /* 게스트에게 보이는 폴더: 잠긴 폴더(코드를 넣으면 열림)와, 보이는 교안이 들어 있는 폴더만 */
-  const shownFolders = () => Folders.list().filter(f => !GUEST || lockedFolder(f.id) || folderDecks(f.id).length);
+  const shownFolders = () => Folders.list().filter(f => !GUEST || lockedFolder(f.id) || folderDecks(f.id).length)
+    .sort((a, b) => GUEST ? !!shutFor(a.id) - !!shutFor(b.id) : 0); /* 게스트에게는 바로 열 수 있는 폴더를 앞에 */
   const hiddenDeck = (name) => shutFor(Folders.of(name)) || visHidden(name);
   const visDecks = () => decks.filter(d => !hiddenDeck(d.name));
   $('roleChip').innerHTML = Access.chip();
