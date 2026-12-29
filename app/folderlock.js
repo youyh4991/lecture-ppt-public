@@ -24,6 +24,7 @@ const FolderLock = {
     const j = await this.folders(); if (!j || !j.decks || !Array.isArray(j.folders)) return '';
     const id = j.decks[name]; const f = id && j.folders.find(x => x && x.id === id);
     if (!(f && f.locked === true)) return '';
+    if (j.vis && (j.vis[name] === 'guest' || j.vis[name] === 'public')) return ''; // 강사가 게스트 공개 · 누구나 공개로 고른 교안은 폴더가 잠겨 있어도 열림
     const coded = !!(f.code && typeof f.code.h === 'string'); // 관리자가 코드 설정한 폴더: 기록 이름에 해시 앞부분 (access.js _fkey 와 같음)
     try { const t = (JSON.parse(localStorage.getItem('ws:folderOpen') || '{}'))['pres:' + f.id + (coded ? ':' + f.code.h.slice(0, 10) : '')]; if (t && Date.now() - t < 12 * 36e5) return ''; } catch (e) { }
     this._coded = coded; // 게스트가 접속코드로 연 폴더 (access.js openLocked)

@@ -36,7 +36,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     of(name) { return this.st.decks[name] || null; },
     vis(name) { return (this.st.vis || {})[name] || ''; },
     get(id) { return this.st.folders.find(f => f.id === id) || null; },
-    list() { return this.st.folders.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true })); },
+    list() { const etc = (f) => f.name.trim() === '기타' ? 1 : 0; return this.st.folders.slice().sort((a, b) => etc(a) - etc(b) || a.name.localeCompare(b.name, 'ko', { numeric: true })); }, // 「기타」는 늘 맨 뒤
     apply(st, op) {
       if (op.t === 'create') { if (!st.folders.some(f => f.id === op.id)) st.folders.push({ id: op.id, name: op.name }); }
       else if (op.t === 'rename') { const f = st.folders.find(x => x.id === op.id); if (f) f.name = op.name; }
@@ -153,7 +153,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* 게스트에게 보이는 폴더: 잠긴 폴더(코드를 넣으면 열림)와, 보이는 교안이 들어 있는 폴더만 */
   const shownFolders = () => Folders.list().filter(f => !GUEST || lockedFolder(f.id) || folderDecks(f.id).length)
     .sort((a, b) => GUEST ? !!shutFor(a.id) - !!shutFor(b.id) : 0); /* 게스트에게는 바로 열 수 있는 폴더를 앞에 */
-  const hiddenDeck = (name) => shutFor(Folders.of(name)) || visHidden(name);
+  /* 잠긴 폴더에 들어 있어도 강사가 게스트 공개 · 누구나 공개로 고른 교안은 보임. 게스트에게 폴더가 닫혀 있는 동안은 폴더 밖 교안처럼 목록에 나옴 */
+  const hiddenDeck = (name) => (shutFor(Folders.of(name)) && !Folders.vis(name)) || visHidden(name);
+  const looseDeck = (name) => !Folders.of(name) || shutFor(Folders.of(name));
   const visDecks = () => decks.filter(d => !hiddenDeck(d.name));
   $('roleChip').innerHTML = Access.chip();
   if (API.mode === 'github' && !GUEST) {
@@ -340,7 +342,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (filter === 'week') all = all.filter(inWeek);
     if (filter === 'draft') all = all.filter(d => Draft.has(d.name));
     all = sorted(all);
-    let list = vf && !kw ? all.filter(d => Folders.of(d.name) === vf.id) : grouped ? all.filter(d => !Folders.of(d.name)) : all;
+    let list = vf && !kw ? all.filter(d => Folders.of(d.name) === vf.id) : grouped ? all.filter(d => looseDeck(d.name)) : all;
 
     $('cAll').textContent = visDecks().length || '';
     $('cWeek').textContent = visDecks().filter(inWeek).length || '';
@@ -980,17 +982,19 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
 
   /* ---------- 새 교안: 제목과 테마를 한 창에서 ---------- */
   function newDeckDialog() {
+    const fs = Folders.list(), here = viewFolder(), etc = fs.find(f => f.name.trim() === '기타') || fs[0], pre = here ? here.id : etc ? etc.id : ''; // 폴더 안에서 누르면 그 폴더, 밖에서는 「기타」
     return dialog((m, close) => {
       m.classList.add('new-deck');
       m.innerHTML = `<h3>새 교안</h3>
         <label class="field"><span>제목</span><input type="text" id="ndTitle" value="새 교안" autofocus></label>
-        <label class="field"><span>시작 모양</span><select id="ndTpl" style="font:inherit;width:100%;height:auto;min-height:44px;padding:8px 32px 8px 12px;border-radius:8px"><option value="">빈 교안 (아래에서 테마 고르기)</option><option value="틀 - 30분 강의">강의 틀 30분 (7장)</option><option value="틀 - 60분 강의">강의 틀 60분 (10장)</option><option value="틀 - 60분 강의 (어둡게)">강의 틀 60분, 어둡게</option><option value="틀 - 120분 강의">강의 틀 120분 (4부 23장)</option></select></label>
+        ${fs.length ? `<label class="field"><span>폴더</span><select id="ndFolder" style="font:inherit;width:100%;height:auto;min-height:44px;padding:8px 32px 8px 12px;border-radius:8px">${fs.map(f => `<option value="${esc(f.id)}"${f.id === pre ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>` : ''}
+        <label class="field"><span>시작 모양</span><select id="ndTpl" style="font:inherit;width:100%;height:auto;min-height:44px;padding:8px 32px 8px 12px;border-radius:8px"><option value="">빈 교안 (아래에서 테마 고르기)</option><option value="틀 - 30분 강의">강의 틀 30분 (7장)</option><option value="틀 - 60분 강의">강의 틀 60분 (10장)</option><option value="틀 - 120분 강의">강의 틀 120분 (4부 23장)</option></select></label>
         <div class="field" id="ndThemeBox"><span>테마</span><div class="nd-grid" id="ndGrid" role="radiogroup" aria-label="테마"></div></div>
         <div class="actions"><span class="modal-desc" style="margin:0 auto 0 0">테마는 나중에 언제든 바꿀 수 있습니다.</span><button class="btn" data-x>취소</button><button class="btn ink" data-ok>만들기</button></div>`;
       let pick = 'clean';
       const g = m.querySelector('#ndGrid'), inp = m.querySelector('#ndTitle');
       const tplSel = m.querySelector('#ndTpl'); tplSel.onchange = () => { m.querySelector('#ndThemeBox').style.display = tplSel.value ? 'none' : ''; }; // 틀을 고르면 표지 · 강사 소개 · 목표 · 구역 · 문제 · 정리 장이 들어 있는 교안으로 시작
-      const done = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } close({ title: t, theme: pick, tpl: tplSel.value }); };
+      const done = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } const fo = m.querySelector('#ndFolder'); close({ title: t, theme: pick, tpl: tplSel.value, folder: fo ? fo.value : '' }); };
       for (const t of THEMES) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'nd-theme' + (t.id === pick ? ' on' : ''); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', t.id === pick);
         b.innerHTML = `<span class="pv"></span><span class="nm">${esc(t.name)}</span>`;
@@ -1006,6 +1010,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) done(); };
     });
   }
+  /* 새로 만들거나 가져온 교안을 폴더에 넣고 저장까지 기다림 (곧 편집 화면으로 넘어가므로) */
+  async function putIn(name, id) { if (!id || !Folders.get(id)) return; Folders.do({ t: 'move', deck: name, to: id }, name + ' → ' + Folders.get(id).name); await Folders.flush(); }
   $('btnNew').onclick = async () => {
     const r = await newDeckDialog(); if (!r) return;
     const done = hold('btnNew', '만드는 중…');
@@ -1018,6 +1024,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       catch (e) { done(); tell('틀 교안을 불러오지 못했습니다', '「' + r.tpl + '」 교안이 목록에 있는지 확인해 주세요. 빈 교안으로는 만들 수 있습니다.'); return; }
     }
     try { await ghTry(() => API.save(name, deck)); } catch (e) { done(); fail('만들기 실패: ', e); return; }
+    await putIn(name, r.folder);
     location.href = 'editor.html?deck=' + encodeURIComponent(name);
   };
 
@@ -1086,7 +1093,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       normalizeDeck(deck);
       if (!(await freshList())) { done(); return; }
       const name = uniqueName(f.name.replace(/\.json$/i, '') || '가져온 교안'); removed.delete(name); Draft.forget(name);
-      await ghTry(() => API.save(name, deck)); toast('가져왔습니다'); refresh();
+      await ghTry(() => API.save(name, deck)); await putIn(name, (viewFolder() || {}).id); toast('가져왔습니다'); refresh();
     } catch (e) { fail('가져오기 실패: ', e); }
     done();
   }
@@ -1118,7 +1125,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       });
       const name = uniqueName(r.deck.title || f.name.replace(/\.[^.]+$/, '') || '가져온 교안'); removed.delete(name); Draft.forget(name);
       toast('교안을 저장하는 중…', 60000);
-      await ghTry(() => API.save(name, r.deck));
+      await ghTry(() => API.save(name, r.deck)); await putIn(name, (viewFolder() || {}).id);
       const s = r.stats, parts = [`슬라이드 ${s.slides}장`, s.text ? `글 상자 ${s.text}` : '', s.image ? `그림 ${s.image}` : '', s.shape + s.drawn ? `도형 ${s.shape + s.drawn}` : '', s.table ? `표 ${s.table}` : '', s.chart ? `차트 ${s.chart}` : '', s.video ? `동영상 ${s.video}` : ''].filter(Boolean).join(' · ');
       try { sessionStorage.setItem('gyoan:imported', JSON.stringify({ name, summary: parts, warnings: r.warnings })); } catch (e) { }
       toast('교안으로 바꿨습니다 — ' + parts, 4000);
