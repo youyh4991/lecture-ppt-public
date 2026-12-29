@@ -40,11 +40,11 @@ window.HoloGems = function (T, scene) {
   for (var i = 0; i < 6; i++) { var q = i * Math.PI / 3; hex.push([Math.cos(q) * .62, .78, Math.sin(q) * .62], [Math.cos(q) * .62, -.78, Math.sin(q) * .62]); } hex.push([0, 1.3, 0], [0, -1.3, 0]);
   var gI = solid(ico), gD = solid(dod), gO = solid(oct), gH = solid(hex), gC = solid(cut), gT = solid(tet);
   gem(gD, 1.3, 2.74, -.2, .26, '#6FB8FF', '#C9A6FF', [.21, .3, .07], 40, [gI, .46, '#FF8A3C']);            /* 오른쪽 위: 십이면체 안의 빛나는 이십면체 */
-  gem(gH, -1.2, 1.12, .1, .3, '#FFB27A', '#FF7FA0', [.05, .42, .04], 44, [gO, .4, '#FFC46B']);           /* 왼쪽: 육각 결정 */
-  gem(gC, 1.27, 1.2, .15, .21, '#7FE3E0', '#7FA8FF', [.3, .2, .11], 48);                                /* 오른쪽 가운데: 깎은 정육면체 */
-  gem(gO, -1.3, 1.95, -.3, .14, '#8CC4FF', '#D7B8FF', [.1, .5, 0], 52);
-  gem(gI, 1.34, .5, -.1, .13, '#FFB27A', '#FFD98A', [.4, .25, .1], 55);
-  gem(gT, -1.02, .46, .25, .13, '#7FE3E0', '#8CC4FF', [.35, .4, .2], 58);
+  gem(gH, -1.36, 1.2, .1, .2, '#FFB27A', '#FF7FA0', [.05, .42, .04], 44, [gO, .4, '#FFC46B']);           /* 왼쪽: 육각 결정 */
+  gem(gC, 1.34, 1.42, .15, .15, '#7FE3E0', '#7FA8FF', [.3, .2, .11], 48);                                /* 오른쪽 가운데: 깎은 정육면체 */
+  gem(gO, -1.42, 2.4, -.3, .13, '#8CC4FF', '#D7B8FF', [.1, .5, 0], 52);
+  gem(gI, 1.42, .3, -.1, .11, '#FFB27A', '#FFD98A', [.4, .25, .1], 55);
+  gem(gT, -1.38, .3, .25, .1, '#7FE3E0', '#8CC4FF', [.35, .4, .2], 58);
   /* 허리 둘레를 도는 작은 조각들: 뒤로 가면 대원에 가려짐(대원 그림보다 먼저 그림) */
   var bits = []; for (i = 0; i < 9; i++) { var o = gem([gO, gT, gC][i % 3], 0, 0, 0, .036 + (i % 3) * .01, i % 2 ? '#FFB27A' : '#8CC4FF', i % 2 ? '#FFE0A8' : '#C9A6FF', [.8 + i % 3 * .3, 1, .2], 60, null, 1); o.userData.ring = i / 9 * Math.PI * 2; bits.push(o); }
   return { draw: function (t, on) {

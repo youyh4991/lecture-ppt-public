@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/fire-live.yml', 'live-tools/**']
+    paths: ['.github/workflows/fire-live.yml', 'live-tools/fire_live.py']
 permissions:
   contents: write
 concurrency:

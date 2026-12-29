@@ -1,0 +1,31 @@
+# 첫 화면 「법제처」 찾기가 쓰는 법령 모음을 일주일에 한 번 새로 받아 law 가지에 laws.json 하나로 둠.
+# 원본은 lecture-ppt-maker 의 tools/live/law-weekly.yml 과 tools/law_fetch.py (공개 묶음을 만들 때 같이 들어감)
+name: 법령 새로 받기
+on:
+  schedule:
+    - cron: '37 18 * * 0'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/law-weekly.yml', 'live-tools/law_fetch.py']
+permissions:
+  contents: write
+concurrency:
+  group: law-weekly
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: 받기 (바뀐 법령만 새로 받고, 못 받은 것은 앞의 것을 둠)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; cp assets/law/laws.json "$RUNNER_TEMP/out/laws.json"
+          git fetch -q --depth 1 origin law && git show FETCH_HEAD:laws.json > "$RUNNER_TEMP/live.json" && mv "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/out/laws.json" || true
+          python3 live-tools/law_fetch.py "$RUNNER_TEMP/out/laws.json"
+      - name: law 가지에 올리기 (기록을 쌓지 않고 늘 한 판만)
+        run: |
+          cd "$RUNNER_TEMP/out"; git init -q -b law; git config user.name law-weekly; git config user.email law-weekly@users.noreply.github.com
+          git add laws.json; git commit -qm "법령 모음"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" law

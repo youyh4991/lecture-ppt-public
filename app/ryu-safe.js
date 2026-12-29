@@ -195,28 +195,31 @@
   /* ---------- 모든 교안의 본문에서 찾기 (목록 화면: 검색창에 낱말을 넣고 Enter) ---------- */
   var deckTexts = null;
   async function allTexts(onProg) {
-    if (deckTexts) return deckTexts;
+    var who = typeof DeckVis === 'undefined' || DeckVis.isAdmin(); if (deckTexts && deckTexts.who === who) return deckTexts; /* 접속코드를 넣어 관리자가 되면 다시 읽음 */
     var list = await API.list(), out = [], tmp = document.createElement('div'), memo = {};
     var admin = typeof DeckVis === 'undefined' || DeckVis.isAdmin(), MK = admin ? 'ryu:findMemo' : 'ryu:findMemo:guest'; /* 게스트: 노트(강의 대본)는 찾지 않음. 관리자로 찾아 둔 기록과도 나눠 둠 */
     try { memo = JSON.parse(sessionStorage.getItem(MK) || '{}'); } catch (e) { }
     if (typeof DeckVis !== 'undefined' && !DeckVis.isAdmin() && DeckVis.full()) { var keep = []; for (var j = 0; j < list.length; j++) if (!(await DeckVis.hidden(list[j].name))) keep.push(list[j]); list = keep; } // 게스트: 관리자만(숨김) 교안은 찾지 않음
-    for (var i = 0; i < list.length; i++) {
+    var got = new Array(list.length), done = 0, next = 0, one = async function (i) {
       var sig = list[i].sha || list[i].modified || '';
-      if (sig && memo[list[i].name] && memo[list[i].name].sig === sig) { memo[list[i].name].rows.forEach(function (r) { out.push(r); }); if (onProg) onProg(i + 1, list.length); continue; }
-      var first = out.length;
+      if (sig && memo[list[i].name] && memo[list[i].name].sig === sig) { got[i] = memo[list[i].name].rows; if (onProg) onProg(++done, list.length); return; }
+      var rows = got[i] = [];
       try {
         var d = await API.load(list[i].name);
         (d.slides || []).forEach(function (sl, k) {
           var t = (sl.elements || []).map(function (e) { if (e.type === 'text' || e.type === 'shape') { tmp.innerHTML = String(e.html || e.text || '').replace(/<(br|\/div|\/p|\/li|\/h\d|\/td)\b[^>]*>/gi, ' '); return tmp.textContent; } if (e.type === 'table') return JSON.stringify(e.rows || e.cells || e.data || '').replace(/<[^>]*>/g, ' '); return ''; }).join(' ') + ' ' + (admin ? sl.notes || '' : '');
-          out.push({ name: list[i].name, title: d.title || list[i].name, i: k, t: t });
+          rows.push({ name: list[i].name, title: d.title || list[i].name, i: k, t: t });
         });
       } catch (e) { }
-      if (sig) memo[list[i].name] = { sig: sig, rows: out.slice(first) };
-      if (onProg) onProg(i + 1, list.length);
-    }
+      if (sig) memo[list[i].name] = { sig: sig, rows: rows };
+      if (onProg) onProg(++done, list.length);
+    };
+    await Promise.all([0, 1, 2, 3, 4].map(async function () { while (next < list.length) await one(next++); })); /* 다섯 개씩 함께 읽음 */
+    got.forEach(function (g) { g.forEach(function (r) { out.push(r); }); }); out.who = who;
     try { sessionStorage.setItem(MK, JSON.stringify(memo)); } catch (e) { } // 이 창을 닫기 전까지 기억 (바뀐 교안만 다시 읽음)
     return deckTexts = out;
   }
+  window.ryuTexts = allTexts; /* 첫 화면의 찾기(gate-find.js)도 씀 */
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-find-all]'); if (b) openFind(b.getAttribute('data-find-all')); });
   async function openFind(kw) {
     var bg = document.createElement('div'); bg.className = 'modal-bg';
