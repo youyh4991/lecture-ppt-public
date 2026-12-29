@@ -2190,6 +2190,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         <button class="btn sm" data-act="deckTools" title="목차 · 정리 장 만들기, 글자 크기 한 번에, 장 전환 한 번에, 용어 점검, 노트 시간 합계">교안 도구…</button>
         <button class="btn sm" data-act="insertHub" title="이모지 · 응급 도해 · 도표 · 효과 화면을 한곳에서 골라 넣습니다">넣기 모음…</button>
         <button class="btn sm" data-act="addIntro" title="강사 소개 장의 모양(세 자리 · 한 문장 · 연도별)을 골라 이 슬라이드 뒤에 넣습니다">강사 소개 장 넣기…</button>
+        <button class="btn sm" data-act="addLawCase" title="큰 화재와 그 뒤에 바뀐 법을 한 장에 (출처와 대본까지 함께)" style="grid-column:1/-1">사고와 바뀐 법 장 넣기…</button>
         <button class="btn sm" data-act="deckTone" title="이 교안 전체를 어두운 영상풍 ↔ 밝은 바탕으로 바꿉니다 (RyuPT 색으로 만든 교안에 잘 맞습니다)" style="grid-column:1/-1">교안 전체 밝게 ↔ 어둡게</button>
         <button class="btn sm" data-act="addFx" data-v="fx/timer.html?min=10&label=쉬는 시간" title="쉬는 시간 · 토의 시간을 재는 타이머를 이 슬라이드에 (발표 화면에서 눌러 시작)">타이머 넣기</button>
         <button class="btn sm" data-act="addFx" data-v="fx/picker.html?n=30" title="답할 사람을 겹치지 않게 뽑는 번호 뽑기를 이 슬라이드에 (주소의 n= 뒤 숫자가 인원)">번호 뽑기 넣기</button>
@@ -2902,6 +2903,27 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       putIntroSlide(src);
     } catch (e) { toast('강사 소개 장을 가져오지 못했습니다: ' + e.message, 4500); }
   }
+  /* 사고와 바뀐 법 장 넣기: 자료와 장 모양은 app/law-cases.js (법제처 개정이유 원문과 대조한 것만) */
+  function addLawCase() {
+    if (!window.LawCases) { toast('사고와 바뀐 법 자료를 불러오지 못했습니다. 새로고침(F5) 뒤 다시 눌러 주세요', 4000); return; }
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" style="width:860px;max-width:95vw;max-height:88vh;overflow:auto">
+      <h3>사고와 바뀐 법 장 넣기</h3><p class="muted" style="margin:0 0 12px;font-size:13px">누르면 지금 슬라이드 뒤에 한 장이 들어갑니다. 따온 문장은 국가법령정보센터의 제정 · 개정이유 원문이고, 출처와 강의 대본은 노트에 함께 들어갑니다. 강의 전에 그 뒤 다시 바뀌지 않았는지 확인해 주세요.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${window.LawCases.LIST.map((c, i) => `<button class="btn" data-case="${i}" style="height:auto;padding:12px;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;white-space:normal"><small class="muted">${esc(c.day)}</small><b>${esc(c.name)}</b><small class="muted" style="line-height:1.45">${esc(c.head)}</small></button>`).join('')}</div>
+      <div class="actions"><button class="btn ink" id="lawClose">닫기</button></div></div>`;
+    document.body.appendChild(bg);
+    bg.addEventListener('keydown', ev => { if (ev.key === 'Escape') bg.remove(); ev.stopPropagation(); });
+    bg.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-case]');
+      if (b) {
+        const sl = window.LawCases.slide(window.LawCases.LIST[+b.dataset.case], uid);
+        S.deck.slides.splice(S.cur + 1, 0, sl); S.cur += 1; S.sel = []; S.ssel = [sl.id];
+        commit({ all: true }); renderAll(); bg.remove(); toast('사고와 바뀐 법 장을 넣었습니다 (Ctrl+Z 로 되돌림)', 3000); return;
+      }
+      if (ev.target === bg || ev.target.id === 'lawClose') bg.remove();
+    });
+    bg.querySelector('[data-case]').focus();
+  }
   /* 교안 전체 밝게 ↔ 어둡게: 테마 색과, RyuPT 교안에 쓰는 바탕 · 카드 · 선 색을 서로 바꿈 */
   function toggleDeckTone() {
     const DARK = { bg: '#0B0E16', surface: '#151A26', title: '#FFFFFF', fg: '#E8ECF6', muted: '#9AA4BA', accent: '#F0603F', accent2: '#3FB59A' };
@@ -2944,6 +2966,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       case 'imgStyle': if (e && e.type === 'image') { const v = t.dataset.v, P = { plain: { radius: 0, border: 0, shadow: false, mask: '' }, round: { radius: 28, border: 0, shadow: true, mask: '' }, card: { radius: 6, border: 14, borderColor: '#ffffff', shadow: true, mask: '' }, circle: { radius: Math.round(Math.min(e.w, e.h) / 2), border: 8, borderColor: '#ffffff', shadow: true, fit: 'cover', mask: '' } }[v]; if (P) { if (v === 'circle') { const m = Math.min(e.w, e.h); e.x += Math.round((e.w - m) / 2); e.y += Math.round((e.h - m) / 2); e.w = e.h = m; } Object.assign(e, P); commit(); rerenderEl(e.id); renderProps(); } } break;
       case 'imgBack': if (e && e.type === 'image' && e.src) { const sl = curSlide(); sl.bg = Object.assign({}, sl.bg, { image: e.src, dim: 0.5 }); delete sl.bg.color; sl.elements = sl.elements.filter(x => x.id !== e.id); S.sel = []; commit(); renderStage(); renderProps(); toast('사진을 배경으로 깔았습니다 — 어둡기는 슬라이드 속성의 배경에서 바꿉니다 (Ctrl+Z 로 되돌림)', 4500); } break;
       case 'addIntro': addIntroSlide(); break;
+      case 'addLawCase': addLawCase(); break;
       case 'deckTone': toggleDeckTone(); break;
       case 'addFx': { // 눌러서 쓰는 화면(타이머 · 번호 뽑기)을 슬라이드 가운데에
         const url = t && t.dataset.v; if (!url) break;
