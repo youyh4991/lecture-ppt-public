@@ -307,7 +307,7 @@
   });
 
   /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
-  var NEWS = 12, NEWS_TEXT = '새로 생긴 것: 첫 화면에 「Fire box」(문서·사진·영상을 회사·집·휴대폰과 주고받는 내 파일 상자)가 생겼습니다. 편집 화면 [내보내기 → 직원과 공유] 에서는 화면과 코드를 함께 보는 HTML·MD 를 받을 수 있습니다';
+  var NEWS = 13, NEWS_TEXT = '새로 생긴 것: 「RyuPT 효과 견본」 46장에서 P형 수신기를 3D 로 직접 눌러 볼 수 있습니다. 첫 화면에 「Fire box」(문서·사진·영상을 회사·집·휴대폰과 주고받는 내 파일 상자)가 생겼습니다. 편집 화면 [내보내기 → 직원과 공유] 에서는 화면과 코드를 함께 보는 HTML·MD 를 받을 수 있습니다';
   if (isHub) window.addEventListener('load', function () {
     setTimeout(function () { try { if (typeof Access !== 'undefined' && Access.isGuest) return; if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
   });

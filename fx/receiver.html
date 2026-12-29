@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P형 수신기 실습</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  /* P형 수신기를 직접 눌러 보는 3D 실습입니다. 모형 receiver.glb 는 tools/make_receiver_model.py(Blender)가 만들고, 옳고 그름은 receiver-logic.js 가 정합니다.
+     주소 옵션: ?s=both(화재 · 화재 아님을 고름) · fire · false   &title=제목   &note=작은 글   &sound=1(처음부터 소리 켬)
+                &key=1(리모컨의 다음 · 이전으로 순서대로 진행)   &still=1(멈춘 한 장면) */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0E16; }
+  body { font-family: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; word-break: keep-all; --u: min(1vh, .62vw); }
+  canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; touch-action: none; }
+  #side { position: absolute; right: 0; top: 0; bottom: 0; width: 31%; box-sizing: border-box; padding: calc(var(--u) * 4) calc(var(--u) * 3.6); background: #0C111E; display: flex; flex-direction: column; gap: calc(var(--u) * 2.4); }
+  #ttl { font-size: calc(var(--u) * 3.6); font-weight: 700; color: #FFC98A; }
+  #msg { font-size: calc(var(--u) * 4.7); line-height: 1.36; font-weight: 800; min-height: calc(var(--u) * 25); } #msg.no { color: #FFB4A6; } #msg.end { color: #9BE8B4; }
+  #log { list-style: none; margin: 0; padding: calc(var(--u) * 2.2) 0 0; border-top: 1px solid rgba(255, 255, 255, .22); flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font-size: calc(var(--u) * 3.1); line-height: 1.35; color: #C9D1E3; }
+  #log li { padding: calc(var(--u) * .55) 0 calc(var(--u) * .55) calc(var(--u) * 4.4); position: relative; } #log li::before { content: attr(data-n); position: absolute; left: 0; color: #FFC98A; font-weight: 800; } #log li:last-child { color: #fff; font-weight: 700; }
+  #btns { display: flex; flex-direction: column; gap: calc(var(--u) * 1.3); }
+  button { font: inherit; font-size: calc(var(--u) * 3.5); font-weight: 800; color: #fff; background: #26314A; border: 2px solid #52648C; border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.7) calc(var(--u) * 2); cursor: pointer; text-align: center; word-break: keep-all; }
+  button:hover { background: #324062; } button:focus-visible { outline: 3px solid #FFD23F; outline-offset: 2px; } button.go { background: #C8501A; border-color: #F08A52; } button.go:hover { background: #DD5E22; } button.hint { animation: hb 1s infinite alternate; } @keyframes hb { to { box-shadow: 0 0 0 calc(var(--u) * .9) #FFD23F; } }
+  .row { display: flex; gap: calc(var(--u) * 1.3); } .row button { flex: 1; font-size: calc(var(--u) * 2.9); font-weight: 700; padding: calc(var(--u) * 1.2) 0; background: transparent; }
+  #st { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 2.6); display: flex; gap: calc(var(--u) * 1.4); font-size: calc(var(--u) * 3); font-weight: 700; } #st span { background: rgba(9, 13, 23, .86); border-radius: 99vh; padding: calc(var(--u) * .9) calc(var(--u) * 2.4); color: #9AA4BA; } #st span.on { background: #B3261E; color: #fff; } #st span.off { background: #6A5300; color: #FFE9A8; }
+  #note { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.8); color: #fff; background: rgba(9, 13, 23, .72); padding: calc(var(--u) * .7) calc(var(--u) * 2); border-radius: 99vh; }
+  .tag { position: absolute; left: 0; top: 0; font-size: calc(var(--u) * 3.3); font-weight: 800; white-space: nowrap; background: rgba(8, 11, 20, .88); border: 2px solid rgba(255, 255, 255, .55); padding: calc(var(--u) * .5) calc(var(--u) * 1.8); border-radius: 99vh; pointer-events: none; }
+  #veil { position: absolute; inset: 0; right: 31%; background: #0B0E16; display: grid; place-items: center; font-size: calc(var(--u) * 7); font-weight: 800; opacity: 0; transition: opacity .25s; pointer-events: none; } #veil.on { opacity: 1; }
+  body.tall { --u: 1vw; } body.tall #side { width: 100%; top: 46%; } body.tall #veil { right: 0; bottom: 54%; } body.tall #msg { min-height: 0; } body.tall #st { bottom: calc(54% + 2vw); } body.tall #log { overflow: hidden; }
+</style>
+<script src="../app/vendor/three.lite.js"></script>
+<script src="receiver-logic.js"></script>
+</head>
+<body>
+<div id="note"></div><div id="tags"></div><div id="st"><span id="b1"></span><span id="b2"></span></div><div id="veil"></div>
+<div id="side"><div id="ttl"></div><div id="msg" role="status"></div><ol id="log"></ol><div id="btns"></div><div class="row" id="tool"></div></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, key = q.get('key') === '1';
+  var X = Receiver, order = q.get('s') === 'fire' ? ['fire'] : q.get('s') === 'false' ? ['false'] : ['fire', 'false'], s = X.init(), hist = [], hintOn = false, NAME = { fire: '상황 1', 'false': '상황 2' };
+  $('ttl').textContent = q.get('title') || 'P형 수신기'; $('note').textContent = q.get('note') || '교육용 예시 모형입니다. 배치는 제품마다 다릅니다.';
+  var fail = function (m) { $('msg').textContent = m; };
+  if (!window.THREE) return fail('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
+  var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return fail('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
+  D.insertBefore(R.domElement, D.firstChild); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  var S = new T.Scene(), C = new T.PerspectiveCamera(30, 1, .05, 60), pm = new T.PMREMGenerator(R); S.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = .36; S.background = new T.Color('#0B0E16');
+  var M = function (c, r, m, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, o || {})); };
+  function box(w, h, d, mat, x, y, z, to) { var o = new T.Mesh(new T.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (to || S).add(o); return o; }
+  function paint(w, h, f) { var c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+  var FONT = '"Pretendard Variable","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif', texts = [];
+  /* 글자판: 여러 줄은 | 로 나눔. 글꼴이 늦게 와도 다시 그림 */
+  function text(str, w, h, size, color, x, y, z, to) {
+    var K = 1600, c = document.createElement('canvas'); c.width = w * K; c.height = h * K; var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    var o = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false })); o.position.set(x, y, z); (to || S).add(o); o.renderOrder = 3;
+    o.draw = function (st, col) { if (st != null) str = st; if (col) color = col; var g = c.getContext('2d'), a = str.split('|'); g.clearRect(0, 0, c.width, c.height); g.fillStyle = color; g.font = '800 ' + size * K + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; a.forEach(function (l, i) { g.fillText(l, c.width / 2, c.height / 2 + (i - (a.length - 1) / 2) * size * K * 1.16); }); t.needsUpdate = true; }; o.draw(); texts.push(o); return o;
+  }
+
+  /* ---------- 모형 읽기: Blender 가 내보낸 GLB 가운데 쓰는 것만 (자리 · 이음 · 색) ---------- */
+  function glb(buf) {
+    var dv = new DataView(buf), n = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), base = 20 + n + 8;
+    var BG = Object.getPrototypeOf(T.BoxGeometry), BA = Object.getPrototypeOf(new T.BoxGeometry().attributes.position.constructor);   // three.lite.js 에 이름이 없는 두 가지를 상자에서 얻음
+    var arr = function (i) { var a = J.accessors[i], v = J.bufferViews[a.bufferView], k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], A = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new BA(new A(buf.slice(base + (v.byteOffset || 0) + (a.byteOffset || 0), base + (v.byteOffset || 0) + (a.byteOffset || 0) + a.count * k * A.BYTES_PER_ELEMENT)), k); };
+    var mats = J.materials.map(function (m) { var p = m.pbrMetallicRoughness || {}, c = p.baseColorFactor || [1, 1, 1, 1]; return M(new T.Color(c[0], c[1], c[2]), p.roughnessFactor == null ? 1 : p.roughnessFactor, p.metallicFactor == null ? 1 : p.metallicFactor); });
+    var N = {}, all = J.nodes.map(function (d) {
+      var o; if (d.mesh != null) { var p = J.meshes[d.mesh].primitives[0], g = new BG(); g.setAttribute('position', arr(p.attributes.POSITION)); g.setAttribute('normal', arr(p.attributes.NORMAL)); g.setIndex(arr(p.indices)); o = new T.Mesh(g, /^lamp_|_lamp$|_led$/.test(d.name) ? mats[p.material].clone() : mats[p.material]); o.castShadow = o.receiveShadow = true; } else o = new T.Group();
+      if (d.translation) o.position.fromArray(d.translation); if (d.rotation) o.quaternion.fromArray(d.rotation); if (d.scale) o.scale.fromArray(d.scale); o.name = d.name; N[d.name] = o; return o;
+    });
+    J.nodes.forEach(function (d, i) { (d.children || []).forEach(function (k) { all[i].add(all[k]); }); }); return N;
+  }
+
+  var N, hits = [], room = new T.Group(), site = new T.Group(), lens = {}, tags = [], flames = [], smoke = [], bars = [], press = {}, SX = 20, plate, sun, fireGlow, back = { room: [new T.Vector3(0, 1.45, 2.05), new T.Vector3(0, 1.42, 0)], site: [new T.Vector3(SX + .1, 1.5, 5.2), new T.Vector3(SX + .02, 1.36, 0)] };
+  function build() {
+    S.add(room); S.add(site); site.position.x = SX;
+    S.add(new T.HemisphereLight('#E8EEFF', '#4A4438', .5)); sun = new T.DirectionalLight('#FFF4E4', 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); var c = sun.shadow.camera; c.left = c.bottom = -3; c.right = c.top = 3; c.near = .5; c.far = 14; sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; S.add(sun); S.add(sun.target);
+    /* 방재실 벽과 수신기 */
+    box(9, 4, .1, M('#7F8B9C', .9), 0, 1.6, -.21, room); N.rc.position.set(0, 1.42, 0); room.add(N.rc); var rc = N.rc, put = function (o) { hits.push(o); return o; };
+    text('P형 수신기', .5, .044, .031, '#E8ECF6', 0, .283, .017, rc);
+    lens.fireText = text('화재', .18, .1, .056, '#8A9099', -.315, .175, .029, rc);
+    [['ac', '교류전원'], ['batt', '예비전원'], ['warn', '스위치주의'], ['call', '발신기']].forEach(function (a, i) { text(a[1], .15, .04, .026, '#E8ECF6', -.125 + i * .15, .148, .015, rc); });
+    lens.z = X.ZONES.map(function (z, i) { return text(z, .18, .046, .031, '#9AA1AD', -.315 + (i % 4) * .21, .062 - Math.floor(i / 4) * .072, .0245, rc); });
+    [['main', '주경종|정지'], ['zone', '지구경종|정지'], ['reset', '복구|'], ['fire', '동작|시험'], ['line', '도통|시험'], ['batt', '예비전원|시험']].forEach(function (a, i) {
+      var x = -.3375 + i * .135; var lb = text(a[1], .134, .066, .0255, '#E8ECF6', x, -.192, .015, rc); lens['s_' + a[0]] = lb; var h = box(.125, .15, .03, new T.MeshBasicMaterial({ visible: false }), x, -.15, .03, rc); h.castShadow = false; h.act = i < 3 ? a[0] : 'test'; h.key = a[0]; put(h);
+    });
+    /* 현장: 벽 · 바닥 · 천장 · 문 */
+    var wall = M('#A9A698', .92); box(8, 3.2, .1, wall, 0, 1.3, -.05, site); box(8, .1, 6, M('#8B8E93', .55), 0, -.05, 2.6, site); var top = box(8, .1, 6, M('#8E8F8C', .95), 0, 2.72, 2.6, site); top.castShadow = false; box(8, .12, .03, M('#5B5F68', .7), 0, .06, .02, site);
+    var steel = M('#B9BEC6', .3, .85), door = M('#5D6F86', .55); box(1.02, 2.16, .06, M('#D9D6CE', .7), -1.02, 1.08, .02, site); box(.92, 2.08, .05, door, -1.02, 1.05, .045, site); box(.12, .025, .05, steel, -.7, 1.02, .1, site);
+    box(.62, .2, .02, M('#2A3142', .6), 1.05, 2.12, .01, site); plate = text('2층 복도', .6, .19, .105, '#FFFFFF', 1.05, 2.12, .024, site);
+    N.cs.position.set(1.05, 1.21, .035); site.add(N.cs); text('발신기', .2, .05, .04, '#FFFFFF', 0, -.033, .043, N.cs);
+    var h2 = box(.22, .24, .08, new T.MeshBasicMaterial({ visible: false }), 1.05, 1.28, .12, site); h2.castShadow = false; h2.act = 'button'; put(h2);
+    N.dt.position.set(.02, 2.67, .55); N.dt.scale.setScalar(1.9); site.add(N.dt); N.bin.position.set(.02, 0, .55); N.bin.scale.setScalar(1.25); site.add(N.bin);
+    var ft = paint(128, 256, function (g, w, h) { var a = g.createRadialGradient(64, 190, 4, 64, 170, 86); a.addColorStop(0, 'rgba(255,244,190,1)'); a.addColorStop(.35, 'rgba(255,170,50,.9)'); a.addColorStop(.75, 'rgba(230,70,15,.45)'); a.addColorStop(1, 'rgba(180,30,0,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(64, 0); g.bezierCurveTo(90, 80, 128, 130, 118, 200); g.bezierCurveTo(108, 252, 20, 252, 10, 200); g.bezierCurveTo(0, 130, 44, 90, 64, 0); g.fill(); });
+    var st = paint(128, 128, function (g) { var a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,.6)'); a.addColorStop(.5, 'rgba(255,255,255,.22)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); }), i, p;
+    for (i = 0; i < 9; i++) { p = new T.Sprite(new T.SpriteMaterial({ map: ft, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); p.k = i / 9; p.x = ((i * 37) % 9 - 4) * .026; site.add(p); flames.push(p); }
+    for (i = 0; i < 42; i++) { p = new T.Sprite(new T.SpriteMaterial({ map: st, color: i % 3 ? '#3B3B40' : '#5A5754', transparent: true, depthWrite: false })); p.k = i / 42; p.x = ((i * 29) % 11 - 5) / 5; p.z = ((i * 17) % 7 - 3) / 3; site.add(p); smoke.push(p); }
+    fireGlow = new T.PointLight('#FF7A2A', 0, 5); fireGlow.position.set(.02, .75, .8); site.add(fireGlow);
+    tag(N.det_led, '감지기', .56, -.02); tag(N.cs_btn, '발신기', 0, -.58);
+    glow(N.cs_lamp, true, '#FF3B2A');
+    ['main', 'zone'].forEach(function (k) { N['cap_' + k].material = N['cap_' + k].material.clone(); });
+  }
+  function tag(o, t, dx, dy) { var e = document.createElement('div'); e.className = 'tag'; e.textContent = t; $('tags').appendChild(e); tags.push({ o: o, e: e, dx: dx, dy: dy, t: t, v: new T.Vector3() }); }
+  function glow(o, on, c) { var m = o.material; if (o.lit !== (on ? c : '')) { o.lit = on ? c : ''; m.toneMapped = !on; m.needsUpdate = true; m.color.set(on ? '#000' : '#3E434D'); m.emissive.set(on ? c : '#000'); m.emissiveIntensity = on ? .92 : 0; } }   // 켜진 불은 색이 바래지 않게 그대로 그림
+
+  /* ---------- 상태를 화면에 ---------- */
+  function show(msg, kind) {
+    var L = X.lamps(s); if (!N) return;
+    glow(N.lamp_fire, L.fire, '#FF2418', 1.3); lens.fireText.draw(null, L.fire ? '#FFFFFF' : '#A2A8B2');
+    for (var i = 1; i <= 8; i++) { glow(N['lamp_z' + i], L.zone === i, '#FF2418', 1.2); lens.z[i - 1].draw(null, L.zone === i ? '#FFFFFF' : '#C3C9D3'); }
+    glow(N.lamp_ac, L.ac, '#25D366', 1.1); glow(N.lamp_batt, false); glow(N.lamp_call, L.call, '#FF9F1C', 1.2);
+    ['main', 'zone'].forEach(function (k) { N['cap_' + k].material.color.set(s[k] ? '#FFC21A' : '#DCDCD4'); lens['s_' + k].draw(null, s[k] ? '#FFD23F' : '#E8ECF6'); });
+    if (tags.length) { tags[0].e.textContent = s.sc === 'fire' ? '감지기 · 표시등 켜짐' : '감지기 · 표시등 꺼짐'; tags[1].e.textContent = s.pressed ? '발신기 · 버튼 눌림' : '발신기'; }
+    glow(N.det_led, s.sc === 'fire', '#FF2418', 3); room.visible = s.at === 'room'; site.visible = !room.visible;
+    if (s.sc) plate.draw(X.ZONES[X.FLOOR[s.sc] - 1] + ' 복도'); var f = s.sc === 'fire'; flames.concat(smoke).forEach(function (p) { p.visible = f; });
+    [['b1', '주경종', L.mainRing, s.main], ['b2', '지구경종', L.zoneRing, s.zone]].forEach(function (a) { $(a[0]).textContent = a[1] + (a[2] ? ' 울림' : a[3] ? ' 정지 위치' : ' 대기'); $(a[0]).className = a[2] ? 'on' : a[3] ? 'off' : ''; });
+    $('ttl').textContent = (q.get('title') || 'P형 수신기') + (s.sc && order.length > 1 ? ' · ' + NAME[s.sc] : '');
+    $('msg').textContent = msg; $('msg').className = kind || (s.done ? 'end' : ''); $('log').textContent = '';
+    s.log.forEach(function (t, i) { var e = document.createElement('li'); e.dataset.n = i + 1; e.textContent = t; $('log').appendChild(e); });
+    var B = []; if (!s.sc || s.done) order.forEach(function (o) { B.push(['start:' + o, order.length > 1 ? NAME[o] + (s.sc === o ? ' 다시 하기' : ' 시작') : s.done ? '다시 하기' : '시작', s.sc !== o]); });
+    else if (s.at === 'site') { if (!s.judged) B.push(['isfire', '화재입니다. 신고하고 알립니다', 1], ['nofire', '화재가 아닙니다. 수신기로 갑니다', 1]); else B.push(['back', '수신기로 돌아가기', 1]); }
+    else B.push(['go', s.seen ? '현장으로 다시 가기' : X.ZONES[X.FLOOR[s.sc] - 1] + ' 현장 확인하러 가기', !s.seen || s.pressed]);
+    $('btns').textContent = ''; B.forEach(function (b) { var e = document.createElement('button'); e.type = 'button'; e.textContent = b[1]; if (b[2]) e.className = 'go'; e.dataset.a = b[0]; e.onclick = function () { flush(); todo(b[0]); }; $('btns').appendChild(e); }); mark();
+  }
+  function mark() { var a = hintOn && !s.done ? X.next(s, order) : ''; D.dataset.hint = a; [].forEach.call($('btns').children, function (e) { e.classList.toggle('hint', e.dataset.a === a); }); }
+  var veil = 0;
+  function todo(a, quiet) {
+    var r = X.act(s, a), was = s.at; if (!quiet && r.ok) hist.push(s); s = r.s; hintOn = false; press[a] = 1;
+    if (r.ok && was !== s.at && !calm) { $('veil').textContent = s.at === 'site' ? X.ZONES[X.FLOOR[s.sc] - 1] + '으로 갑니다' : '수신기로 돌아갑니다'; $('veil').className = 'on'; clearTimeout(veil); veil = setTimeout(function () { show(r.msg, ''); $('veil').className = ''; }, 420); ring(); return r; }
+    show(r.msg, r.ok ? '' : 'no'); ring(); return r;
+  }
+  /* 리모컨: 이어지는 두 동작은 한 번에 (경종 둘 정지, 현장에 가서 발신기 복구, 돌아와서 수신기 복구) */
+  var wait = null, waitT = 0; function pair(a, s) { return a === 'main' && s.zone !== s.main ? 'zone' : a === 'go' && s.judged ? 'button' : a === 'back' ? 'reset' : ''; }
+  function flush() { if (!wait) return; clearTimeout(waitT); var a = wait; wait = null; todo(a, true); }
+  function step(d) {
+    flush(); if (d < 0) { if (!hist.length) return false; s = hist.pop(); var m = s.log.length ? s.log[s.log.length - 1] : ''; show(m ? m + '.' : idleMsg()); ring(); return true; }
+    var a = X.next(s, order); if (!a) return false; todo(a); a = pair(a, s); if (a) { wait = a; waitT = setTimeout(flush, 1500); } return true;
+  }
+  function left() { var t = s, n = 0, a; if (wait) t = X.act(t, wait).s; while ((a = X.next(t, order)) && n < 40) { t = X.act(t, a).s; a = pair(a, t); if (a) t = X.act(t, a).s; n++; } return n; }
+  function idleMsg() { return order.length > 1 ? '지금은 평상시입니다. 상황을 고르면 경종이 울립니다.' : '지금은 평상시입니다. 시작을 누르면 경종이 울립니다.'; }
+
+  /* ---------- 소리: 기본은 꺼 둠 ---------- */
+  var AC = null, sound = q.get('sound') === '1', bell = 0;
+  function ding(f, v) { var t = AC.currentTime, g = AC.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .16); g.connect(AC.destination); [1, 2.76, 5.4].forEach(function (k, i) { var o = AC.createOscillator(), h = AC.createGain(); o.frequency.value = f * k; h.gain.value = [.6, .3, .12][i]; o.connect(h); h.connect(g); o.start(t); o.stop(t + .18); }); }
+  function ring() { clearInterval(bell); if (!sound || still) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return; } bell = setInterval(function () { var L = X.lamps(s); if (document.hidden || AC.state !== 'running' || L.mainRing + L.zoneRing === 0) return; if (L.mainRing) ding(820, s.at === 'room' ? .09 : .02); if (L.zoneRing) ding(610, s.at === 'site' ? .09 : .03); }, 95); }
+  function tools() { $('tool').textContent = ''; [['힌트', function () { flush(); hintOn = true; mark(); }], [sound ? '소리 끄기' : '소리 켜기', function () { sound = !sound; tools(); ring(); }], ['처음으로', function () { flush(); s = X.init(); hist = []; hintOn = false; show(idleMsg()); ring(); }]].forEach(function (b) { var e = document.createElement('button'); e.type = 'button'; e.textContent = b[0]; e.onclick = b[1]; $('tool').appendChild(e); }); }
+
+  /* ---------- 그리기 ---------- */
+  var tall = false, sway = [0, 0], sw = { main: 0, zone: 0 }, btn = 0;
+  function size() { var w = innerWidth, h = innerHeight; tall = w / h < 1; D.classList.toggle('tall', tall); R.setSize(w, h, false); var vw = tall ? w : w * .69, vh = tall ? h * .46 : h; C.aspect = vw / vh; C.setViewOffset(vw, vh, 0, 0, w, h); C.updateProjectionMatrix(); return [vw, vh]; }
+  function frame(now) {
+    var t = now / 1000, L = X.lamps(s), P = back[s.at], v = tall ? [innerWidth, innerHeight * .46] : [innerWidth * .69, innerHeight], a = v[0] / v[1], blink = calm || t % 1 < .55, need = s.at === 'room' ? 1.1 : 2.55, high = s.at === 'room' ? .96 : 3.2, tan = Math.tan(C.fov * Math.PI / 360), dist = Math.max(high / 2 / tan, need / 2 / tan / a) + .1;
+    C.position.set(P[1].x + sway[0] * dist * .3, P[1].y + sway[1] * dist * .18, dist); C.lookAt(P[1]); sun.position.set(P[1].x - 1.6, 3.6, 4.6); if (s.at === 'site') sun.position.y = 2.6; sun.target.position.set(P[1].x, 1.2, 0);
+    sun.intensity = s.at === 'site' ? 1.5 : 2.1;
+    glow(N.lamp_warn, L.warn && blink, '#FFD23F', 1.3);
+    ['main', 'zone'].forEach(function (k) { sw[k] += ((s[k] ? 1 : 0) - sw[k]) * (calm ? 1 : .25); N['sw_' + k].rotation.x = -.26 + sw[k] * .52; }); ['fire', 'line', 'batt'].forEach(function (k) { N['sw_' + k].rotation.x = -.26; });
+    press.reset = (press.reset || 0) * .9; N.sw_reset.position.z = .02 - Math.min(.009, press.reset * .012); btn += ((s.pressed ? 1 : 0) - btn) * (calm ? 1 : .2); N.cs_btn.position.z = .068 - btn * .017;
+    var shake = !calm && L.zoneRing ? Math.sin(t * 90) * .0016 : 0; N.cs_bell.position.x = shake;
+    var hk = D.dataset.hint; hits.forEach(function (h) { h.ring.visible = !!hk && h.act === hk && (calm || t % .9 < .6) || (!hk && h === hover); });
+    if (s.sc === 'fire' && s.at === 'site') { flames.forEach(function (p, i) { var k = calm ? p.k : (p.k + t * 1.1) % 1, z = .34 * (1 - k * .55); p.position.set(.02 + p.x * (1 - k * .5) + Math.sin(t * 7 + i) * .012, .47 + k * .34, .57 + i * .002); p.scale.set(z * .62, z * 1.15, 1); p.material.opacity = Math.min(1, k * 6) * (1 - k); }); smoke.forEach(function (p) { var k = calm ? p.k : (p.k + t * .16) % 1, up = Math.min(1, k / .62), out = Math.max(0, (k - .62) / .38); p.position.set(.02 + p.x * (.05 + up * .14 + out * 1.15), .85 + up * 1.68 - out * .08, .55 + p.z * (.05 + out * .5)); p.scale.setScalar(.22 + up * .42 + out * .5); p.material.opacity = Math.min(1, k * 7) * (1 - k) * .75; }); fireGlow.intensity = 5 + (calm ? 0 : Math.sin(t * 17) + Math.sin(t * 29)); } else fireGlow.intensity = 0;
+    R.render(S, C);
+    tags.forEach(function (g) { g.e.style.display = s.at === 'site' && !$('veil').className ? '' : 'none'; if (s.at !== 'site') return; g.o.getWorldPosition(g.v); g.v.x += g.dx; g.v.y += g.dy; g.v.project(C); var full = [innerWidth, innerHeight]; g.e.style.transform = 'translate(-50%,-50%) translate(' + (g.v.x + 1) / 2 * full[0] + 'px,' + (1 - g.v.y) / 2 * full[1] + 'px)'; });
+  }
+  var hover = null, pa = new T.Vector3(), pb = new T.Vector3();
+  /* 누를 자리: 그 자리의 두 모서리를 화면에 옮겨 그 안인지 봄 */
+  function at(e) { if (!N || $('veil').className) return null; var x = e.clientX / innerWidth * 2 - 1, y = 1 - e.clientY / innerHeight * 2; return hits.filter(function (h) { if ((s.at === 'room') !== (h.parent === N.rc)) return false; var g = h.geometry.parameters; h.getWorldPosition(pa); pb.copy(pa); pa.x -= g.width / 2; pa.y -= g.height / 2; pb.x += g.width / 2; pb.y += g.height / 2; pa.project(C); pb.project(C); return x > pa.x && x < pb.x && y > pa.y && y < pb.y; })[0] || null; }
+  function out(e) { try { if (key && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 빈 곳을 누르면 발표 화면의 「다음」과 같게
+  function focusBack() { try { if (parent !== window) parent.focus(); } catch (e) { } }
+
+  tools(); size(); addEventListener('resize', function () { size(); if (still && N) frame(performance.now()); });
+  fail('모형을 불러오는 중입니다.');
+  fetch('receiver.glb').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) {
+    N = glb(b); build();
+    var yel = new T.MeshBasicMaterial({ color: '#FFD23F', toneMapped: false });
+    hits.forEach(function (h) { var g = h.geometry.parameters, w = g.width, k = g.height, e = Math.max(.004, w * .03); h.ring = new T.Group(); [[w + e, e, 0, k / 2], [w + e, e, 0, -k / 2], [e, k, w / 2, 0], [e, k, -w / 2, 0]].forEach(function (a) { var o = new T.Mesh(new T.PlaneGeometry(a[0], a[1]), yel); o.position.set(a[2], a[3], 0); h.ring.add(o); }); h.ring.position.copy(h.position); h.ring.position.z += g.depth / 2 + .02; h.parent.add(h.ring); });
+    show(idleMsg()); if (still) { s = X.act(s, 'start:' + order[0]).s; show(X.act(X.init(), 'start:' + order[0]).msg); }
+    size(); frame(performance.now());
+    (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px "Pretendard Variable"', '수신기 화재'), document.fonts.ready]) : Promise.resolve()).catch(function () { }).then(function () { texts.forEach(function (t) { t.draw(); }); frame(performance.now()); });
+    window.__rx = { state: function () { return s; }, todo: todo, step: step, left: left, spot: function (a) { var h = hits.filter(function (h) { return h.act === a; })[0], v = new T.Vector3(); h.getWorldPosition(v); v.project(C); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };   // 점검용
+    if (still) return;
+    (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
+    addEventListener('pointermove', function (e) { hover = at(e); R.domElement.style.cursor = hover ? 'pointer' : ''; if (!calm && e.pointerType === 'mouse') sway = [(e.clientX / innerWidth - .35) * .5, (.5 - e.clientY / innerHeight) * .4]; });
+    R.domElement.addEventListener('click', function (e) { var h = at(e); if (h) { flush(); todo(h.act); focusBack(); return; } if (!out(e)) focusBack(); });
+    addEventListener('contextmenu', function (e) { e.preventDefault(); step(-1); });
+    try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
+  }).catch(function (e) { if (window.console) console.warn(e); fail('수신기 모형을 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); });
+  window.fxLeft = function () { return key && N ? left() : 0; };
+  window.fxStep = function (d) { return key && N ? step(d) : false; };
+})();
+</script>
+</body>
+</html>
