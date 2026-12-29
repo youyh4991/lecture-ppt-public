@@ -2,15 +2,18 @@
    1) 그리는 크기를 QHD(2560×1440) 넓이까지로 막음  2) 느린 컴퓨터를 알아채면 화질을 70% → 50% 로 낮추고 그 주는 기억
    3) 오래 손대지 않은 장면은 1초에 30번만 그림  4) 3D 그림자는 몇 번에 한 번만 다시 만듦 (FxSmooth.watch(렌더러))
    <html data-idle="off"> 인 화면은 3) 을 하지 않음. <html data-low="0.35"> 인 화면은 아주 느리면 거기까지 더 낮춤(글자가 3D 그림 안에 없는 화면만).
+   <html data-sharp> 인 화면(첫 화면)은 해상도를 화면의 원래 점보다 낮추지 않음: 처음에는 1.5배로 촘촘히 그리고, 느리면 1초에 그리는 횟수를 60 → 30 → 20 으로 줄임(그날만 기억, 'ryu:fxs').
    낮춰도 빨라지지 않으면 원래 화질로 되돌립니다. 점검: 주소에 fxq=1 · 0.7 · 0.5 로 화질 고정, still=1 이면 아무것도 하지 않음 */
 (function () {
   'use strict';
   var p = new URLSearchParams(location.search), noIdle = document.documentElement.dataset.idle === 'off', low = parseFloat(document.documentElement.dataset.low) || 0;
   var F = window.FxSmooth = { q: 1, fps: 0, watch: function () { }, stop: function () { } };
   if (p.get('still') === '1') return;
-  var KEY = 'ryu:fxq', day = Math.floor(Date.now() / 6048e5), fix = parseFloat(p.get('fxq')), done = false, sv = null;
+  var KEY = 'ryu:fxq2', day = Math.floor(Date.now() / 6048e5), fix = parseFloat(p.get('fxq')), done = false, sv = null;
   try { sv = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (fix > 0) { F.q = Math.min(1, fix); done = true; } else if (sv && sv.d === day) { F.q = sv.q; done = !!sv.done; }
+  var sharp = !(fix > 0) && document.documentElement.hasAttribute('data-sharp'), ST = [[1.5, 0], [1.5, 33], [1, 33], [1, 50]], st = 0, SK = 'ryu:fxs', today = new Date().toDateString();
+  if (sharp) { done = false; try { var s0 = JSON.parse(localStorage.getItem(SK)); if (s0 && s0.d === today && ST[s0.s]) st = s0.s; } catch (e) { } F.q = ST[st][0]; F.step = st; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ d: day, q: F.q, done: done })); } catch (e) { } }
 
   /* 화질: 화면들이 읽는 devicePixelRatio 를 알맞은 값으로 */
@@ -33,6 +36,7 @@
     var d = now - prev; prev = now; if (d <= 0 || d > 1500 || now - born < 1500) return;
     sum += d; cnt++; if (sum < 1200 || cnt < 4) return;
     var avg = sum / cnt; sum = cnt = 0; F.fps = Math.round(1000 / avg); if (done || avg < 27) return;
+    if (sharp) { if (++st >= ST.length - 1) { st = ST.length - 1; done = true; } F.step = st; var q0 = F.q; F.q = ST[st][0]; try { localStorage.setItem(SK, JSON.stringify({ d: today, s: st })); } catch (e) { } if (q0 !== F.q) dispatchEvent(new Event('resize')); born = now - 500; return; }
     if (F.q > .7) { was = avg; set(.7); } else if (F.q > .5) { was = was || avg; set(.5); }
     else if (low && F.q > low && avg > 40) { F.q = low; dispatchEvent(new Event('resize')); }   // 이 화면만, 기억하지 않음
     else if (F.q < .5) return;
@@ -42,6 +46,7 @@
   F.stop = function () { dead = true; wait = []; };   // 발표 화면이 다음 장으로 넘어갈 때 부름
   function tick(now) {
     on = false; if (dead) return; judge(now);
+    if (sharp && ST[st][1] && now - drawn < ST[st][1] - 5) { go(); return; }
     if (!noIdle && now - touched > (F.q < 1 ? 12000 : 60000) && now - drawn < 30) { go(); return; }
     drawn = now; n++; if (n % (F.q < 1 ? 4 : 2) === 0) rs.forEach(function (r) { r.shadowMap.needsUpdate = true; });
     var l = wait; wait = []; l.forEach(function (w) { if (w.f) try { w.f(now); } catch (e) { setTimeout(function () { throw e; }); } });

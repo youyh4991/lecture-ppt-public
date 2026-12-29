@@ -1,14 +1,14 @@
 /* 첫 화면에 떠다니는 입체 소방마크 · 새매 · 구급차 · 펌프차 · 소방호스. fx/gate3d.html 이 부름.
    구급차 · 펌프차는 실사 그림을 깊이만큼 구부린 판(float-amb · float-pump.json, tools/make_float_photos.py)이라 한 바퀴 돌리지 않고 좌우로 조금만 돌림. 호스는 모형(float-hose.json, tools/make_float_models.js). 반사광은 app/vendor/room-env.js.
-   새매는 강사님이 평면(2D)으로 정함: 돌리지 않고 떠 있기만 함.
+   새매도 소방마크처럼 도드라진 배지로 돎(2026-12-29 강사님이 평면으로 했다가 다시 입체로 정함).
    소방마크와 새매의 도안은 실제 표장(assets/ui/fire-mark.webp, 복제 규칙 별표)이고, tools/make_mark_relief.py 가 만든 그림을 씀. 모양과 글자를 고치지 않음.
    쓰는 법: var m = Mark3D(THREE, 장면, 그림 폴더, 그림이 오면 부를 것, 렌더러); m.draw(초, 커짐 0 ~ 1)
    앞면 + 뒷면(뒤에서도 글자가 바로 보임) + 사이를 채우는 얇은 판(테두리 두께) */
 window.Mark3D = function (T, scene, base, ready, R) {
   'use strict';
-  var quad = new T.PlaneGeometry(2, 2), left = 3, all = [], TH = .17, SL = 13;
+  var quad = new T.PlaneGeometry(2, 2), left = 4, all = [], TH = .17, SL = 13;
   function tex(f) { var c = document.createElement('canvas'), i = new Image(); c.width = c.height = 1; var t = new T.CanvasTexture(c); t.anisotropy = 8; i.onload = function () { t.dispose(); t.image = i; t.needsUpdate = true; if (!--left) { all.forEach(function (g) { g.visible = true; }); if (ready) ready(); } }; i.src = base + f; return t; }
-  var mk = [tex('mark-map.webp'), tex('mark-nor.webp')], hk = tex('hawk-map.webp');
+  var mk = [tex('mark-map.webp'), tex('mark-nor.webp')], hk = [tex('hawk-map.webp'), tex('hawk-nor.webp')];
   var VS = 'varying vec2 vU; varying vec3 X,Y,Z,vP; void main(){ vU=uv; X=normalMatrix*vec3(1,0,0); Y=normalMatrix*vec3(0,1,0); Z=normalMatrix*vec3(0,0,1); vec4 p=modelViewMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*p; }';
   /* 둘레의 빛: 위의 밝은 조명, 옆의 노을빛, 아래의 어두운 바닥 */
   var ENV = 'float bx(vec2 p,vec2 b,float s){ vec2 d=abs(p)-b; return smoothstep(s,-s,max(d.x,d.y)); } vec3 env(vec3 r,float s){ vec3 c=mix(vec3(.10,.11,.15),vec3(.44,.50,.62),smoothstep(-.7,.9,r.y)); c+=vec3(1.,.97,.92)*bx(r.xy-vec2(-.3,.66),vec2(.5,.15),s)*1.5; c+=vec3(1.,.62,.32)*bx(r.xy-vec2(.8,.0),vec2(.12,.6),s)*.9; c+=vec3(.45,.65,1.)*bx(r.xy-vec2(-.86,-.1),vec2(.08,.5),s)*.6; return c; }';
@@ -16,16 +16,16 @@ window.Mark3D = function (T, scene, base, ready, R) {
     'float d=max(dot(n,L),0.); vec3 metal=q.rgb*env(r,.28)*1.25; vec3 en=q.rgb*(.42+.72*d)+env(normalize(reflect(-v,normalize(Z+(n-Z)*.35))),.12)*(.07+.5*f); vec3 c=mix(en,metal,n0.z); c+=vec3(1.,.96,.88)*pow(max(dot(r,L),0.),38.)*.5; gl_FragColor=vec4(c,q.a); }';
   var EDGE = 'uniform sampler2D M; uniform float k; uniform vec3 C; varying vec2 vU; varying vec3 X,Y,Z,vP;' + ENV + 'void main(){ float a=texture2D(M,vU).a; if(a<.4) discard; vec2 p=normalize(vU-.5+1e-4); vec3 n=normalize(X*p.x+Y*p.y),v=normalize(-vP); gl_FragColor=vec4(C*env(reflect(-v,n),.3)*k,1.); }';
   function mat(fs, u) { var m = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false, side: 2 }); m.onBeforeCompile = function (s) { s.vertexShader = VS; s.fragmentShader = fs; Object.assign(s.uniforms, u); }; m.customProgramCacheKey = function () { return fs; }; return m; }
-  function mark(P, x, y, z, s, order, sp, ph) {
+  function mark(P, x, y, z, s, order, sp, ph, tall, gold) {
+    tall = tall || 1; var kt = gold ? [1.1, .72, .22] : [.74, .76, .82], th = gold ? TH * .5 : TH;
     var g = new T.Group(), L = [], fm = mat(FACE, { M: { value: P[0] }, N: { value: P[1] } }); fm.side = 0;
-    for (var i = 0; i < SL; i++) { var z0 = (i / (SL - 1) - .5) * TH, h = new T.Mesh(quad, mat(EDGE, { M: { value: P[0] }, C: { value: new T.Vector3(.74, .76, .82) }, k: { value: .62 + .5 * Math.sin(i / (SL - 1) * Math.PI) } })), e = 1 - Math.pow(Math.abs(z0 / TH * 2), 3) * .012; h.position.z = z0; h.scale.set(e, e, 1); g.add(h); L.push(h); }
-    var a = new T.Mesh(quad, fm), b = new T.Mesh(quad, fm); a.position.z = TH / 2 + .002; b.position.z = -TH / 2 - .002; b.rotation.y = Math.PI; g.add(a, b);
+    for (var i = 0; i < SL; i++) { var z0 = (i / (SL - 1) - .5) * th, h = new T.Mesh(quad, mat(EDGE, { M: { value: P[0] }, C: { value: new T.Vector3(kt[0], kt[1], kt[2]) }, k: { value: .62 + .5 * Math.sin(i / (SL - 1) * Math.PI) } })), e = 1 - Math.pow(Math.abs(z0 / th * 2), 3) * .012; h.position.z = z0; h.scale.set(e, e * tall, 1); g.add(h); L.push(h); }
+    var a = new T.Mesh(quad, fm), b = new T.Mesh(quad, fm); a.position.z = th / 2 + .002; b.position.z = -th / 2 - .002; b.rotation.y = Math.PI; a.scale.y = b.scale.y = tall; g.add(a, b);
     g.position.set(x, y, z); g.scale.setScalar(s); g.visible = false; g.userData = { x: x, y: y, z: z, s: s, o: order, sp: sp, ph: ph, L: L, a: a, b: b }; scene.add(g); all.push(g);
   }
   mark(mk, -.52, 1.42, .3, .36, 70, .34, 0);             /* 가운데 고리 안: 큰 소방마크 */
   mark(mk, -.3, .5, .5, .13, 130, .6, 4.1);              /* 아래: 작은 소방마크 */
-  /* 오른쪽 어깨 옆: 새매 (평면) */
-  hk.colorSpace = T.SRGBColorSpace; var hawk = new T.Mesh(quad, new T.MeshBasicMaterial({ map: hk, transparent: true, depthWrite: false, depthTest: false, toneMapped: false })); hawk.renderOrder = 90; hawk.visible = false; scene.add(hawk); all.push(hawk);
+  mark(hk, 1.3, 2.0, 0, .33, 90, .42, 6.1, .5, true);       /* 오른쪽 어깨 옆: 새매 */
   /* 구급차 · 펌프차 · 소방호스 */
   var Geo = Object.getPrototypeOf(T.SphereGeometry), Att = new T.PlaneGeometry(1, 1).attributes.position.constructor, cars = [], env = null;
   function bytes(t) { var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
@@ -55,7 +55,6 @@ window.Mark3D = function (T, scene, base, ready, R) {
   car('float-hose.json', -1.14, 1.8, 0, .25, 60, .4, .35, .1);
   return { draw: function (t, on) {
     all.forEach(function (g) {
-      if (g === hawk) { g.position.set(1.32, 2.02 + Math.sin(t * .8) * .045, 0); g.scale.set(.3 * (1 + (on || 0) * .12), .15 * (1 + (on || 0) * .12), 1); return; }
       /* 앞을 보고 오래 머물다가 천천히 한 바퀴 돎: 각도 = 시간 - sin(시간)꼴 */
       var u = g.userData, p = t * u.sp + u.ph, ry = p - Math.sin(p * 2) * .5 + Math.sin(t * .5) * .1;
       g.rotation.set(Math.sin(t * .6 + u.ph) * .13, ry, Math.sin(t * .43 + u.ph) * .05); g.position.set(u.x + Math.sin(t * .37 + u.ph) * .05, u.y + Math.sin(t * .8 + u.ph) * .055, u.z); g.scale.setScalar(u.s * (1 + (on || 0) * .12));

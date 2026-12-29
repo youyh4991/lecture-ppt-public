@@ -9,7 +9,7 @@ const FireNow = (() => {
   const url = (u) => /^https:\/\/www\.(nfa\.go\.kr|incheon\.go\.kr|newsis\.com|khan\.co\.kr)\//.test(u || '') ? esc(u) : '';   /* 정해 둔 곳의 주소만 엶 */
   const day = (s) => { const m = /^\d{4}-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${+m[1]}월 ${+m[2]}일` : ''; }, clock = (s) => (/[T ](\d\d:\d\d)/.exec(s || '') || [])[1] || '';
   const cnt = (v) => Number.isFinite(v) ? v.toLocaleString('ko-KR') : '-';
-  let D = null, at = { calls: 0, press: 0 }, timer = 0, open = null;
+  let D = null, at = { calls: 0, press: 0 }, hold = { calls: 0, press: 0 }, timer = 0, open = null;
 
   async function get(u, h) { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(u, { signal: c.signal, headers: h, referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
   async function load() {
@@ -27,14 +27,19 @@ const FireNow = (() => {
     $('fNum').innerHTML = ok ? `<table><thead><tr><th scope="col"><span class="vh">지역</span></th><th scope="col"><i class="c1"></i>화재</th><th scope="col"><i class="c2"></i>구조</th><th scope="col"><i class="c3"></i>구급</th></tr></thead><tbody>${row('인천', D.incheon)}${row('전국', D.nation)}</tbody></table>`
       : `<p class="wx-msg">현황을 받지 못했습니다. <a href="${LINK.인천}" target="_blank" rel="noopener">인천소방본부</a>와 <a href="${LINK.전국}" target="_blank" rel="noopener">소방청</a> 누리집에서 볼 수 있습니다.</p>`;
     $('fAt').textContent = ok ? (old(D) ? `· ${day(D.at)}에 받은 지난 자료` : `· ${clock(D.at)} 받음`) : '';
-    line(); clearInterval(timer); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { if (document.hidden || open || document.querySelector('.news:hover, .news:focus-within')) return; at.calls++; at.press++; line(true); }, 7000);
+    line(); clearInterval(timer); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { if (document.hidden || open) return; ['calls', 'press'].forEach(k => { const b = $(BOX[k]).parentNode; if (Date.now() < hold[k] || b.querySelector(':focus-visible') || (matchMedia('(hover: hover)').matches && b.matches(':hover'))) return; at[k]++; line(k, 1); }); }, 7000);
     if (open) fill();
   }
-  function line(move) {
+  const BOX = { calls: 'fCalls', press: 'fPress' };
+  /* [△] [▽]: 앞 · 다음 소식. 직접 넘기면 그 줄은 30초 동안 저절로 넘어가지 않음 */
+  function turn(k, by) { const n = (k === 'calls' ? calls() : press()).length; if (n < 2) return; at[k] = ((at[k] % n) + by + n) % n; hold[k] = Date.now() + 3e4; $(BOX[k]).setAttribute('aria-live', 'polite'); line(k, by); }
+  function line(only, by) {
     [['calls', calls(), '최근 이틀 사이 보도된 큰 출동이 없습니다.'], ['press', press(), '새 발표가 없습니다.']].forEach(([k, L, none]) => {
-      const box = $(k === 'calls' ? 'fCalls' : 'fPress'), x = L.length ? L[at[k] % L.length] : null;
-      box.innerHTML = `<b>${esc(x ? x.t : D ? none : '소식을 받지 못했습니다.')}</b><small>${x ? `${esc(x.s)} · ${day(x.d)} ${clock(x.d)}` : ''}</small>`;
-      if (move && L.length > 1) { box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); }
+      if (only && only !== k) return;
+      const box = $(BOX[k]), x = L.length ? L[at[k] % L.length] : null;
+      box.innerHTML = `<b>${esc(x ? x.t : D ? none : '소식을 받지 못했습니다.')}</b><small>${x ? `${esc(x.s)} · ${day(x.d)} ${clock(x.d)}${L.length > 1 ? ` · ${at[k] % L.length + 1}/${L.length}` : ''}` : ''}</small>`;
+      box.parentNode.querySelector('.turn').hidden = L.length < 2; if (Date.now() >= hold[k]) box.setAttribute('aria-live', 'off');
+      if (by && L.length > 1) { box.classList.remove('in', 'up'); void box.offsetWidth; box.classList.add('in'); box.classList.toggle('up', by < 0); }
     });
   }
 
@@ -63,6 +68,7 @@ const FireNow = (() => {
   }
   function start() {
     document.querySelectorAll('[data-fire]').forEach(b => { b.onclick = () => detail(b.dataset.fire, b); });
+    document.querySelectorAll('[data-nav]').forEach(b => { b.onclick = () => turn(b.dataset.nav, +b.dataset.by); });
     try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (D) show(); load(); setInterval(() => { if (!document.hidden) load(); }, 9e5); addEventListener('online', load);
   }
   return { start };

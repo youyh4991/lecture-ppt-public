@@ -1,16 +1,19 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-sharp>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>첫 화면 안내 대원</title>
 <!-- 첫 화면(index.html) 가운데의 3D 안내 대원과 날씨 구슬. 바탕은 비어 있어(투명) 뒤의 화면이 비칩니다.
      대원: GPT 로 만든 실사 전신 그림(2026-12-29). 내민 손 위에 날씨 구슬(sky-orb.js)이 떠 있음.
+     화질(2026-12-29 강사님): 대원과 뒤의 고리 · 바닥 빛은 3D 그림이 아니라 화면의 그림(#back, #man)이라 언제나 원래 해상도로 보임. 3D 그림판(canvas)은 그 위에 겹치고, 대원 자리에서는 대원 뒤로 지나가는 것을 지움.
      밖에서 부르는 것: window.gateScene.weather('sun|part|cloud|fog|rain|snow|storm', 밤인지) · wave() · look(-1~1, -1~1)
      주소: still=1 멈춘 모습 · w=날씨 · night=1 · moon=0~1(달 나이, 시험용) -->
-<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; } canvas { display: block; width: 100%; height: 100%; }</style>
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; } #gl { position: absolute; inset: 0; } #gl canvas { display: block; width: 100%; height: 100%; }
+#back, #back div, #man { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; } #back div div { transform-origin: 50% 50%; width: 100%; height: 100%; } #back canvas { width: 100%; height: 100%; display: block; } #man { opacity: 0; will-change: transform, opacity; }</style>
 </head>
 <body>
+<div id="back"></div><img id="man" alt=""><div id="gl"></div>
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
 <script src="sky-orb.js"></script><script src="holo-gems.js"></script><script src="../app/vendor/room-env.js"></script><script src="mark3d.js"></script>
@@ -19,7 +22,7 @@
   'use strict';
   var T = THREE, P = new URLSearchParams(location.search), still = P.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches, R;
   try { R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: still }); } catch (e) { return; }   /* 3D 를 못 쓰면 비워 둠: 첫 화면은 그대로 쓸 수 있음 */
-  document.body.appendChild(R.domElement); R.setClearColor(0, 0); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+  document.getElementById('gl').appendChild(R.domElement); R.setClearColor(0, 0); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
   var S = new T.Scene(), C = new T.PerspectiveCamera(28, 1, .1, 60);
   function add(g, m, x, y, z, to, sx, sy, sz) { var o = new T.Mesh(g, m); o.position.set(x, y, z); if (sx) o.scale.set(sx, sy || sx, sz || sx); (to || S).add(o); return o; }
   function group(x, y, z, to) { var g = new T.Group(); g.position.set(x, y, z); (to || S).add(g); return g; }
@@ -40,12 +43,15 @@
     });
   }
   var rt = [0, 1, 2, 3].map(ringTex), quad = new T.PlaneGeometry(1, 1);
-  var back = group(.12, 1.58, -1.1), rings = [];
-  add(quad, glow(rt[3], { opacity: .5 }), 0, 0, -.2, back, 4.6);
-  [[2, 3.45, .05], [1, 2.95, -.09], [0, 2.6, .035]].forEach(function (a, i) { var o = add(quad, glow(rt[a[0]], { opacity: i === 1 ? .42 : .6 }), 0, 0, i * .05, back, a[1]); o.userData.v = a[2]; rings.push(o); });
-  var floor = group(.5, .2, .1); floor.rotation.x = -Math.PI / 2;
-  add(quad, glow(rt[3], { opacity: .9 }), 0, 0, 0, floor, 2.9);
-  [[1, 1.75, .3], [0, 2.2, -.12]].forEach(function (a) { var o = add(quad, glow(rt[a[0]]), 0, 0, .01, floor, a[1]); o.userData.v = a[2]; rings.push(o); });
+  var rings = [], flat = [], box = document.getElementById('back');
+  /* 고리 하나: 가운데 (x, y, z), 지름 w. floor 이면 바닥에 누움. 브라우저가 돌리므로 3D 를 그리는 횟수와 상관없이 부드러움 */
+  function ring(kind, x, y, z, w, v, op, lie, hoop) {
+    var o = document.createElement('div'), i = document.createElement('div'); o.appendChild(i); if (hoop) i.style.cssText = 'box-sizing:border-box;border-radius:50%;border:' + hoop; else { var c = document.createElement('canvas'); c.width = c.height = 1024; c.getContext('2d').drawImage(rt[kind].image, 0, 0); i.appendChild(c); }
+    o.style.opacity = op; o.style.mixBlendMode = 'plus-lighter'; box.appendChild(o); if (v && !still) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(' + (v > 0 ? -360 : 360) + 'deg)' }], { duration: Math.PI * 1000 / Math.abs(v), iterations: Infinity });
+    flat.push({ e: o, x: x, y: y, z: z, w: w, lie: lie });
+  }
+  ring(3, .12, 1.58, -1.3, 4.6, 0, .5); [[2, 3.45, .05], [1, 2.95, -.09], [0, 2.6, .035]].forEach(function (a, i) { ring(a[0], .12, 1.58, -1.1 + i * .05, a[1], a[2], i === 1 ? .42 : .6); });
+  ring(3, .5, .2, .1, 2.9, 0, .9, true); [[1, 1.75, .3], [0, 2.2, -.12]].forEach(function (a) { ring(a[0], .5, .2, .1, a[1], a[2], 1, true); });
   add(new T.TorusGeometry(.72, .009, 8, 90), new T.MeshBasicMaterial({ color: '#FFA25E', toneMapped: false }), .5, .2, .1).rotation.x = Math.PI / 2;
 
   /* 떠다니는 빛 알갱이 */
@@ -55,8 +61,9 @@
   /* ---------- 안내 대원 ----------
      실사 전신 그림 한 장(assets/gate/gate-ryu-full.webp, 669 x 1300, 바탕 투명). 2026-12-29 GPT 로 만들고 소방마크 · 계급장은 실제 표장을 붙인 것.
      다른 그림으로 바꿀 때: 같은 이름으로 넣고, 비율과 손바닥 자리(PALM: 그림 왼쪽 위에서 가로 · 세로 비율)만 맞춤 */
-  var PH = 2.86, PW = PH * 669 / 1300, PX = .3, PALM = [.09, .3], man = group(PX, .16, .1), pm = new T.MeshBasicMaterial({ color: '#F1EEEC', transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }), pic = add(quad, pm, 0, PH / 2, 0, man, PW, PH, 1), im = new Image();
-  im.onload = function () { var t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; pm.map = t; pm.needsUpdate = true; shown = last; if (still) draw(0); }; im.src = '../assets/gate/gate-ryu-full.webp';
+  var PH = 2.86, PW = PH * 669 / 1300, PX = .3, PALM = [.09, .3], man = group(PX, .16, .1), pm = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: 5, blendSrc: 200, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 205 }), pic = add(quad, pm, 0, PH / 2, 0, man, PW, PH, 1), im = document.getElementById('man');   /* 3D 쪽의 대원은 보이지 않고, 뒤로 지나간 것만 지움 */
+  im.style.width = '669px'; im.style.height = '1300px'; pic.visible = false;
+  im.onload = function () { var t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; pm.map = t; pm.needsUpdate = true; pic.visible = true; shown = last; if (still) draw(0); }; im.src = '../assets/gate/gate-ryu-full.webp';
   var shown = -1, OX = PX + (PALM[0] - .5) * PW - .02, OY = .16 + (1 - PALM[1]) * PH + .47;
 
   /* ---------- 날씨 구슬: 유리구슬 안의 실제 같은 하늘 (fx/sky-orb.js) ---------- */
@@ -74,14 +81,21 @@
   /* ---------- 움직임 ---------- */
   var look = [0, 0], cur = [0, 0], waveAt = -9, t0 = 0, last = 0;
   function ease(x) { return x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); }
+  /* 화면의 그림들을 3D 카메라가 보는 자리에 맞춤 */
+  var v = new T.Vector3(); function at2(x, y, z) { v.set(x, y, z).project(C); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+  function lay() {
+    var f = function (n) { return n.toFixed(2); }, a = at2(PX - PW / 2, .16 + pic.scale.y, .1), b = at2(PX + PW / 2, .16, .1); im.style.transform = 'translate(' + f(a[0]) + 'px,' + f(a[1]) + 'px) scale(' + ((b[0] - a[0]) / 669).toFixed(5) + ',' + ((b[1] - a[1]) / 1300).toFixed(5) + ')';
+    flat.forEach(function (o) { var r = o.w / 2, l = at2(o.x - r, o.y, o.z), g = at2(o.x + r, o.y, o.z), w = g[0] - l[0], p, q; if (o.lie) { p = at2(o.x, o.y, o.z - r)[1]; q = at2(o.x, o.y, o.z + r)[1]; } else { p = l[1] - w / 2; q = l[1] + w / 2; }
+      if (!o.px || Math.abs(o.px - w) > 1) { o.px = w; o.e.style.width = o.e.style.height = f(w) + 'px'; } o.e.style.transform = 'translate(' + f(l[0]) + 'px,' + f(p) + 'px) scale(1,' + ((q - p) / o.px).toFixed(4) + ')'; });
+  }
   function draw(t) {
     var dt = Math.min(.1, t - last); last = t;
     rings.forEach(function (o) { o.rotation.z += o.userData.v * dt * 2; });
     var k = 1 - Math.pow(.02, dt); cur[0] += (look[0] - cur[0]) * k; cur[1] += (look[1] - cur[1]) * k;
     /* 숨 쉬듯 아주 조금 움직이고, 마우스를 따라 화면이 살짝 돌아 앞뒤가 느껴지게 */
-    pic.scale.y = PH * (1 + Math.sin(t * 1.5) * .0022); pic.position.y = pic.scale.y / 2; pm.opacity = shown < 0 ? 0 : still ? 1 : ease((t - shown) / .8);
-    C.position.x = VX + cur[0] * .32; C.position.y = VY - cur[1] * .1; C.lookAt(at);
-    var w = t - waveAt, on = w >= 0 && w < 1.6 ? Math.sin(w / 1.6 * Math.PI) : 0; back.scale.setScalar(1 + on * .05); orb.scale.setScalar(.86 * (1 + on * .06));   /* 말을 걸 때 고리와 구슬이 한 번 커졌다 돌아옴 */
+    pic.scale.y = PH * (1 + Math.sin(t * 1.5) * .0022); pic.position.y = pic.scale.y / 2; im.style.opacity = shown < 0 ? 0 : still ? 1 : ease((t - shown) / .8);
+    C.position.x = VX + cur[0] * .32; C.position.y = VY - cur[1] * .1; C.lookAt(at); C.updateMatrixWorld(); lay();
+    var w = t - waveAt, on = w >= 0 && w < 1.6 ? Math.sin(w / 1.6 * Math.PI) : 0; box.style.opacity = 1 - on * .25; orb.scale.setScalar(.86 * (1 + on * .06));   /* 말을 걸 때 고리와 구슬이 한 번 커졌다 돌아옴 */
     orb.position.y = OY + Math.sin(t * 1.3) * .045; globe.draw(t, on); gems.draw(t, on); marks.draw(t, on);
     dots.forEach(function (o) { var u = o.userData, y = (u.y + t * u.v) % 3, a = u.a + t * .06; o.position.set(Math.cos(a) * u.r, y + .1, Math.sin(a) * u.r * .6 - .2); o.material.opacity = .75 * Math.min(1, y * 2, (3 - y) * 2); });
     R.render(S, C);
