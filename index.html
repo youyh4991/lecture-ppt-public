@@ -168,7 +168,7 @@
   document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
   /* Fire box: 내 파일 상자. 공개 사이트(설치한 앱 · 휴대폰)에서도 보인다(2026-12-29 사용자가 정함). 누르면 관리자 접속코드를 넣고 열며, 파일은 GitHub 토큰이 있어야 보인다. */
   document.getElementById('asBox').onclick = async function () { if (await Access.prompt({ title: 'Fire box', desc: '내 파일 상자입니다. 관리자 접속코드를 넣어 주세요.' })) location.href = 'fire-box.html'; };
-  /* DOC · VIDEO 작업장으로 바로 (2026-12-29 사용자 요청). 만들고 고치는 곳이라 관리자 접속코드를 묻는다. 게스트는 게스트 모드 안의 탭으로 본다. */
+  /* DOC · VIDEO 작업장으로 바로 (2026-12-29 사용자 요청). 만들고 고치는 곳이라 관리자 접속코드를 묻는다. 목록 화면의 탭은 같은 날 뺐으므로 게스트는 들어가지 않는다. */
   [['asDoc', 'DOC', 'hangul.html'], ['asVideo', 'VIDEO', 'videos.html']].forEach(function (w) {
     document.getElementById(w[0]).onclick = async function () { if (!(await Access.prompt({ title: w[1], desc: '관리자 접속코드 6자리를 넣으면 바로 열립니다.' }))) return; try { sessionStorage.setItem('ryu:gate', '1'); } catch (e) { } location.href = w[2]; };
   });

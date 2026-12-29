@@ -1254,7 +1254,8 @@ body > .app-nav { display: none; }
   html.has-app-nav .shell { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   html.has-app-nav.role-chosen .ws { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   html.has-app-nav .sc-compose { bottom: calc(60px + env(safe-area-inset-bottom)); }
-  html.has-app-nav #pwaPill { display: none !important; } /* 앱 설치는 첫 화면 [앱 설치] 단추로 — 떠 있는 알약이 탭바를 가리지 않게 */
+  .shell > .rail a.rail-item[href="index.html"] { order: -1; } /* 휴대폰 · 태블릿: 옆으로 넘기는 도구 줄의 맨 앞에 [첫 화면으로] */
+  html.has-app-nav #pwaPill, body:has(.shell > .rail) #pwaPill { display: none !important; } /* 앱 설치는 첫 화면 [앱 설치] 단추로 — 떠 있는 알약이 탭바를 가리지 않게 */
   html.has-app-nav #toast, html.has-app-nav .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 /* 설치한 앱 창에서는 브라우저처럼 당겨서 튕기지 않게 */
