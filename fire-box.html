@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire box · RyuPT</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23fdeee4'/><text x='50' y='70' font-size='52' text-anchor='middle'>📦</text></svg>">
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="app/ui.css">
+<link rel="stylesheet" href="app/fire-theme.css">
+<style>
+  /* Fire box — 문서·사진·영상을 비공개 저장소(file-box)에 올리고 내려받는 화면.
+     관리자만 연다. 기존 GH(교안 저장용)는 건드리지 않고, 이 파일 안의 FireBox 가 file-box 저장소만 담당한다.
+     여는 법: 첫 화면(index.html)의 [Fire box] 카드. */
+  body { margin: 0; background: var(--ui-bg, #F4F5F7); color: var(--ui-fg, #121826); font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; }
+  .fbbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #121826; color: #fff; }
+  .fbbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  .fbbar a, .fbbar button { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 13px; min-height: 42px; box-sizing: border-box; border-radius: 9px; border: 0; background: #fff; color: #121826; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  @media (max-width: 640px) { #chip { display: none; } }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 16px 14px 90px; }
+  .note { background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: var(--ui-muted, #566070); margin-bottom: 14px; }
+  .drop { border: 2px dashed #C4321A; border-radius: 16px; background: var(--ui-panel, #fff); padding: 26px 20px; text-align: center; transition: background .15s, border-color .15s; }
+  .drop.over { background: #FDEEE4; border-color: #9c4512; }
+  :root[data-theme=dark] .drop.over { background: #2A1A12; }
+  .drop .big { font-size: 40px; }
+  .drop p { margin: 10px 0 14px; font-size: 15.5px; color: var(--ui-muted, #566070); }
+  .drop .row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .drop select, .drop button { font: inherit; font-size: 15px; font-weight: 700; padding: 11px 18px; min-height: 46px; border-radius: 10px; box-sizing: border-box; }
+  .drop button.pick { border: 0; background: #F0603F; color: #fff; cursor: pointer; }
+  .drop select { border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; }
+  .hint { font-size: 13px; color: #7A8494; margin-top: 10px; }
+  .prog { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .prog li { font-size: 13.5px; color: var(--ui-muted, #566070); display: flex; gap: 8px; align-items: center; }
+  .prog li.ok { color: #2e7d32; } .prog li.err { color: #C4321A; }
+  .group { margin-top: 24px; }
+  .group h3 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .group h3 .cnt { font-size: 13px; font-weight: 600; color: #7A8494; }
+  .flist { display: flex; flex-direction: column; gap: 8px; }
+  .fitem { display: flex; align-items: center; gap: 12px; background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 12px; padding: 11px 14px; }
+  .fitem .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+  .fitem .sz { font-size: 13px; color: #7A8494; flex: none; }
+  .fitem button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 9px; border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; cursor: pointer; flex: none; }
+  .fitem button.get { background: #121826; color: #fff; border-color: #121826; }
+  .fitem button.del { color: #C4321A; }
+  .empty { font-size: 14px; color: #7A8494; padding: 6px 2px; }
+  .spin { display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(0,0,0,.2); border-top-color: #C4321A; border-radius: 50%; animation: fbspin 1s linear infinite; }
+  @keyframes fbspin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="fbbar">
+  <a href="gyoan.html" title="교안 목록으로">← 목록</a>
+  <b>📦 Fire box</b>
+  <span id="chip"></span>
+  <button id="btnGh" type="button" title="이 기기의 GitHub 연결">GitHub 연결</button>
+</div>
+<div class="wrap" id="wrap" hidden>
+  <div class="note">
+    회사·집·다른 PC 어디서 열어도 <b>같은 상자(file-box)</b>를 봅니다. 올리면 곧바로 다른 기기에서 내려받을 수 있습니다.
+    파일은 비공개 저장소에만 들어가고, 아무에게도 공개되지 않습니다.
+  </div>
+  <div class="drop" id="drop">
+    <div class="big">📥</div>
+    <p>여기로 파일을 끌어다 놓거나, 아래에서 고르세요.</p>
+    <div class="row">
+      <select id="folder" aria-label="넣을 칸">
+        <option value="auto">자동 (파일 종류대로)</option>
+        <option value="문서">📄 문서</option>
+        <option value="사진">🖼 사진</option>
+        <option value="영상">🎞 영상</option>
+      </select>
+      <button class="pick" id="pick" type="button">파일 고르기</button>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <div class="hint">한 개가 100MB 를 넘는 큰 영상은 올라가지 않습니다 (그런 건 저장소의 Releases 를 씁니다).</div>
+    <ul class="prog" id="prog"></ul>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script src="app/common.js"></script>
+<script src="app/access.js"></script>
+<script>
+'use strict';
+/* ── file-box 전용 GitHub 클라이언트 (교안 저장용 GH 와 별개, 토큰도 따로 저장) ───────── */
+const FireBox = {
+  KEY: 'ryu:firebox',           // 이 기기에 저장하는 연결 {owner, token}
+  REPO: 'file-box', BRANCH: 'main',
+  FOLDERS: [['문서', '📄'], ['사진', '🖼'], ['영상', '🎞']],
+  cfg: null,
+  load() { try { this.cfg = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { this.cfg = null; } return this.cfg; },
+  save(c) { this.cfg = c; try { localStorage.setItem(this.KEY, JSON.stringify(c)); } catch (e) { } },
+  clear() { this.cfg = null; try { localStorage.removeItem(this.KEY); } catch (e) { } },
+  get owner() { return (this.cfg && this.cfg.owner) || (typeof GH !== 'undefined' && GH.cfg && GH.cfg.owner) || 'youyh4991'; },
+  get token() { return (this.cfg && this.cfg.token) || ''; },
+  base() { return `https://api.github.com/repos/${this.owner}/${this.REPO}`; },
+  headers(accept) { const h = { 'Accept': accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; if (this.token) h['Authorization'] = 'Bearer ' + this.token; return h; },
+  async api(method, path, body) {
+    const h = this.headers(); if (body) h['Content-Type'] = 'application/json';
+    const r = await fetch(this.base() + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    if (r.status === 404 && method === 'GET') return null;
+    if (!r.ok) {
+      let msg = r.status + ' ' + r.statusText; try { const j = await r.json(); if (j.message) msg = j.message; } catch (e) { }
+      const tooLarge = r.status === 413 || /too large/i.test(msg);
+      if (r.status === 401) msg = 'GitHub 토큰이 올바르지 않거나 만료되었습니다';
+      else if (tooLarge) msg = '파일이 너무 커서 GitHub 이 받지 않았습니다 (100MB 이하만)';
+      else if (r.status === 403 && /rate limit/i.test(msg)) msg = 'GitHub 요청 한도를 넘었습니다. 잠시 후 다시 시도하세요';
+      else if (r.status === 403 || r.status === 404) msg = 'file-box 저장소에 쓸 권한이 없습니다 (토큰 권한: Contents → Read and write, 대상 저장소에 file-box 포함)';
+      const err = new Error(msg); err.status = r.status; if (tooLarge) err.tooLarge = true; throw err;
+    }
+    if (r.status === 204) return null;
+    return r.json();
+  },
+  async dir(folder) { const l = await this.api('GET', `/contents/${encPath(folder)}?ref=${this.BRANCH}`); return Array.isArray(l) ? l : []; },
+  async check() { const r = await this.api('GET', ''); if (!r) throw new Error('file-box 저장소를 찾을 수 없습니다'); return { push: !!(r.permissions && r.permissions.push) }; },
+  /* 한 커밋으로 반영. changes = [{path, base64} | {path, delete:true}] (교안 저장용 GH.commit 과 같은 방식) */
+  async commit(message, changes) {
+    if (!this.token) { const e = new Error('이 기기에 file-box 연결이 없습니다'); e.noToken = true; throw e; }
+    const br = encodeURIComponent(this.BRANCH);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ref = await this.api('GET', `/git/ref/heads/${br}`);
+      if (!ref) throw new Error(`브랜치 "${this.BRANCH}" 를 찾을 수 없습니다`);
+      const head = ref.object.sha;
+      const parent = await this.api('GET', `/git/commits/${head}`);
+      const tree = [];
+      for (const c of changes) {
+        if (c.delete) { tree.push({ path: c.path, mode: '100644', type: 'blob', sha: null }); continue; }
+        const b = await this.api('POST', '/git/blobs', { content: c.base64, encoding: 'base64' });
+        tree.push({ path: c.path, mode: '100644', type: 'blob', sha: b.sha });
+      }
+      const nt = await this.api('POST', '/git/trees', { base_tree: parent.tree.sha, tree });
+      const nc = await this.api('POST', '/git/commits', { message, tree: nt.sha, parents: [head] });
+      try { await this.api('PATCH', `/git/refs/heads/${br}`, { sha: nc.sha }); return nc; }
+      catch (e) { if (e.status !== 422 && e.status !== 409) throw e; } // 그 사이 다른 커밋 → 다시
+    }
+    throw new Error('저장이 계속 충돌합니다. 잠시 후 다시 시도해 주세요.');
+  },
+  /* 연결 창: file-box 에 쓸 수 있는 토큰을 붙여넣게 함. 성공하면 true */
+  connect() {
+    return new Promise(done => {
+      const bg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = `<div class="modal" style="width:560px;max-width:94vw">
+        <h3>Fire box — GitHub 연결</h3>
+        <p class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.55">파일을 올리고 받으려면 <b>file-box</b> 저장소에 쓸 수 있는 토큰이 필요합니다. 토큰은 사이트에 넣지 않고 <b>이 기기</b>에만 저장됩니다. 교안 저장에 쓰는 토큰이 file-box 에도 닿으면 그대로 써도 됩니다.</p>
+        <div class="row"><label style="width:70px" for="fbTok">토큰</label><input type="password" id="fbTok" placeholder="github_pat_… 또는 ghp_… 붙여넣기" value="" style="flex:1;min-width:0" autocomplete="off"></div>
+        <details class="gh-howto" open>
+          <summary><b>토큰 만드는 법</b> (한 번만)</summary>
+          <ol>
+            <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> 를 엽니다.</li>
+            <li>Token name 에 <code>RyuPT file-box</code>, Expiration 은 <i>Custom</i> 으로 1년 뒤.</li>
+            <li><b>Repository access</b> → <i>Only select repositories</i> → <code>file-box</code> 선택. (교안 토큰과 하나로 쓰려면 <code>lecture-ppt-maker</code> 도 함께 선택)</li>
+            <li><b>Permissions</b> → <b>＋</b> → <b>Contents</b> → <i>Read and write</i>.</li>
+            <li><i>Generate token</i> 을 눌러 나온 문자열을 위 칸에 붙여넣습니다.</li>
+          </ol>
+        </details>
+        <div class="actions">
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn" id="fbCancel">나중에</button>
+          <button class="btn primary" id="fbOk">연결</button>
+        </div></div>`;
+      document.body.appendChild(bg);
+      const $ = id => bg.querySelector('#' + id);
+      const close = v => { bg.remove(); done(v); };
+      const busy = () => $('fbOk').disabled;
+      bg.onclick = ev => { if (ev.target === bg && !busy()) close(false); };
+      bg.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !busy()) close(false); else if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') $('fbOk').click(); });
+      $('fbCancel').onclick = () => { if (!busy()) close(false); };
+      $('fbOk').onclick = async () => {
+        const token = $('fbTok').value.trim().replace(/\s+/g, '');
+        if (!token) { $('fbTok').focus(); toast('토큰을 붙여넣어 주세요'); return; }
+        $('fbOk').disabled = true; $('fbOk').textContent = '확인 중…';
+        const owner = (typeof GH !== 'undefined' && GH.cfg && GH.cfg.owner) || 'youyh4991';
+        const prev = this.cfg; this.cfg = { owner, token };
+        try {
+          const r = await this.check();
+          if (!r.push) throw new Error('이 토큰으로는 file-box 에 쓸 수 없습니다. 토큰 권한에서 Contents → Read and write 와 대상 저장소(file-box)를 확인하세요.');
+          this.save(this.cfg); toast('Fire box 에 연결했습니다', 2400); close(true);
+        } catch (e) { this.cfg = prev; $('fbOk').disabled = false; $('fbOk').textContent = '연결'; uiAlert('연결하지 못했습니다', e.message); }
+      };
+      setTimeout(() => $('fbTok').focus(), 50);
+    });
+  },
+};
+
+/* ── 화면 ─────────────────────────────────────────────────────────── */
+const $ = s => document.querySelector(s);
+function fmtSize(n) { if (n == null) return ''; if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(0) + ' KB'; return (n / 1048576).toFixed(1) + ' MB'; }
+function folderFor(file, pick) { if (pick && pick !== 'auto') return pick; const t = file.type || ''; if (t.startsWith('image/')) return '사진'; if (t.startsWith('video/')) return '영상'; return '문서'; }
+const isGuide = n => /^여기에 .*\.txt$/.test(n);   // 상자에 심어 둔 안내 파일은 목록에서 숨김
+
+async function fileToBase64(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let s = ''; const chunk = 0x8000;
+  for (let i = 0; i < buf.length; i += chunk) s += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
+  return btoa(s);
+}
+
+/* 이미 같은 이름이 있으면 " (2)", " (3)" … 을 붙여 덮어쓰지 않음 */
+function uniqueName(name, existing) {
+  if (!existing.has(name)) return name;
+  const dot = name.lastIndexOf('.'); const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  for (let i = 2; i < 999; i++) { const n = `${stem} (${i})${ext}`; if (!existing.has(n)) return n; }
+  return `${stem} (${Date.now()})${ext}`;
+}
+
+let LIST = {};   // { 문서: [file,...], ... }
+
+async function refresh() {
+  const box = $('#list'); box.innerHTML = '<p class="empty"><span class="spin"></span> 상자를 읽는 중…</p>';
+  try {
+    const groups = {};
+    for (const [folder] of FireBox.FOLDERS) groups[folder] = (await FireBox.dir(folder)).filter(f => f.type === 'file' && !isGuide(f.name));
+    LIST = groups; render();
+  } catch (e) {
+    box.innerHTML = ''; const p = document.createElement('p'); p.className = 'empty'; p.textContent = '상자를 읽지 못했습니다: ' + e.message; box.appendChild(p);
+  }
+}
+
+function render() {
+  const box = $('#list'); box.innerHTML = '';
+  for (const [folder, emoji] of FireBox.FOLDERS) {
+    const files = LIST[folder] || [];
+    const g = document.createElement('div'); g.className = 'group';
+    const h = document.createElement('h3'); h.innerHTML = `${emoji} ${esc(folder)} <span class="cnt">${files.length ? files.length + '개' : ''}</span>`; g.appendChild(h);
+    const fl = document.createElement('div'); fl.className = 'flist';
+    if (!files.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = '아직 없습니다.'; fl.appendChild(e); }
+    files.forEach(f => {
+      const row = document.createElement('div'); row.className = 'fitem';
+      row.innerHTML = `<span class="fn">${esc(f.name)}</span><span class="sz">${fmtSize(f.size)}</span>`;
+      const get = document.createElement('button'); get.className = 'get'; get.textContent = '받기';
+      get.onclick = () => download(f.path, f.name, get);
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = '지움';
+      del.onclick = () => removeFile(f.path, f.name);
+      row.appendChild(get); row.appendChild(del); fl.appendChild(row);
+    });
+    g.appendChild(fl); box.appendChild(g);
+  }
+}
+
+async function download(path, name, btn) {
+  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '받는 중…'; }
+  try {
+    const r = await fetch(`${FireBox.base()}/contents/${encPath(path)}?ref=${FireBox.BRANCH}`, { headers: FireBox.headers('application/vnd.github.raw+json'), cache: 'no-store' });
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const blob = await r.blob(); const u = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 8000);
+  } catch (e) { uiAlert('받지 못했습니다', e.message); }
+  if (btn) { btn.disabled = false; btn.textContent = old; }
+}
+
+async function removeFile(path, name) {
+  if (!(await uiConfirm(`「${name}」 을 상자에서 지울까요?`, '지운 파일도 GitHub 기록(History)에는 남아 있어 되살릴 수 있습니다.', '지우기', true))) return;
+  try { await FireBox.commit('Fire box: 지움 ' + name, [{ path, delete: true }]); toast('지웠습니다', 1800); refresh(); }
+  catch (e) { uiAlert('지우지 못했습니다', e.message); }
+}
+
+const MAX = 100 * 1024 * 1024, WARN = 25 * 1024 * 1024;
+
+async function upload(files) {
+  if (!files || !files.length) return;
+  const pick = $('#folder').value, prog = $('#prog');
+  for (const file of files) {
+    const li = document.createElement('li'); prog.appendChild(li);
+    if (file.size > MAX) { li.className = 'err'; li.textContent = `✕ ${file.name} — 100MB 를 넘어 올리지 못합니다 (큰 영상은 Releases 를 쓰세요)`; continue; }
+    const folder = folderFor(file, pick);
+    li.innerHTML = `<span class="spin"></span> ${esc(folder)} / ${esc(file.name)} 올리는 중…${file.size > WARN ? ' (큰 파일이라 시간이 걸립니다)' : ''}`;
+    try {
+      const existing = new Set((LIST[folder] || []).map(f => f.name));
+      const name = uniqueName(file.name, existing);
+      const b64 = await fileToBase64(file);
+      await FireBox.commit('Fire box: ' + folder + '/' + name, [{ path: folder + '/' + name, base64: b64 }]);
+      li.className = 'ok'; li.textContent = `✓ ${folder} / ${name}`;
+      if (!LIST[folder]) LIST[folder] = []; LIST[folder].push({ name, path: folder + '/' + name, size: file.size, type: 'file' });
+    } catch (e) { li.className = 'err'; li.textContent = `✕ ${file.name} — ${e.message}`; }
+  }
+  render();
+  setTimeout(() => { prog.innerHTML = ''; }, 6000);
+}
+
+function wireUploads() {
+  $('#pick').onclick = () => $('#file').click();
+  $('#file').onchange = e => { const fs = Array.from(e.target.files); e.target.value = ''; upload(fs); /* 칸을 비우면 고른 목록도 함께 비워지므로 먼저 옮겨 둠 */ };
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) upload(Array.from(e.dataTransfer.files)); });
+}
+
+async function init() {
+  if (typeof GH !== 'undefined' && GH.load) GH.load();
+  FireBox.load();
+  if (typeof Access !== 'undefined') $('#chip').innerHTML = Access.chip ? Access.chip() : '';
+  $('#btnGh').onclick = async () => { if (await FireBox.connect()) refresh(); };
+
+  // 토큰 확보: 저장된 것 → 교안용 토큰 재사용 시도 → 연결 창
+  let ready = !!FireBox.token;
+  if (!ready && typeof GH !== 'undefined' && GH.cfg && GH.cfg.token) {
+    FireBox.cfg = { owner: GH.cfg.owner || 'youyh4991', token: GH.cfg.token };
+    try { if ((await FireBox.check()).push) { FireBox.save(FireBox.cfg); ready = true; } else FireBox.cfg = null; }
+    catch (e) { FireBox.cfg = null; }
+  }
+  $('#wrap').hidden = false;
+  wireUploads();
+  if (!ready) ready = await FireBox.connect();
+  if (ready) refresh();
+  else $('#list').innerHTML = '<p class="empty">GitHub 에 연결하면 상자의 파일을 볼 수 있습니다. 위 [GitHub 연결] 을 눌러 주세요.</p>';
+}
+
+/* 관리자만. 아니면 접속코드를 묻고, 취소하면 첫 화면으로 */
+(async function () {
+  if (typeof Access !== 'undefined' && !Access.isAdmin) {
+    const ok = await Access.prompt({ title: 'Fire box', desc: '내 파일 상자입니다. 관리자 접속코드를 넣어 주세요.' });
+    if (!ok) { location.href = 'index.html'; return; }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

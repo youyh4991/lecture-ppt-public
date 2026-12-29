@@ -51,6 +51,12 @@
   :root[data-theme=dark] .gate-choice span { color: #9AA4BA; }
   .gate-choice.admin b { color: #C4321A; }
   :root[data-theme=dark] .gate-choice.admin b { color: #FF8E73; }
+  /* Fire box — 관리자만 보이는 가로 카드 (공개 사이트 · 설치한 앱에도 보임). 문서·사진·영상 주고받기 */
+  .gate-choice.box { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 0; padding: 20px 26px; }
+  .gate-choice.box .ico { height: auto; font-size: 34px; flex: none; width: 48px; margin-right: 14px; }
+  .gate-choice.box .txt { gap: 4px; }
+  .gate-choice.box b { color: #9c4512; }
+  :root[data-theme=dark] .gate-choice.box b { color: #FFB38E; }
   .gate-foot { margin-top: 26px; font-size: 14.5px; color: #7A8494; }
   @media (max-width: 640px) { .gate-choices { grid-template-columns: 1fr; } .gate-brand { font-size: 36px; } .gate-choice { min-height: 0; padding: 22px; } .gate-choice b { font-size: 24px; } }
 </style>
@@ -72,6 +78,11 @@
       <b>관리자 모드</b>
       <span>접속코드를 넣고 들어갑니다.<br>교안을 만들고 고치고 저장할 수 있습니다.</span></div>
     </button>
+    <button class="gate-choice box" id="asBox" type="button">
+      <div class="ico" aria-hidden="true">📦</div>
+      <div class="txt"><b>Fire box</b>
+      <span>문서·사진·영상을 집·휴대폰과 주고받는 내 파일 상자입니다. (관리자)</span></div>
+    </button>
   </div>
   <p class="gate-foot" id="gateFoot">들어간 뒤에도 교안 목록 왼쪽 위의 모드 표식을 눌러 바꿀 수 있습니다.</p>
 </main>
@@ -90,6 +101,8 @@
   if (Access.isAdmin) Access.leave();
   document.getElementById('asGuest').onclick = function () { Access.enterGuest(); try { sessionStorage.setItem('ryu:askGuestPw', '1'); } catch (e) { } go(); }; // 공개 사이트: 교안 목록에서 게스트 비밀번호 창을 바로 띄움 (app/guest-pass.js)
   document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
+  /* Fire box: 내 파일 상자. 공개 사이트(설치한 앱 · 휴대폰)에서도 보인다(2026-12-29 사용자가 정함). 누르면 관리자 접속코드를 넣고 열며, 파일은 GitHub 토큰이 있어야 보인다. */
+  document.getElementById('asBox').onclick = async function () { if (await Access.prompt({ title: 'Fire box', desc: '내 파일 상자입니다. 관리자 접속코드를 넣어 주세요.' })) location.href = 'fire-box.html'; };
 })();
 </script>
 </body>
