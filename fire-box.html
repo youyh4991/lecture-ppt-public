@@ -13,7 +13,11 @@
 <style>
   /* Fire box — 문서·사진·영상을 비공개 저장소(file-box)에 올리고 내려받는 화면.
      관리자만 연다. 기존 GH(교안 저장용)는 건드리지 않고, 이 파일 안의 FireBox 가 file-box 저장소만 담당한다.
-     여는 법: 첫 화면(index.html)의 [Fire box] 카드. */
+     여는 법: 첫 화면(index.html)의 [Fire box] 카드.
+     3일 뒤 사라짐(2026-12-29 강사님): 파일은 올리기 전에 이 기기에서 암호로 잠금(AES-GCM, 파일마다 새 열쇠).
+       잠긴 파일 = file-box 의 box-<번호> 가지(기록 없는 커밋 하나), 열쇠 · 이름 = 같은 번호의 초안 릴리스 본문.
+       git 에 올린 것은 가지를 지워도 GitHub 안에 한동안 남을 수 있어서, 기록이 남지 않는 릴리스 본문에 열쇠를 두고 그것을 지움. 열쇠나 이름을 git(커밋 · 가지 이름 · main)에 적지 않음.
+       지우는 곳은 둘: 이 화면을 열 때(sweep), file-box 의 자동 작업(원본 tools/file-box/expire.yml). */
   body { margin: 0; background: var(--ui-bg, #F4F5F7); color: var(--ui-fg, #121826); font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; }
   .fbbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #121826; color: #fff; }
   .fbbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
@@ -42,8 +46,8 @@
   .group h3 .cnt { font-size: 13px; font-weight: 600; color: #7A8494; }
   .flist { display: flex; flex-direction: column; gap: 8px; }
   .fitem { display: flex; align-items: center; gap: 12px; background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 12px; padding: 11px 14px; }
-  .fitem .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
-  .fitem .sz { font-size: 13px; color: #7A8494; flex: none; }
+  .fitem .fn { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; } .fitem .fn > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fitem .fn small { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; color: var(--ui-muted, #566070); } .fitem .lf { font-style: normal; }
   .fitem button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 9px; border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; cursor: pointer; flex: none; }
   .fitem button.get { background: #121826; color: #fff; border-color: #121826; }
   .fitem button.del { color: #C4321A; }
@@ -61,8 +65,8 @@
 </div>
 <div class="wrap" id="wrap" hidden>
   <div class="note">
-    회사·집·다른 PC 어디서 열어도 <b>같은 상자(file-box)</b>를 봅니다. 올리면 곧바로 다른 기기에서 내려받을 수 있습니다.
-    파일은 비공개 저장소에만 들어가고, 아무에게도 공개되지 않습니다.
+    회사 · 집 · 다른 PC 어디서 열어도 <b>같은 상자</b>를 봅니다. 올리면 곧바로 다른 기기에서 내려받을 수 있습니다.<br>
+    올린 파일은 <b>3일(72시간) 뒤 저절로 지워지고, 되살릴 수 없습니다.</b> 계속 쓸 파일은 그 전에 받아 두십시오.
   </div>
   <div class="drop" id="drop">
     <div class="big">📥</div>
@@ -77,7 +81,7 @@
       <button class="pick" id="pick" type="button">파일 고르기</button>
       <input type="file" id="file" multiple hidden>
     </div>
-    <div class="hint">한 개가 100MB 를 넘는 큰 영상은 올라가지 않습니다 (그런 건 저장소의 Releases 를 씁니다).</div>
+    <div class="hint">한 개에 100MB 까지 올릴 수 있습니다. 파일은 암호로 잠근 뒤 비공개 저장소에 올라갑니다.</div>
     <ul class="prog" id="prog"></ul>
   </div>
   <div id="list"></div>
@@ -90,7 +94,7 @@
 /* ── file-box 전용 GitHub 클라이언트 (교안 저장용 GH 와 별개, 토큰도 따로 저장) ───────── */
 const FireBox = {
   KEY: 'ryu:firebox',           // 이 기기에 저장하는 연결 {owner, token}
-  REPO: 'file-box', BRANCH: 'main',
+  REPO: 'file-box', KEEP: 72 * 36e5,   // 보관 시간: 3일. 바꾸면 tools/file-box/expire.yml 의 HOURS 도 같이
   FOLDERS: [['문서', '📄'], ['사진', '🖼'], ['영상', '🎞']],
   cfg: null,
   load() { try { this.cfg = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { this.cfg = null; } return this.cfg; },
@@ -108,7 +112,7 @@ const FireBox = {
       let msg = r.status + ' ' + r.statusText; try { const j = await r.json(); if (j.message) msg = j.message; } catch (e) { }
       const tooLarge = r.status === 413 || /too large/i.test(msg);
       if (r.status === 401) msg = 'GitHub 토큰이 올바르지 않거나 만료되었습니다';
-      else if (tooLarge) msg = '파일이 너무 커서 GitHub 이 받지 않았습니다 (100MB 이하만)';
+      else if (tooLarge) msg = '파일이 너무 커서 GitHub 이 받지 않았습니다 (100MB 까지)';
       else if (r.status === 403 && /rate limit/i.test(msg)) msg = 'GitHub 요청 한도를 넘었습니다. 잠시 후 다시 시도하세요';
       else if (r.status === 403 || r.status === 404) msg = 'file-box 저장소에 쓸 권한이 없습니다 (토큰 권한: Contents → Read and write, 대상 저장소에 file-box 포함)';
       const err = new Error(msg); err.status = r.status; if (tooLarge) err.tooLarge = true; throw err;
@@ -116,29 +120,46 @@ const FireBox = {
     if (r.status === 204) return null;
     return r.json();
   },
-  async dir(folder) { const l = await this.api('GET', `/contents/${encPath(folder)}?ref=${this.BRANCH}`); return Array.isArray(l) ? l : []; },
   async check() { const r = await this.api('GET', ''); if (!r) throw new Error('file-box 저장소를 찾을 수 없습니다'); return { push: !!(r.permissions && r.permissions.push) }; },
-  /* 한 커밋으로 반영. changes = [{path, base64} | {path, delete:true}] (교안 저장용 GH.commit 과 같은 방식) */
-  async commit(message, changes) {
-    if (!this.token) { const e = new Error('이 기기에 file-box 연결이 없습니다'); e.noToken = true; throw e; }
-    const br = encodeURIComponent(this.BRANCH);
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const ref = await this.api('GET', `/git/ref/heads/${br}`);
-      if (!ref) throw new Error(`브랜치 "${this.BRANCH}" 를 찾을 수 없습니다`);
-      const head = ref.object.sha;
-      const parent = await this.api('GET', `/git/commits/${head}`);
-      const tree = [];
-      for (const c of changes) {
-        if (c.delete) { tree.push({ path: c.path, mode: '100644', type: 'blob', sha: null }); continue; }
-        const b = await this.api('POST', '/git/blobs', { content: c.base64, encoding: 'base64' });
-        tree.push({ path: c.path, mode: '100644', type: 'blob', sha: b.sha });
+  /* ── 상자 ── */
+  bad(e) { return e && e.status === 404 || e && e.status === 422; },   // 이미 지워진 것
+  async list() {   // 남아 있는 파일. 기한이 지난 것은 여기서 지움
+    const out = [], old = [];
+    for (let p = 1; p < 20; p++) {
+      const l = await this.api('GET', `/releases?per_page=100&page=${p}`) || [];
+      for (const r of l) {
+        if (!r.draft || !/^box-[0-9a-f]{16}$/.test(r.tag_name)) continue;
+        let m = null; try { m = JSON.parse(r.body); } catch (e) { }
+        const t = m && Date.parse(m.t); if (!t) continue;
+        const x = { ...m, t, rel: r.id, id: r.tag_name }; (Date.now() - t >= this.KEEP ? old : out).push(x);
       }
-      const nt = await this.api('POST', '/git/trees', { base_tree: parent.tree.sha, tree });
-      const nc = await this.api('POST', '/git/commits', { message, tree: nt.sha, parents: [head] });
-      try { await this.api('PATCH', `/git/refs/heads/${br}`, { sha: nc.sha }); return nc; }
-      catch (e) { if (e.status !== 422 && e.status !== 409) throw e; } // 그 사이 다른 커밋 → 다시
+      if (l.length < 100) break;
     }
-    throw new Error('저장이 계속 충돌합니다. 잠시 후 다시 시도해 주세요.');
+    for (const x of old) try { await this.remove(x); } catch (e) { }   // 못 지우면 다음에 다시
+    return out.sort((a, b) => b.t - a.t);
+  },
+  async put(file, folder, name) {
+    if (!this.token) throw new Error('이 기기에 file-box 연결이 없습니다');
+    const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12)), id = 'box-' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+    const shut = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer()));
+    const b = await this.api('POST', '/git/blobs', { content: toB64(shut), encoding: 'base64' });
+    const tr = await this.api('POST', '/git/trees', { tree: [{ path: 'x', mode: '100644', type: 'blob', sha: b.sha }] });
+    const c = await this.api('POST', '/git/commits', { message: 'box', tree: tr.sha, parents: [] });   // 시각은 GitHub 의 시계(이 기기의 시계가 틀려도 3일)
+    await this.api('POST', '/git/refs', { ref: 'refs/heads/' + id, sha: c.sha });
+    const m = { t: c.committer.date, n: name, f: folder, s: file.size, y: file.type || '', b: b.sha, k: toB64(raw), i: toB64(iv) };
+    try { const r = await this.api('POST', '/releases', { tag_name: id, name: 'box', body: JSON.stringify(m), draft: true }); return { ...m, t: Date.parse(m.t), rel: r.id, id }; }
+    catch (e) { try { await this.api('DELETE', '/git/refs/heads/' + id); } catch (x) { } throw e; }
+  },
+  async take(x) {
+    const r = await fetch(`${this.base()}/git/blobs/${x.b}`, { headers: this.headers('application/vnd.github.raw+json'), cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status === 404 ? '이미 지워진 파일입니다' : 'GitHub ' + r.status);
+    const key = await crypto.subtle.importKey('raw', fromB64(x.k), 'AES-GCM', false, ['decrypt']);
+    try { return new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(x.i) }, key, await r.arrayBuffer())], { type: x.y || 'application/octet-stream' }); } catch (e) { throw new Error('파일이 온전하지 않습니다. 다시 올려 주십시오'); }
+  },
+  async remove(x) {   // 열쇠부터. 열쇠가 없으면 잠긴 파일이 어디에 남아 있어도 열 수 없음
+    try { await this.api('DELETE', '/releases/' + x.rel); } catch (e) { if (!this.bad(e)) throw e; }
+    try { await this.api('DELETE', '/git/refs/heads/' + x.id); } catch (e) { if (!this.bad(e)) throw e; }
   },
   /* 연결 창: file-box 에 쓸 수 있는 토큰을 붙여넣게 함. 성공하면 true */
   connect() {
@@ -192,14 +213,10 @@ const FireBox = {
 const $ = s => document.querySelector(s);
 function fmtSize(n) { if (n == null) return ''; if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(0) + ' KB'; return (n / 1048576).toFixed(1) + ' MB'; }
 function folderFor(file, pick) { if (pick && pick !== 'auto') return pick; const t = file.type || ''; if (t.startsWith('image/')) return '사진'; if (t.startsWith('video/')) return '영상'; return '문서'; }
-const isGuide = n => /^여기에 .*\.txt$/.test(n);   // 상자에 심어 둔 안내 파일은 목록에서 숨김
 
-async function fileToBase64(file) {
-  const buf = new Uint8Array(await file.arrayBuffer());
-  let s = ''; const chunk = 0x8000;
-  for (let i = 0; i < buf.length; i += chunk) s += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
-  return btoa(s);
-}
+function toB64(buf) { let s = ''; const chunk = 0x8000; for (let i = 0; i < buf.length; i += chunk) s += String.fromCharCode.apply(null, buf.subarray(i, i + chunk)); return btoa(s); }
+function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+function left(t) { const m = Math.max(1, Math.ceil((t + FireBox.KEEP - Date.now()) / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return (d ? `${d}일 ${h ? h + '시간' : ''}` : h ? `${h}시간` : `${m}분`).trim() + ' 뒤 지워짐'; }
 
 /* 이미 같은 이름이 있으면 " (2)", " (3)" … 을 붙여 덮어쓰지 않음 */
 function uniqueName(name, existing) {
@@ -209,75 +226,68 @@ function uniqueName(name, existing) {
   return `${stem} (${Date.now()})${ext}`;
 }
 
-let LIST = {};   // { 문서: [file,...], ... }
+let LIST = [];
 
 async function refresh() {
   const box = $('#list'); box.innerHTML = '<p class="empty"><span class="spin"></span> 상자를 읽는 중…</p>';
-  try {
-    const groups = {};
-    for (const [folder] of FireBox.FOLDERS) groups[folder] = (await FireBox.dir(folder)).filter(f => f.type === 'file' && !isGuide(f.name));
-    LIST = groups; render();
-  } catch (e) {
-    box.innerHTML = ''; const p = document.createElement('p'); p.className = 'empty'; p.textContent = '상자를 읽지 못했습니다: ' + e.message; box.appendChild(p);
-  }
+  try { LIST = await FireBox.list(); render(); }
+  catch (e) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'empty'; p.textContent = '상자를 읽지 못했습니다: ' + e.message; box.appendChild(p); }
 }
+/* 화면을 켜 둔 채 기한이 지나면 그때 지움 */
+setInterval(() => { if (!LIST.length) return; if (LIST.some(x => Date.now() - x.t >= FireBox.KEEP)) refresh(); else document.querySelectorAll('.fitem[data-t] .lf').forEach(e => { e.textContent = left(+e.closest('.fitem').dataset.t); }); }, 6e4);
 
 function render() {
   const box = $('#list'); box.innerHTML = '';
   for (const [folder, emoji] of FireBox.FOLDERS) {
-    const files = LIST[folder] || [];
+    const files = LIST.filter(x => x.f === folder);
     const g = document.createElement('div'); g.className = 'group';
     const h = document.createElement('h3'); h.innerHTML = `${emoji} ${esc(folder)} <span class="cnt">${files.length ? files.length + '개' : ''}</span>`; g.appendChild(h);
     const fl = document.createElement('div'); fl.className = 'flist';
     if (!files.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = '아직 없습니다.'; fl.appendChild(e); }
     files.forEach(f => {
-      const row = document.createElement('div'); row.className = 'fitem';
-      row.innerHTML = `<span class="fn">${esc(f.name)}</span><span class="sz">${fmtSize(f.size)}</span>`;
+      const row = document.createElement('div'); row.className = 'fitem'; row.dataset.t = f.t;
+      row.innerHTML = `<span class="fn"><span title="${esc(f.n)}">${esc(f.n)}</span><small><i class="lf">${left(f.t)}</i> · ${fmtSize(f.s)}</small></span>`;
       const get = document.createElement('button'); get.className = 'get'; get.textContent = '받기';
-      get.onclick = () => download(f.path, f.name, get);
+      get.onclick = () => download(f, get);
       const del = document.createElement('button'); del.className = 'del'; del.textContent = '지움';
-      del.onclick = () => removeFile(f.path, f.name);
+      del.onclick = () => removeFile(f);
       row.appendChild(get); row.appendChild(del); fl.appendChild(row);
     });
     g.appendChild(fl); box.appendChild(g);
   }
 }
 
-async function download(path, name, btn) {
-  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '받는 중…'; }
+async function download(x, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = '받는 중…';
   try {
-    const r = await fetch(`${FireBox.base()}/contents/${encPath(path)}?ref=${FireBox.BRANCH}`, { headers: FireBox.headers('application/vnd.github.raw+json'), cache: 'no-store' });
-    if (!r.ok) throw new Error('GitHub ' + r.status);
-    const blob = await r.blob(); const u = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    const u = URL.createObjectURL(await FireBox.take(x));
+    const a = document.createElement('a'); a.href = u; a.download = x.n; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 8000);
   } catch (e) { uiAlert('받지 못했습니다', e.message); }
-  if (btn) { btn.disabled = false; btn.textContent = old; }
+  btn.disabled = false; btn.textContent = old;
 }
 
-async function removeFile(path, name) {
-  if (!(await uiConfirm(`「${name}」 을 상자에서 지울까요?`, '지운 파일도 GitHub 기록(History)에는 남아 있어 되살릴 수 있습니다.', '지우기', true))) return;
-  try { await FireBox.commit('Fire box: 지움 ' + name, [{ path, delete: true }]); toast('지웠습니다', 1800); refresh(); }
+async function removeFile(x) {
+  if (!(await uiConfirm(`「${x.n}」 을 상자에서 지울까요?`, '지운 파일은 되살릴 수 없습니다.', '지우기', true))) return;
+  try { await FireBox.remove(x); toast('지웠습니다', 1800); LIST = LIST.filter(y => y.id !== x.id); render(); }
   catch (e) { uiAlert('지우지 못했습니다', e.message); }
 }
 
-const MAX = 100 * 1024 * 1024, WARN = 25 * 1024 * 1024;
+const MAX = 100 * 1024 * 1024 - 1024, WARN = 25 * 1024 * 1024;
 
 async function upload(files) {
   if (!files || !files.length) return;
   const pick = $('#folder').value, prog = $('#prog');
   for (const file of files) {
     const li = document.createElement('li'); prog.appendChild(li);
-    if (file.size > MAX) { li.className = 'err'; li.textContent = `✕ ${file.name} — 100MB 를 넘어 올리지 못합니다 (큰 영상은 Releases 를 쓰세요)`; continue; }
+    if (file.size > MAX) { li.className = 'err'; li.textContent = `✕ ${file.name} — 100MB 를 넘어 올리지 못합니다`; continue; }
     const folder = folderFor(file, pick);
     li.innerHTML = `<span class="spin"></span> ${esc(folder)} / ${esc(file.name)} 올리는 중…${file.size > WARN ? ' (큰 파일이라 시간이 걸립니다)' : ''}`;
     try {
-      const existing = new Set((LIST[folder] || []).map(f => f.name));
+      const existing = new Set(LIST.filter(x => x.f === folder).map(x => x.n));
       const name = uniqueName(file.name, existing);
-      const b64 = await fileToBase64(file);
-      await FireBox.commit('Fire box: ' + folder + '/' + name, [{ path: folder + '/' + name, base64: b64 }]);
+      LIST.unshift(await FireBox.put(file, folder, name));
       li.className = 'ok'; li.textContent = `✓ ${folder} / ${name}`;
-      if (!LIST[folder]) LIST[folder] = []; LIST[folder].push({ name, path: folder + '/' + name, size: file.size, type: 'file' });
     } catch (e) { li.className = 'err'; li.textContent = `✕ ${file.name} — ${e.message}`; }
   }
   render();

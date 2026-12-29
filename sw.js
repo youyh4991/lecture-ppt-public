@@ -2,7 +2,7 @@
    인터넷이 될 때는 늘 인터넷에서 받은 최신 화면을 그대로 씁니다 (받지 못할 때만 저장해 둔 사본).
    인터넷이 끊겼거나 먹통일 때는 저장해 둔 화면 파일(html·js·css)로 엽니다.
    교안·문서함·GitHub API 같은 데이터는 저장하지 않습니다. */
-const CACHE = 'ws-app-v296';
+const CACHE = 'ws-app-v297';
 const CORE = [
   './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'fire-box.html', 'mask.html', 'intro.html', 'app/mask-core.js', 'app/mask.js', 'manifest.webmanifest',
   'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/fire-theme.css', 'assets/ui/fire-mark.webp', 'assets/ui/list-bg.webp', 'app/hub.js', 'app/editor.js', 'app/share.js', 'app/share-view.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js', 'app/guest-pass.js', 'app/gate-hud.js', 'app/fire-now.js', 'fx/gate3d.html', 'fx/sky-orb.js', 'fx/holo-gems.js', 'fx/mark3d.js', 'app/law-find.js', 'app/gate-find.js', 'app/vendor/room-env.js', 'assets/gate/mark-map.webp', 'assets/gate/mark-nor.webp', 'assets/gate/hawk-map.webp', 'assets/gate/hawk-nor.webp', 'assets/gate/float-amb.json', 'assets/gate/float-pump.json', 'assets/gate/float-hose.json', 'assets/gate/gate-ryu-full.webp', 'assets/gate/card-box.webp', 'assets/gate/card-mask.webp',

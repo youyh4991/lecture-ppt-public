@@ -17,6 +17,14 @@ const FireNow = (() => {
     if (d && d.at) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { } } else { try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } }
     D = d; show();
   }
+  /* [새로고침]: 저장소에서 바로 읽음(RAW 주소는 5분쯤 예전 것을 줄 때가 있음). 두 곳 가운데 나중에 모은 것을 씀 */
+  async function again() {
+    const b = $('fNew'), was = JSON.stringify([D && D.incheon, D && D.nation].map(x => x && [x.date, x.fire, x.rescue, x.ems])); b.disabled = true; b.textContent = '받는 중';
+    const L = (await Promise.allSettled([get(API, { Accept: 'application/vnd.github.raw+json' }), get(RAW + '?' + Date.now())])).map(r => r.value).filter(d => d && d.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at)), d = L[0];
+    if (d && (!D || Date.parse(d.at) >= Date.parse(D.at))) { D = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { } show(); }
+    const now = JSON.stringify([D && D.incheon, D && D.nation].map(x => x && [x.date, x.fire, x.rescue, x.ems]));
+    $('fAt').textContent = !d ? '· 지금은 받지 못했습니다' : `· ${clock(D.at)} 받음 · ${now !== was ? '새 숫자로 바꿨습니다' : '새로 올라온 숫자가 없습니다'}`; b.disabled = false; b.textContent = '새로고침';
+  }
   const old = (d) => !d || !d.at || Date.now() - Date.parse(d.at) > 36 * 36e5;
   /* 큰 사고 소식은 이틀이 지나면 보여 주지 않음 */
   const calls = () => (D && D.calls || []).filter(x => Date.now() - Date.parse(x.d.replace(' ', 'T') + ':00+09:00') < 48 * 36e5), press = () => D && D.press || [];
@@ -67,6 +75,7 @@ const FireNow = (() => {
     open = bg; document.body.appendChild(bg); fill(); bg.querySelector('.fd-x').onclick = close; bg.onclick = (e) => { if (e.target === bg) close(); }; addEventListener('keydown', key); bg.querySelector('.fd-x').focus();
   }
   function start() {
+    if ($('fNew')) $('fNew').onclick = again;
     document.querySelectorAll('[data-fire]').forEach(b => { b.onclick = () => detail(b.dataset.fire, b); });
     document.querySelectorAll('[data-nav]').forEach(b => { b.onclick = () => turn(b.dataset.nav, +b.dataset.by); });
     try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (D) show(); load(); setInterval(() => { if (!document.hidden) load(); }, 9e5); addEventListener('online', load);
