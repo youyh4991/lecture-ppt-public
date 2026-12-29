@@ -1150,7 +1150,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function coldHint() { const c = $('pfCold'); if (!c) return; c.classList.remove('quiet'); clearTimeout(coldT); coldT = setTimeout(() => c.classList.add('quiet'), 3500); }
   if (cold) {
     const c = document.createElement('div'); c.className = 'pf-cold'; c.id = 'pfCold';
-    c.innerHTML = `<div class="hint"><span>준비되었습니다 — 화면을 누르거나 <kbd>→</kbd> · 리모컨 [다음] 을 누르면 <b>표지가 열립니다</b></span><span class="sub"><kbd>F</kbd> 전체화면 · <kbd>S</kbd> 발표자 보기 · 이 암전은 오른쪽 위 [연출] 에서 끌 수 있습니다</span></div>`;
+    c.innerHTML = phone ? `<div class="hint"><span>준비되었습니다.<br>이 자리를 누르면 <b>표지가 열립니다</b></span></div>` : `<div class="hint"><span>준비되었습니다 — 화면을 누르거나 <kbd>→</kbd> · 리모컨 [다음] 을 누르면 <b>표지가 열립니다</b></span><span class="sub"><kbd>F</kbd> 전체화면 · <kbd>S</kbd> 발표자 보기 · 이 암전은 오른쪽 위 [연출] 에서 끌 수 있습니다</span></div>`;
     c.addEventListener('click', (ev) => { ev.stopPropagation(); next(); });
     document.body.appendChild(c); document.body.classList.add('pf-coldon'); coldHint();
   }

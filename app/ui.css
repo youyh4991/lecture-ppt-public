@@ -1530,6 +1530,10 @@ body > .app-nav { display: none; }
 }
 /* ---------- 떠 있는 검색 막대 (유리) — 화면 아래 가운데. 휴대폰에서는 탭 바 위 ---------- */
 .searchbox.float-search { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); z-index: 70; }
+@media (min-width: 821px) { /* 왼쪽 메뉴(236px)를 덮지 않게 내용 칸의 가운데에 */
+  .shell .searchbox.float-search, body:has(> .shell > .rail) > .searchbox.float-search { left: calc(50% + 118px); width: min(560px, calc(100% - 268px)); }
+}
+@media (min-width: 821px) and (max-width: 1140px) { .shell ~ #pwaPill { bottom: 84px !important; } } /* 검색 막대와 겹치지 않게 그 위로 */
 .searchbox.float-search > i { left: 18px; color: color-mix(in srgb, var(--ui-fg) 60%, transparent); }
 .searchbox.float-search input[type=search] { height: 50px; padding: 0 48px 0 46px; border-radius: 999px; font-size: 16px;
   background: color-mix(in srgb, var(--ui-bg) 45%, transparent); color: var(--ui-fg);
