@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="app/icons/icon-192.png">
 <style>
   /* 들어가는 문: 게스트(보기 전용) 또는 관리자(접속코드)를 고른다. 켤 때마다 이 화면에서 고른다. 교안 목록 주소(gyoan.html)를 바로 열면 건너뛴다.
-     2026-12-29: 가운데 3D 안내 대원(fx/gate3d.html), 왼쪽 시계와 날씨(app/gate-hud.js), 오른쪽 들어가는 문. 화면은 늘 어두운 바탕. */
+     2026-12-29: 가운데 안내 대원(fx/gate3d.html, 그림 assets/gate/gate-ryu.webp), 왼쪽 시계와 날씨(app/gate-hud.js), 오른쪽 들어가는 문. 화면은 늘 어두운 바탕. */
   html { height: 100%; background: #0B0E16; } body { min-height: 100%; margin: 0; box-sizing: border-box; }
   body { background: #0B0E16 center / cover no-repeat fixed; color: #fff; --line: rgba(255, 255, 255, .14); --pane: rgba(14, 18, 29, .72); --dim: #B4BDCD; --or: #FF9A5C; }
   body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .84), rgba(11, 14, 22, .74) 50%, rgba(11, 14, 22, .92)); }
@@ -43,13 +43,14 @@
   .say p { margin: 0; flex: 1; font-size: 18px; line-height: 1.5; min-height: 3em; display: flex; align-items: center; word-break: keep-all; }
   .say button { all: unset; flex: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #FFD0B0; border: 1px solid rgba(255, 154, 92, .45); border-radius: 10px; padding: 8px 11px; } .say button:hover, .say button:focus-visible { background: rgba(255, 154, 92, .18); } .say button[aria-pressed=true] { background: var(--or); color: #1B120C; }
   .gate-choices { align-self: center; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
-  .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; grid-column: 1 / -1; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--pane); min-height: 172px; display: flex; align-items: flex-end; transition: transform .16s, border-color .16s; }
+  .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; grid-column: 1 / -1; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--pane); min-height: 146px; display: flex; align-items: flex-end; transition: transform .16s, border-color .16s; }
   .gate-choice:hover, .gate-choice:focus-visible { transform: translateY(-2px); border-color: var(--or); }
   .gate-choice .shot { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 22%; transition: transform .35s; } .gate-choice.pic .shot { display: block; } .gate-choice.pic:hover .shot { transform: scale(1.04); }
   .gate-choice.pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, 0) 12%, rgba(11, 14, 22, .93) 74%); }
   .gate-choice .txt { position: relative; z-index: 1; padding: 15px 20px 16px; display: flex; flex-direction: column; gap: 4px; }
   .gate-choice b { font-size: 23px; font-weight: 800; } .gate-choice.admin b { color: #FFB08A; } .gate-choice span { font-size: 15.5px; line-height: 1.5; color: #DCE1EA; word-break: keep-all; }
   .gate-choice.box { grid-column: auto; min-height: 0; align-items: flex-start; } .gate-choice.box .txt { padding: 15px 16px; } .gate-choice.box b { font-size: 18px; color: #fff; } .gate-choice.box span { font-size: 14px; color: var(--dim); }
+  .gate-choice.ws { align-items: flex-end; min-height: 112px; } .gate-choice.ws img { position: absolute; right: 0; top: 0; width: 66%; height: 100%; object-fit: cover; object-position: 60% 22%; } .gate-choice.ws::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0D111B 34%, rgba(13, 17, 27, 0) 78%); }
   .gate-bot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14.5px; color: var(--dim); }
   .gate-bot button { all: unset; cursor: pointer; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--pane); } .gate-bot button:hover, .gate-bot button:focus-visible { border-color: var(--or); } .gate-bot em { margin-left: auto; font-style: normal; }
   .tool { position: fixed; inset: 0; z-index: 50; background: #0B0E16; display: flex; flex-direction: column; } .tool div { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; font-size: 18px; font-weight: 700; } .tool button { all: unset; cursor: pointer; font-size: 16px; padding: 9px 18px; border-radius: 10px; background: #F0603F; color: #fff; } .tool button:focus-visible { outline: 3px solid #fff; } .tool iframe { flex: 1; border: 0; width: 100%; }
@@ -60,7 +61,7 @@
     .gate { display: flex; flex-direction: column; padding: 14px 16px 24px; gap: 14px; } .hud { display: contents; } .gate-top { order: 0; } .clock { order: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; } .clock b { font-size: 50px; } .clock span { margin: 0 0 4px; font-size: 16px; text-align: right; } .clock b small { display: none; }
     .stage { order: 2; min-height: 400px; } .gate-choices { order: 3; gap: 12px; align-self: auto; } .gate-choice { min-height: 128px; } .wx { order: 4; } .gate-bot { order: 5; } .gate-bot em { margin: 4px 0 0; } .say p { font-size: 16.5px; } .gate-net { font-size: 13.5px; } }
   @media (min-width: 701px) and (max-width: 1080px) and (orientation: landscape) { .gate { grid-template: auto 1fr auto / 250px minmax(0, 1fr) 290px; gap: 12px 16px; } .stage { grid-column: auto; grid-row: auto; min-height: 380px; } .hud, .gate-choices { align-self: center; } .gate-choice { min-height: 128px; } }
-  @media (max-height: 760px) and (min-width: 1081px) { .gate { padding: 14px 30px 12px; gap: 8px 24px; } .gate-choice { min-height: 134px; } .gate-choices { gap: 10px; } .hud { gap: 12px; } .wx { padding: 12px 16px; } .stage { min-height: 380px; } }
+  @media (max-height: 760px) and (min-width: 1081px) { .gate { padding: 14px 30px 12px; gap: 8px 24px; } .gate-choice { min-height: 112px; } .gate-choice.ws { min-height: 92px; } .gate-choice.box .txt { padding: 10px 14px; } .gate-choices { gap: 9px; } .hud { gap: 12px; } .wx { padding: 12px 16px; } .stage { min-height: 380px; } }
   @media (prefers-reduced-motion: reduce) { .stage iframe, .gate-choice, .gate-choice .shot { transition: none; } }
 </style>
 </head>
@@ -87,6 +88,12 @@
     <button class="gate-choice admin" id="asAdmin" type="button">
       <img class="shot" alt="" data-src="assets/gate/gate-admin.webp">
       <div class="txt"><b>관리자 모드</b><span>접속코드를 넣고 교안을 만들고 고칩니다.</span></div>
+    </button>
+    <button class="gate-choice box ws" id="asDoc" type="button">
+      <img alt="" src="assets/ui/card-doc.webp"><div class="txt"><b>DOC</b><span>한글 문서<br>(관리자)</span></div>
+    </button>
+    <button class="gate-choice box ws" id="asVideo" type="button">
+      <img alt="" src="assets/ui/card-video.webp"><div class="txt"><b>VIDEO</b><span>영상 편집<br>(관리자)</span></div>
     </button>
     <button class="gate-choice box" id="asBox" type="button">
       <div class="txt"><b>Fire box</b><span>집 · 휴대폰과 주고받는 내 파일 상자 (관리자)</span></div>
@@ -115,6 +122,10 @@
   document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
   /* Fire box: 내 파일 상자. 공개 사이트(설치한 앱 · 휴대폰)에서도 보인다(2026-12-29 사용자가 정함). 누르면 관리자 접속코드를 넣고 열며, 파일은 GitHub 토큰이 있어야 보인다. */
   document.getElementById('asBox').onclick = async function () { if (await Access.prompt({ title: 'Fire box', desc: '내 파일 상자입니다. 관리자 접속코드를 넣어 주세요.' })) location.href = 'fire-box.html'; };
+  /* DOC · VIDEO 작업장으로 바로 (2026-12-29 사용자 요청). 만들고 고치는 곳이라 관리자 접속코드를 묻는다. 게스트는 게스트 모드 안의 탭으로 본다. */
+  [['asDoc', 'DOC', 'hangul.html'], ['asVideo', 'VIDEO', 'videos.html']].forEach(function (w) {
+    document.getElementById(w[0]).onclick = async function () { if (!(await Access.prompt({ title: w[1], desc: '관리자 접속코드 6자리를 넣으면 바로 열립니다.' }))) return; try { sessionStorage.setItem('ryu:gate', '1'); } catch (e) { } location.href = w[2]; };
+  });
   document.getElementById('asMask').onclick = function () { location.href = 'mask.html'; }; // 아무것도 저장하거나 보내지 않는 도구라 접속코드를 묻지 않는다
 })();
 </script>
