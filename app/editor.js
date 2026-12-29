@@ -2753,6 +2753,16 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     bg.querySelector('#dtClose').onclick = close;
     const textOf = (sl) => sl.elements.filter(e => e.type === 'text').map(e => stripHtml(e.html || '')).join(' ');
     const isCover = (sl, i) => i > 0 && i < S.deck.slides.length - 1 && !sl.hidden && textOf(sl).replace(/\s/g, '').length <= 34 && sl.elements.filter(e => e.type === 'text').length <= 4 && !sl.elements.some(e => e.type === 'chart' || e.type === 'table');
+    /* 구역 찾기 (목차 · 정리 장): 「제1부」나 큰 01 이 있는 장을 먼저 보고, 없으면 글이 짧은 장. 이름은 가장 큰 글씨 */
+    const secTexts = (sl) => sl.elements.filter(e => e.type === 'text').map(e => ({ t: stripHtml(String(e.html || '').replace(/<br\s*\/?>/gi, ' ')).replace(/\s+/g, ' ').trim(), fs: +(e.style && e.style.fontSize) || 0 })).filter(x => x.t);
+    const secMark = (x) => { const m = /^제\s*(\d{1,2})\s*부$/.exec(x.t) || /^(?:part|chapter|section|파트)\s*0?(\d{1,2})$/i.exec(x.t) || (x.fs >= 100 && /^(0?[1-9]|1\d)$/.exec(x.t)); return m ? +m[1] : 0; };
+    const sections = () => {
+      const pick = (sl) => (secTexts(sl).filter(x => x.t.length > 1 && !secMark(x) && !/^[\d\s.·\-/]+$/.test(x.t) && !/^(part|chapter|section|구역\s*\d|\d+\s*\/)/i.test(x.t)).sort((p, q) => q.fs - p.fs || q.t.length - p.t.length)[0] || {}).t || '';
+      let last = 0; const vis = S.deck.slides.filter((sl, i) => i > 0 && !sl.hidden);
+      let hit = vis.filter(sl => { const ns = [...new Set(secTexts(sl).map(secMark).filter(Boolean))]; if (ns.length !== 1 || ns[0] === last) return false; last = ns[0]; return true; });
+      if (hit.length < 2) hit = S.deck.slides.filter(isCover).filter(sl => !secTexts(sl).some(x => /^(목차|차례|정리)$|쉬었다|쉬는 시간|질의 ?응답/.test(x.t)));
+      return hit.map(sl => [pick(sl).slice(0, 60), sl.id]).filter(x => x[0]).slice(0, 8);
+    };
     /* 말투 점검: 되풀이되는 표현과 어색한 말을 장의 글과 노트(강의 대본)에서 찾는다 (판단은 app/say-check.js) */
     let toneList = [];
     const showTone = () => {
@@ -2798,8 +2808,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       }
       const t = ev.target.closest('[data-t]'); if (!t) return; const k = t.dataset.t;
       if (k === 'agenda') {
-        const coverName = (sl) => sl.elements.filter(e => e.type === 'text').map(e => stripHtml(e.html || '').trim()).filter(x => x.length > 1 && !/^[\d\s.·\-/]+$/.test(x) && !/^(part|chapter|section|구역|\d+\s*\/)/i.test(x)).sort((x, y) => y.length - x.length)[0] || '';
-        const cov = S.deck.slides.filter(isCover).map(sl => [coverName(sl).slice(0, 40), sl.id]).filter(x => x[0]).slice(0, 8);
+        const cov = sections();
         if (cov.length < 2) { out.textContent = '구역 표지처럼 보이는 장(글이 짧은 장)을 두 개 이상 찾지 못했습니다. 구역 표지를 먼저 넣어 주세요.'; return; }
         listSlide('목차', cov.map(x => x[0]));
         /* 줄마다 따로 된 글 상자로 바꾸고, 발표 화면에서 누르면 그 구역으로 가게 연결 */
@@ -2826,9 +2835,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         let c = 0; for (const sl of S.deck.slides) { const n = sl.elements.length; sl.elements = sl.elements.filter(x => !x.every); c += n - sl.elements.length; }
         S.sel = []; commit({ all: true }); renderAll(); out.textContent = c ? `모든 장에 넣었던 개체 ${c}개를 뺐습니다. Ctrl+Z 로 되돌립니다.` : '모든 장에 넣은 개체가 없습니다.';
       } else if (k === 'summary2') {
-        const cov = S.deck.slides.filter(isCover).map(sl => sl.elements.filter(e => e.type === 'text').map(e => stripHtml(e.html || '').trim()).filter(x => x.length > 1 && !/^[\d\s.·\-/]+$/.test(x) && !/^(part|chapter|section|구역|제\s*\d+\s*부$)/i.test(x)).sort((x, y) => y.length - x.length)[0] || '').filter(Boolean);
+        const cov = sections();
         if (cov.length < 2) { out.textContent = '구역 표지처럼 보이는 장을 두 개 이상 찾지 못했습니다.'; return; }
-        listSlide('정리', cov.slice(0, 8).map(x => x.slice(0, 40)));
+        listSlide('정리', cov.map(x => x[0]));
       } else if (k === 'up' || k === 'down') {
         const f = k === 'up' ? 1.1 : 1 / 1.1; let c = 0;
         for (const sl of S.deck.slides) for (const e of sl.elements) if (e.style && e.style.fontSize) { e.style.fontSize = Math.max(10, Math.round(e.style.fontSize * f)); c++; }
