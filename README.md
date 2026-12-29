@@ -4,7 +4,7 @@
 
 ## 공개 교안
 
-- [RyuPT 효과 견본](https://youyh4991.github.io/lecture-ppt-public/present.html?deck=RyuPT%20%ED%9A%A8%EA%B3%BC%20%EA%B2%AC%EB%B3%B8) (48장)
+- [RyuPT 효과 견본](https://youyh4991.github.io/lecture-ppt-public/present.html?deck=RyuPT%20%ED%9A%A8%EA%B3%BC%20%EA%B2%AC%EB%B3%B8) (54장)
 
 ## 함께 보는 문서
 

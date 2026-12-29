@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 레퍼런스</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #EEF0F3; font-family: 'Pretendard Variable', Pretendard, sans-serif; }
+canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas#gl:active { cursor: grabbing; }
+#bar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+  background: rgba(255,255,255,.88); padding: 8px 10px; border-radius: 14px; box-shadow: 0 4px 18px rgba(15,23,42,.12); max-width: 96vw; }
+#bar button { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid #CBD2DB; background: #fff; color: #1E293B; padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+#bar button.on { background: #1E3A5F; color: #fff; border-color: #1E3A5F; }
+#bar .sep { width: 1px; background: #CBD2DB; margin: 2px 4px; }
+#cap { position: absolute; left: 24px; top: 18px; color: #1E293B; font-size: 20px; font-weight: 700; text-shadow: 0 1px 0 #fff; }
+#cap small { display: block; font-size: 15px; font-weight: 500; color: #475569; margin-top: 4px; }
+#note { position: absolute; right: 20px; top: 18px; max-width: 360px; font-size: 13px; color: #64748B; text-align: right; line-height: 1.5; }
+body.still #bar, body.noui #bar { display: none; }
+body.nocap #cap, body.nocap #note { display: none; }
+@media (max-width: 1000px) { #bar { bottom: 10px; gap: 4px; padding: 6px; } #bar button { font-size: 12px; padding: 5px 8px; } #cap { font-size: 16px; left: 14px; top: 12px; } #cap small { font-size: 12px; } #note { display: none; } }
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="cap"></div>
+<div id="note"></div>
+<div id="bar"></div>
+<script src="../sim/scene3d/vendor/three.min.js"></script>
+<script>
+/* 3D 레퍼런스 — 「소방차량 및 제복 레퍼런스」 교안의 입체 견본.
+   ?m=hwal   활동복(동계) 마네킹 — 82장 · 14항 기준. &vest=1 조끼 · &rank=소방사|소방교|소방장
+     amb    119 구급차(스타리아 개조형 높은 지붕) — 90장 · 12장 규격(소형) 기준
+   &view=front|left|back|right|q (처음 보는 방향 · q 는 비스듬히) · &auto=1 (천천히 돎) · &still=1 (멈춘 한 장면, 버튼 없음) · &ui=0 (버튼 없음) · &cap=0 (제목 · 설명 글 없음)
+   표지 그림: 소방마크 · 계급장 = assets/ref-firegear/gpt-ref/patch/ (94장과 같은 실제 사진), 새매 = assets/ref-firegear/b-sobang.png (별표 도면).
+   태극기는 그림으로 그림. 그림이 없으면(공개 사이트 등) 그 자리를 무늬 없는 상자로 둡니다. */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const MODEL = q.get('m') === 'amb' ? 'amb' : 'hwal';
+  const STILL = q.get('still') != null;
+  if (STILL) document.body.classList.add('still');
+  if (q.get('ui') === '0') document.body.classList.add('noui');
+  if (q.get('cap') === '0') document.body.classList.add('nocap');
+  const ASSET = '../assets/ref-firegear/';
+  const RANKS = ['소방사', '소방교', '소방장'];
+  const state = { vest: q.get('vest') === '1', rank: RANKS.includes(q.get('rank')) ? q.get('rank') : '소방교', auto: q.get('auto') === '1' };
+
+  const cv = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: STILL });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xEEF0F3);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xB9C0CA, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  sun.position.set(3, 6, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4; sun.shadow.bias = -0.0005;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-4, 3, -3); scene.add(fill);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(MODEL === 'amb' ? 6 : 1.6, 64), new THREE.MeshStandardMaterial({ color: 0xE2E6EB, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+  // ---------- 그림 불러오기 ----------
+  function loadImg(src) {
+    return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  }
+  function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; }
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function std(o) { return new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o)); }
+  function cast(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+
+  // 새매 도면(검은 선)을 색 선으로 바꿈
+  function tint(im, rgb, thick) {
+    const c = mk(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const v = (p[i] + p[i + 1] + p[i + 2]) / 3; const a = v < 150 ? 255 : 0; p[i] = rgb[0]; p[i + 1] = rgb[1]; p[i + 2] = rgb[2]; p[i + 3] = a; }
+    x.putImageData(d, 0, 0);
+    if (!thick) return c;
+    const o = mk(c.width, c.height), ox = o.getContext('2d');
+    for (let dx = -thick; dx <= thick; dx++) for (let dy = -thick; dy <= thick; dy++) ox.drawImage(c, dx, dy);
+    return o;
+  }
+
+  // 태극기 패치(파란 테두리, 아래 파란 띠에 KOREA)
+  function flagPatch() {
+    const W = 600, H = 480, c = mk(W, H), x = c.getContext('2d');
+    x.fillStyle = '#1D3F8F'; roundRect(x, 0, 0, W, H, 34); x.fill();
+    x.fillStyle = '#fff'; roundRect(x, 22, 22, W - 44, 300, 14); x.fill();
+    const cx = W / 2, cy = 172, R = 62;
+    x.save(); x.translate(cx, cy); x.rotate(Math.atan2(2, 3));
+    x.fillStyle = '#CD2E3A'; x.beginPath(); x.arc(0, 0, R, Math.PI, 0); x.fill();
+    x.fillStyle = '#0047A0'; x.beginPath(); x.arc(0, 0, R, 0, Math.PI); x.fill();
+    x.fillStyle = '#CD2E3A'; x.beginPath(); x.arc(-R / 2, 0, R / 2, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#0047A0'; x.beginPath(); x.arc(R / 2, 0, R / 2, 0, Math.PI * 2); x.fill();
+    x.restore();
+    // 괘: 건 ☰(왼위) 곤 ☷(오른아래) 감 ☵(오른위) 리 ☲(왼아래)
+    const gua = [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [0, 1, 0]], [-1, 1, [1, 0, 1]]];
+    for (const [sx, sy, bars] of gua) {
+      x.save(); x.translate(cx + sx * 128, cy + sy * 86); x.rotate(Math.atan2(sy * 2, sx * 3) + Math.PI / 2);
+      x.fillStyle = '#111';
+      bars.forEach((solid, i) => { const yy = -30 + i * 22; if (solid) x.fillRect(-36, yy, 72, 14); else { x.fillRect(-36, yy, 31, 14); x.fillRect(5, yy, 31, 14); } });
+      x.restore();
+    }
+    x.fillStyle = '#fff'; x.font = '800 92px "Pretendard Variable", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('KOREA', W / 2, 400);
+    return c;
+  }
+  function roundRect(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+
+  // =====================================================================
+  // 활동복 마네킹
+  // =====================================================================
+  const C = { org: '#F26A1B', blk: '#1E1F24', pants: '#3B3E44', mann: 0xD4D6DA };
+  const Z = 0.62;            // 몸통 앞뒤 납작함
+  // 몸통 반지름(가로) — 높이(m) 에 따라
+  const KEY = [[0.90, 0.176], [1.00, 0.171], [1.10, 0.166], [1.22, 0.176], [1.32, 0.181], [1.40, 0.180], [1.45, 0.172], [1.48, 0.150], [1.50, 0.105], [1.515, 0.068]];
+  function rAt(y) { for (let i = 0; i < KEY.length - 1; i++) { const [y0, r0] = KEY[i], [y1, r1] = KEY[i + 1]; if (y <= y1) { const t = Math.max(0, (y - y0) / (y1 - y0)); return r0 + (r1 - r0) * (t * t * (3 - 2 * t)); } } return KEY[KEY.length - 1][1]; }
+  const Y0 = 0.90, Y1 = 1.515, NP = 62;
+  function latheTorso(scale) {
+    const pts = []; for (let i = 0; i < NP; i++) { const y = Y0 + (Y1 - Y0) * i / (NP - 1); pts.push(new THREE.Vector2(rAt(y) * scale, y)); }
+    const g = new THREE.LatheGeometry(pts, 96, Math.PI, Math.PI * 2);
+    g.scale(1, 1, Z); g.computeVertexNormals(); return g;
+  }
+  // 몸통 그림 좌표: u(0 뒤 · 0.25 착용자 오른옆 · 0.5 앞 · 0.75 착용자 왼옆) , y(m)
+  const TW = 2048, TH = 1024;
+  function uOfX(x, y, front) { const r = rAt(y); const phi = Math.asin(Math.max(-1, Math.min(1, x / r))); return front ? 0.5 + phi / (2 * Math.PI) : (phi >= 0 ? 1 - phi / (2 * Math.PI) : -phi / (2 * Math.PI)); }
+  function pxY(y) { return (1 - (y - Y0) / (Y1 - Y0)) * TH; }
+  const PXM_Y = TH / (Y1 - Y0);
+  function pxmX(y) { return TW / (2 * Math.PI * rAt(y)); } // 앞 · 뒤 가운데에서 1m 당 화소
+  // 앞면에 (x,y) 가운데, 가로 w(m) 세로 h(m) 로 그림 붙이기
+  function stampFront(ctx, img, x, y, w, h, back) {
+    const u = uOfX(x, y, !back), px = u * TW, py = pxY(y);
+    const ww = w * pxmX(y), hh = h * PXM_Y;
+    if (img) ctx.drawImage(img, px - ww / 2, py - hh / 2, ww, hh);
+    return [px, py, ww, hh];
+  }
+
+  function shirtTex(imgs) {
+    const c = mk(TW, TH), x = c.getContext('2d');
+    x.fillStyle = C.org; x.fillRect(0, 0, TW, TH);
+    // 천 결
+    x.globalAlpha = 0.05; for (let i = 0; i < 9000; i++) { x.fillStyle = Math.random() < 0.5 ? '#000' : '#fff'; x.fillRect(Math.random() * TW, Math.random() * TH, 2, 2); } x.globalAlpha = 1;
+    // 옆판: 겨드랑이(1.40)~밑단, 옆선 가운데, 너비 약 9cm
+    x.fillStyle = C.blk;
+    for (const us of [0.25, 0.75]) {
+      for (let py = pxY(1.405); py <= TH; py += 2) {
+        const yy = Y0 + (1 - py / TH) * (Y1 - Y0); const r = rAt(yy);
+        const wv = 0.068 / (r * Z) / (2 * Math.PI) * TW; // 옆에서는 앞뒤 반지름(r*Z) 기준
+        const top = Math.min(1, (1.405 - yy) / 0.03);       // 겨드랑이에서 둥글게 시작
+        x.fillRect(us * TW - wv * top, py, wv * 2 * top, 2.5);
+      }
+    }
+    // 지퍼(목~가슴 가운데)
+    const zx = 0.5 * TW;
+    x.fillStyle = '#2A2B30'; x.fillRect(zx - 4, pxY(1.515), 8, pxY(1.31) - pxY(1.515));
+    x.fillStyle = '#55575C'; x.fillRect(zx - 9, pxY(1.49), 18, 30);
+    // 새매(왼가슴 = 착용자 왼쪽 = u>0.5)
+    if (imgs.hawk) stampFront(x, imgs.hawk, 0.085, 1.36, 0.04, 0.04 * imgs.hawk.height / imgs.hawk.width);
+    // 새매 아래 가로 지퍼 주머니
+    { const [px, py] = stampFront(x, null, 0.095, 1.318, 0, 0); const w = 0.12 * pxmX(1.318); x.fillStyle = '#2A2B30'; x.fillRect(px - w / 2, py - 3, w, 6); x.fillStyle = '#55575C'; x.fillRect(px + w / 2 - 14, py - 10, 12, 20); }
+    // 오른가슴 이름표(글자 없음)
+    { const [px, py, ww, hh] = stampFront(x, null, -0.09, 1.345, 0.10, 0.027); x.fillStyle = '#111215'; x.fillRect(px - ww / 2, py - hh / 2, ww, hh); }
+    // 등: 기울어진 굵은 검정 119 (뒤 가운데 = u 0 과 1)
+    const hh = 0.15 * PXM_Y, py = pxY(1.30);
+    for (const bx of [0, TW]) {
+      x.save(); x.translate(bx, py); x.transform(1, 0, -0.28, 1, 0, 0);
+      x.font = `900 ${hh * 1.25}px "Pretendard Variable", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#121316';
+      x.scale(0.20 * pxmX(1.30) / (hh * 1.25 * 1.6), 1); x.fillText('119', 0, 0); x.restore();
+    }
+    return canvasTex(c);
+  }
+  function collarTex() {
+    const c = mk(1024, 128), x = c.getContext('2d');
+    x.fillStyle = C.org; x.fillRect(0, 0, 1024, 128);
+    x.fillStyle = C.blk; x.fillRect(0, 0, 1024, 26);            // 맨 위 1/5 띠
+    x.fillStyle = '#2A2B30'; x.fillRect(512 - 4, 0, 8, 128);      // 앞 지퍼
+    return canvasTex(c);
+  }
+  // 팔: 원통 그림 u(0 뒤 · 0.25 -x · 0.5 앞 · 0.75 +x)
+  function armTex(len, rad, side, part, imgs) {
+    const W = 1024, H = Math.round(1024 * len / (2 * Math.PI * rad)), c = mk(W, H), x = c.getContext('2d');
+    const pxm = W / (2 * Math.PI * rad);
+    x.fillStyle = C.org; x.fillRect(0, 0, W, H);
+    x.globalAlpha = 0.05; for (let i = 0; i < 3000; i++) { x.fillStyle = Math.random() < 0.5 ? '#000' : '#fff'; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); } x.globalAlpha = 1;
+    // 소매 아래(몸쪽) 검정 줄
+    const inner = side === 'L' ? 0.25 : 0.75, sw = 0.012 * pxm;
+    x.fillStyle = C.blk; x.fillRect(inner * W - sw, 0, sw * 2, H);
+    if (part === 'lower') { x.fillRect(0, H - 0.065 * pxm, W, 0.065 * pxm); }
+    if (part === 'upper') {
+      const outerFront = side === 'L' ? 0.635 : 0.365;   // 바깥쪽에서 조금 앞
+      if (side === 'R') {
+        const w = 0.075 * pxm, h = w * 0.8; x.drawImage(imgs.flag, outerFront * W - w / 2, 0.035 * pxm, w, h);
+      } else {
+        const ew = 0.075 * pxm, eh = 0.088 * pxm, top = 0.03 * pxm;
+        if (imgs.emblem) x.drawImage(imgs.emblem, outerFront * W - ew / 2, top, ew, eh);
+        else { x.fillStyle = '#1F2E55'; x.fillRect(outerFront * W - ew / 2, top, ew, eh); }
+        const rw = 0.088 * pxm, rimg = imgs.rank[state.rank], rh = rimg ? rw * rimg.height / rimg.width : rw / 3.06;
+        if (rimg) x.drawImage(rimg, outerFront * W - rw / 2, top + eh + 0.013 * pxm, rw, rh);
+        else { x.fillStyle = '#111'; x.fillRect(outerFront * W - rw / 2, top + eh + 0.013 * pxm, rw, rh); }
+      }
+    }
+    return canvasTex(c);
+  }
+  function pantsTex(kind) {
+    const W = 1024, H = 1024, c = mk(W, H), x = c.getContext('2d');
+    x.fillStyle = C.pants; x.fillRect(0, 0, W, H);
+    x.globalAlpha = 0.06; for (let i = 0; i < 5000; i++) { x.fillStyle = Math.random() < 0.5 ? '#000' : '#fff'; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); } x.globalAlpha = 1;
+    x.strokeStyle = '#26282C'; x.lineWidth = 5;
+    if (kind === 'hip') {
+      // 허릿단 · 앞 사선 주머니 · 뒤 주머니
+      x.fillStyle = '#34373C'; x.fillRect(0, 0, W, 90);
+      x.beginPath(); x.moveTo(0.5 * W, 90); x.lineTo(0.5 * W, 520); x.stroke();                        // 앞 가운데
+      for (const s of [-1, 1]) {
+        x.beginPath(); x.moveTo((0.5 + s * 0.13) * W, 90); x.lineTo((0.5 + s * 0.20) * W, 420); x.stroke();  // 사선 옆주머니
+        x.beginPath(); x.moveTo((s < 0 ? 0.06 : 0.82) * W, 260); x.lineTo((s < 0 ? 0.18 : 0.94) * W, 260); x.stroke(); // 뒤 주머니
+      }
+    } else {
+      x.beginPath(); x.moveTo(0.5 * W, 0); x.lineTo(0.5 * W, H); x.globalAlpha = 0.5; x.stroke(); x.globalAlpha = 1; // 앞 주름
+    }
+    return canvasTex(c);
+  }
+  function vestTex() {
+    const c = mk(TW, TH), x = c.getContext('2d');
+    x.fillStyle = '#1A1B1E'; x.fillRect(0, 0, TW, TH);
+    x.fillStyle = '#2C2E33'; for (let yy = 0; yy < TH; yy += 7) for (let xx = (yy / 7) % 2 * 3.5; xx < TW; xx += 7) x.fillRect(xx, yy, 3, 3); // 그물
+    // 배 높이 흰 · 검정 마름모 반사띠
+    const by0 = pxY(1.115), by1 = pxY(1.04), bh = by1 - by0;
+    x.fillStyle = '#F4F5F6'; x.fillRect(0, by0, TW, bh);
+    x.fillStyle = '#16171A'; const d = bh / 2;
+    for (let xx = 0; xx < TW + d * 2; xx += d * 2) { x.beginPath(); x.moveTo(xx, by0); x.lineTo(xx + d, by0 + d); x.lineTo(xx, by1); x.lineTo(xx - d, by0 + d); x.closePath(); x.fill(); }
+    x.strokeStyle = '#9AA0A8'; x.lineWidth = 3; x.strokeRect(-2, by0, TW + 4, bh);
+    // 앞 지퍼
+    x.fillStyle = '#0D0E10'; x.fillRect(0.5 * TW - 4, 0, 8, TH);
+    // 뚜껑주머니: 가슴 양쪽 · 아래 앞 양쪽
+    function pocket(px, py, w, h) { x.fillStyle = '#22242A'; x.fillRect(px - w / 2, py - h / 2, w, h); x.fillStyle = '#2E3138'; x.fillRect(px - w / 2 - 3, py - h / 2 - 4, w + 6, h * 0.32); x.strokeStyle = '#0B0C0E'; x.lineWidth = 3; x.strokeRect(px - w / 2, py - h / 2, w, h); }
+    for (const sx of [-1, 1]) {
+      const [p1x, p1y] = stampFront(x, null, sx * 0.095, 1.27, 0, 0); pocket(p1x, p1y, 0.11 * pxmX(1.27), 0.12 * PXM_Y);
+      const [p2x, p2y] = stampFront(x, null, sx * 0.10, 0.975, 0, 0); pocket(p2x, p2y, 0.12 * pxmX(0.975), 0.10 * PXM_Y);
+    }
+    // 오른가슴 주머니 위 벨크로 판 + 글자 없는 검정 이름표
+    { const [px, py] = stampFront(x, null, -0.095, 1.36, 0, 0); const w = 0.11 * pxmX(1.36), h = 0.045 * PXM_Y; x.fillStyle = '#34363C'; x.fillRect(px - w / 2, py - h / 2, w, h); x.fillStyle = '#0E0F11'; x.fillRect(px - w * 0.44, py - h * 0.32, w * 0.88, h * 0.64); }
+    // 등: 반사띠 위 직사각형 벨크로(글자는 주문서대로 — 여기서는 비움)
+    { const h = 0.09 * PXM_Y, w = 0.30 * pxmX(1.22), py = pxY(1.22); for (const bx of [0, TW]) { x.fillStyle = '#34363C'; x.fillRect(bx - w / 2, py - h / 2, w, h); } }
+    // V 목둘레: 투명
+    x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath();
+    const vTop = pxY(1.515), vBot = pxY(1.30), hw = 0.075 * pxmX(1.45);
+    x.moveTo(0.5 * TW - hw, vTop - 2); x.lineTo(0.5 * TW + hw, vTop - 2); x.lineTo(0.5 * TW, vBot); x.closePath(); x.fill();
+    x.fillRect(0, 0, TW, pxY(1.47)); // 어깨 위는 끈만 남기려 뒤 · 옆을 열어 둠
+    x.restore();
+    // 어깨 끈(앞 · 뒤 연결)
+    x.fillStyle = '#1A1B1E';
+    for (const sx of [-1, 1]) { const [px] = stampFront(x, null, sx * 0.115, 1.49, 0, 0); x.fillRect(px - 34, pxY(1.515), 68, pxY(1.47) - pxY(1.515) + 2); const [bx] = stampFront(x, null, sx * 0.115, 1.49, 0, 0, true); x.fillRect(bx - 34, pxY(1.515), 68, pxY(1.47) - pxY(1.515) + 2); }
+    const t = canvasTex(c); return t;
+  }
+
+  async function buildMannequin(root) {
+    const [hawkRaw, emblem, r1, r2, r3] = await Promise.all([
+      loadImg(ASSET + 'b-sobang.png'), loadImg(ASSET + 'gpt-ref/patch/소방마크.png'),
+      loadImg(ASSET + 'gpt-ref/patch/계급장-소방사.png'), loadImg(ASSET + 'gpt-ref/patch/계급장-소방교.png'), loadImg(ASSET + 'gpt-ref/patch/계급장-소방장.png')]);
+    await document.fonts.ready;
+    const imgs = { hawk: hawkRaw ? tint(hawkRaw, [246, 196, 30], 2) : null, emblem, rank: { 소방사: r1, 소방교: r2, 소방장: r3 }, flag: flagPatch() };
+    const mann = std({ color: C.mann, roughness: 0.6 });
+    // 몸통
+    const torso = cast(new THREE.Mesh(latheTorso(1), std({ map: shirtTex(imgs), side: THREE.DoubleSide })));
+    root.add(torso);
+    // 깃
+    const col = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.074, 0.065, 64, 1, true, Math.PI, Math.PI * 2), std({ map: collarTex(), side: THREE.DoubleSide })));
+    col.scale.z = 0.85; col.position.y = 1.545; root.add(col);
+    // 목 · 머리(얼굴 없음)
+    const neck = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.12, 32), mann)); neck.position.y = 1.56; root.add(neck);
+    const head = cast(new THREE.Mesh(new THREE.SphereGeometry(0.098, 48, 32), mann)); head.scale.set(0.92, 1.18, 1.02); head.position.y = 1.70; root.add(head);
+    // 어깨 둥글게
+    for (const s of [-1, 1]) { const sh = cast(new THREE.Mesh(new THREE.SphereGeometry(0.058, 32, 16), std({ color: C.org }))); sh.position.set(s * 0.188, 1.432, 0); sh.scale.set(1, 0.9, 1.05); root.add(sh); }
+    // 팔
+    const arms = {};
+    for (const side of ['L', 'R']) {
+      const s = side === 'L' ? 1 : -1;
+      const g = new THREE.Group(); g.position.set(s * 0.205, 1.45, 0); g.rotation.z = s * 0.10; root.add(g);
+      const upTex = armTex(0.31, 0.050, side, 'upper', imgs);
+      const up = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.046, 0.31, 64, 1, true, Math.PI, Math.PI * 2), std({ map: upTex, side: THREE.DoubleSide })));
+      up.position.y = -0.155; g.add(up);
+      const el = new THREE.Group(); el.position.y = -0.31; el.rotation.x = -0.12; g.add(el);
+      const elb = cast(new THREE.Mesh(new THREE.SphereGeometry(0.046, 24, 16), std({ color: C.org }))); el.add(elb);
+      const lo = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.27, 64, 1, true, Math.PI, Math.PI * 2), std({ map: armTex(0.27, 0.042, side, 'lower', imgs), side: THREE.DoubleSide })));
+      lo.position.y = -0.135; el.add(lo);
+      const hand = cast(new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 16), mann)); hand.scale.set(0.7, 1.45, 1.0); hand.position.y = -0.33; el.add(hand);
+      arms[side] = { up, imgs, upTex };
+    }
+    // 바지
+    const hip = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.160, 0.166, 0.24, 64, 1, false, Math.PI, Math.PI * 2), std({ map: pantsTex('hip') })));
+    hip.scale.z = 0.60; hip.position.y = 0.86; root.add(hip);
+    for (const s of [-1, 1]) {
+      const leg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.062, 0.72, 48, 1, false, Math.PI, Math.PI * 2), std({ map: pantsTex('leg') })));
+      leg.position.set(s * 0.088, 0.43, 0); root.add(leg);
+      const shoe = cast(new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.06, 0.25), std({ color: 0x141414, roughness: 0.5 })));
+      shoe.position.set(s * 0.09, 0.035, 0.04); root.add(shoe);
+    }
+    // 조끼
+    const vest = cast(new THREE.Mesh(latheTorso(1.075), std({ map: vestTex(), side: THREE.DoubleSide, alphaTest: 0.5, transparent: false })));
+    vest.position.y = 0; vest.scale.y = 1; root.add(vest);
+    return {
+      setVest(v) { vest.visible = v; },
+      setRank(r) { state.rank = r; const L = arms.L; const t = armTex(0.31, 0.050, 'L', 'upper', L.imgs); L.up.material.map.dispose(); L.up.material.map = t; L.up.material.needsUpdate = true; },
+    };
+  }
+
+  // =====================================================================
+  // 119 구급차 (앞 = +x, 조수석 · 미닫이문 쪽 = +z)
+  // =====================================================================
+  const V = { L: 5.25, W: 1.99, H: 2.45 }; // 12장 소형 규격 범위 안에서 사진 비율로 고른 값
+  function sideCanvas(flip, imgs) {
+    const S = 300, Wp = Math.round(V.L * S), Hp = Math.round(2.5 * S), c = mk(Wp, Hp), x = c.getContext('2d');
+    const X = v => (flip ? V.L - v : v) * S, Y = v => (2.5 - v) * S;
+    // 옆 윤곽(아래 몸체 + 높은 지붕)으로 자르기
+    x.save(); x.beginPath(); profile(x, X, Y); x.clip();
+    x.fillStyle = '#F7F8F8'; x.fillRect(0, 0, Wp, Hp);
+    // 아래 형광 노랑
+    x.fillStyle = '#D6EA2B'; x.fillRect(0, Y(1.02), Wp, Hp);
+    // 빨간 띠 + 위 가는 줄
+    x.fillStyle = '#D81E2C'; x.fillRect(0, Y(1.10), Wp, 0.075 * S); x.fillRect(0, Y(1.17), Wp, 0.02 * S);
+    // 심전도 파형(뒤쪽)
+    x.strokeStyle = '#D81E2C'; x.lineWidth = 0.035 * S; x.lineJoin = 'round'; x.beginPath();
+    const ex = [[1.20, 1.06], [1.45, 1.06], [1.53, 1.25], [1.61, 0.80], [1.73, 1.85], [1.85, 0.55], [1.95, 1.06], [2.02, 1.06]];
+    ex.forEach(([a, b], i) => i ? x.lineTo(X(a), Y(b)) : x.moveTo(X(a), Y(b))); x.stroke();
+    // 문 선 · 손잡이
+    x.strokeStyle = 'rgba(40,40,40,.45)'; x.lineWidth = 3;
+    const vline = (a, y0, y1) => { x.beginPath(); x.moveTo(X(a), Y(y0)); x.lineTo(X(a), Y(y1)); x.stroke(); };
+    vline(3.32, 0.42, 1.92); vline(2.05, 0.42, 1.92); vline(3.25, 0.42, 1.92);
+    x.fillStyle = '#9AA0A6'; x.fillRect(Math.min(X(3.05), X(3.17)), Y(1.25), 0.12 * S, 0.03 * S); x.fillRect(Math.min(X(4.0), X(4.12)), Y(1.25), 0.12 * S, 0.03 * S);
+    // 창: 앞문 창(A필러 사선), 미닫이문 작은 창
+    x.fillStyle = '#1C2430';
+    x.beginPath(); x.moveTo(X(3.38), Y(1.24)); x.lineTo(X(4.66), Y(1.24)); x.lineTo(X(4.05), Y(1.88)); x.lineTo(X(3.38), Y(1.88)); x.closePath(); x.fill();
+    x.beginPath(); roundRect(x, Math.min(X(2.55), X(2.95)), Y(1.80), 0.40 * S, 0.40 * S, 0.06 * S); x.fill();
+    // 119구급대
+    x.fillStyle = '#D81E2C'; x.textBaseline = 'alphabetic';
+    const tx = X(flip ? 1.35 : 0.30);
+    x.save(); x.translate(tx, Y(1.50)); x.transform(1, 0, -0.22, 1, 0, 0);
+    x.font = `900 ${0.36 * S}px "Pretendard Variable", sans-serif`; x.textAlign = 'left'; x.fillText('119', 0, 0);
+    const w119 = x.measureText('119').width; x.font = `800 ${0.15 * S}px "Pretendard Variable", sans-serif`; x.fillText('구급대', w119 + 0.03 * S, 0);
+    x.restore();
+    // AMBULANCE(띠 아래, 뒤쪽)
+    x.font = `700 ${0.07 * S}px "Pretendard Variable", sans-serif`; x.textAlign = 'center'; x.fillStyle = '#D81E2C'; x.fillText('AMBULANCE', X(0.55), Y(0.94));
+    // 새매(앞문 아래 노랑 위)
+    if (imgs.hawk) { const w = 0.40 * S, h = w * imgs.hawk.height / imgs.hawk.width; x.drawImage(imgs.hawk, X(3.78) - w / 2, Y(0.78) - h / 2, w, h); }
+    // 바퀴 집
+    x.fillStyle = '#17181B';
+    for (const wx of [0.98, 4.25]) { x.beginPath(); x.arc(X(wx), Y(0.34), 0.42 * S, Math.PI, 0); x.lineTo(X(wx) + 0.42 * S, Hp); x.lineTo(X(wx) - 0.42 * S, Hp); x.fill(); }
+    // 아래 검정 문턱
+    x.fillStyle = '#2A2C30'; x.fillRect(0, Y(0.42), Wp, 0.14 * S);
+    x.restore();
+    return canvasTex(c);
+  }
+  // 옆 윤곽 (x 0 = 뒤, 5.25 = 앞)
+  const PROF = [[0, 0.30], [5.22, 0.30], [5.25, 0.42], [5.25, 0.80], [5.17, 1.00], [4.86, 1.16], [4.02, 1.93], [4.30, 2.08], [4.30, 2.28], [4.12, 2.42], [0.06, 2.45], [0, 2.40]];
+  function profile(x, X, Y) { PROF.forEach(([a, b], i) => i ? x.lineTo(X(a), Y(b)) : x.moveTo(X(a), Y(b))); x.closePath(); }
+  function rearCanvas() {
+    const S = 300, Wp = Math.round(V.W * S), Hp = Math.round(2.5 * S), c = mk(Wp, Hp), x = c.getContext('2d');
+    const Y = v => (2.5 - v) * S;
+    x.fillStyle = '#F7F8F8'; x.fillRect(0, 0, Wp, Hp);
+    x.fillStyle = '#D6EA2B'; x.fillRect(0, Y(1.02), Wp, Hp);
+    x.fillStyle = '#D81E2C'; x.fillRect(0, Y(1.10), Wp, 0.075 * S);
+    x.fillStyle = '#1C2430'; roundRect(x, 0.22 * S, Y(1.95), Wp - 0.44 * S, 0.55 * S, 0.05 * S); x.fill();
+    x.fillStyle = '#B3121F'; for (const sx of [0.05, V.W - 0.19]) { roundRect(x, sx * S, Y(1.60), 0.14 * S, 0.55 * S, 0.03 * S); x.fill(); }
+    x.fillStyle = '#2A2C30'; x.fillRect(0, Y(0.55), Wp, 0.25 * S);
+    x.fillStyle = '#E6E8EA'; x.fillRect(Wp / 2 - 0.26 * S, Y(0.52), 0.52 * S, 0.12 * S); // 번호판 자리(숫자 없음)
+    return canvasTex(c);
+  }
+  async function buildAmbulance(root) {
+    const hawkRaw = await loadImg(ASSET + 'b-sobang.png'); await document.fonts.ready;
+    const imgs = { hawk: hawkRaw ? tint(hawkRaw, [196, 122, 0], 2) : null };
+    const g = new THREE.Group(); root.add(g); g.position.x = -V.L / 2;
+    // 몸체: 옆 윤곽을 너비만큼 밀어냄
+    const sh = new THREE.Shape(); PROF.forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
+    const body = cast(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: V.W - 0.08, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 4, curveSegments: 8 }), std({ color: 0xF4F5F5, roughness: 0.45 })));
+    body.position.z = -(V.W - 0.08) / 2; g.add(body);
+    // 옆 그림(양쪽)
+    const sideGeo = new THREE.PlaneGeometry(V.L, 2.5);
+    const right = new THREE.Mesh(sideGeo, std({ map: sideCanvas(false, imgs), transparent: true, roughness: 0.45 })); right.position.set(V.L / 2, 1.25, V.W / 2 + 0.003); g.add(right);
+    const left = new THREE.Mesh(sideGeo, std({ map: sideCanvas(true, imgs), transparent: true, roughness: 0.45 })); left.rotation.y = Math.PI; left.position.set(V.L / 2, 1.25, -V.W / 2 - 0.003); g.add(left);
+    // 뒤
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(V.W, 2.5), std({ map: rearCanvas(), roughness: 0.45 })); rear.rotation.y = -Math.PI / 2; rear.position.set(-0.042, 1.25, 0);
+    rear.scale.set(1, 1, 1); g.add(rear);
+    // 앞 유리(사선)
+    const wdx = 4.86 - 4.02, wdy = 1.16 - 1.93, wl = Math.hypot(wdx, wdy), wa = Math.atan2(wdy, wdx);
+    const gg = new THREE.PlaneGeometry(wl * 0.92, V.W - 0.24); gg.rotateX(-Math.PI / 2);
+    const glass = new THREE.Mesh(gg, std({ color: 0x1C2430, roughness: 0.15, metalness: 0.3 }));
+    glass.rotation.z = wa; glass.position.set((4.86 + 4.02) / 2 - Math.sin(wa) * 0.045, (1.16 + 1.93) / 2 + Math.cos(wa) * 0.045, 0);
+    g.add(glass);
+    // 앞 아래(형광 노랑 범퍼) · 그릴 · 등
+    const fr = cast(new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.66, V.W - 0.06), std({ color: 0xD6EA2B, roughness: 0.45 }))); fr.position.set(V.L - 0.02, 0.63, 0); g.add(fr);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.26, 1.45), std({ color: 0x2A2D33, roughness: 0.5, metalness: 0.4 })); grille.position.set(V.L + 0.035, 0.56, 0); g.add(grille);
+    const drl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, V.W - 0.35), std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.7 })); drl.position.set(5.175, 1.0, 0); drl.rotation.z = -0.45; g.add(drl);
+    for (const s of [-1, 1]) { const hl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.10, 0.30), std({ color: 0xDDE3EA, emissive: 0x99A3AE, emissiveIntensity: 0.3, metalness: 0.5, roughness: 0.2 })); hl.position.set(V.L + 0.03, 0.82, s * 0.70); g.add(hl); }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.11, 0.52), std({ color: 0xF0F1F2 })); plate.position.set(V.L + 0.05, 0.42, 0); g.add(plate);
+    // 거울
+    for (const s of [-1, 1]) { const m = cast(new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.18), std({ color: 0x1D1F23 }))); m.position.set(4.62, 1.36, s * (V.W / 2 + 0.10)); g.add(m); }
+    // 지붕 경광등: 앞 가장자리 빨강 · 흰, 옆 빨간 등
+    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, V.W - 0.20), std({ color: 0xD81E2C, emissive: 0xD81E2C, emissiveIntensity: 0.55, roughness: 0.3 })); lb.position.set(4.20, 2.40, 0); g.add(lb);
+    for (const s of [-1, 0, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.07, 0.22), std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 })); w.position.set(4.21, 2.40, s * 0.55); g.add(w); }
+    for (const s of [-1, 1]) for (const px of [0.15, 3.95]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.02), std({ color: 0xD81E2C, emissive: 0xD81E2C, emissiveIntensity: 0.5 })); r.position.set(px, 2.36, s * (V.W / 2 + 0.006)); g.add(r); }
+    const spot = cast(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.16), std({ color: 0xC9CDD2, metalness: 0.4, roughness: 0.3 }))); spot.position.set(3.85, 2.50, 0); g.add(spot);
+    // 바퀴
+    for (const wx of [0.98, 4.25]) for (const s of [-1, 1]) {
+      const wh = new THREE.Group(); wh.position.set(wx, 0.34, s * (V.W / 2 - 0.13)); g.add(wh);
+      const tire = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 40), std({ color: 0x151515, roughness: 0.9 }))); tire.rotation.x = Math.PI / 2; wh.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.245, 30), std({ color: 0xA9AEB4, metalness: 0.6, roughness: 0.35 })); rim.rotation.x = Math.PI / 2; wh.add(rim);
+    }
+    return {};
+  }
+
+  // ---------- 보는 방향 ----------
+  const VIEWS = MODEL === 'amb'
+    ? { front: [0, 8, '앞'], right: [270, 8, '오른쪽(조수석 쪽)'], back: [180, 8, '뒤'], left: [90, 8, '왼쪽(운전석 쪽)'], q: [315, 14, '비스듬히(앞 오른쪽)'] }
+    : { front: [0, 4, '정면'], left: [90, 4, '착용자 왼쪽 — 옆모습이 화면 왼쪽을 향함'], back: [180, 4, '뒤'], right: [270, 4, '착용자 오른쪽 — 옆모습이 화면 오른쪽을 향함'], q: [38, 8, '비스듬히(착용자 왼팔 쪽)'] };
+  const TARGET = MODEL === 'amb' ? new THREE.Vector3(0, 1.15, 0) : new THREE.Vector3(0, 0.93, 0);
+  let DIST = MODEL === 'amb' ? 12 : 3.8;
+  // 앞 = +z 가 기준. 구급차는 앞이 +x 이므로 90도 돌려 둠
+  const cam = { th: 0, ph: 0, d: DIST, tth: 0, tph: 0, td: DIST };
+  function setView(k, inst) {
+    const v = VIEWS[k] || VIEWS.front; cam.tth = v[0] * Math.PI / 180; cam.tph = v[1] * Math.PI / 180; cam.td = DIST;
+    if (inst) { cam.th = cam.tth; cam.ph = cam.tph; cam.d = cam.td; }
+    curView = k; drawBar(); caption();
+  }
+  let curView = VIEWS[q.get('view')] ? q.get('view') : (MODEL === 'amb' ? 'q' : 'front');
+  function placeCam() {
+    const base = MODEL === 'amb' ? Math.PI / 2 : 0;   // 구급차 앞(+x)을 정면으로
+    const th = cam.th + base;
+    camera.position.set(TARGET.x + cam.d * Math.sin(th) * Math.cos(cam.ph), TARGET.y + cam.d * Math.sin(cam.ph), TARGET.z + cam.d * Math.cos(th) * Math.cos(cam.ph));
+    camera.lookAt(TARGET);
+  }
+  function caption() {
+    const v = VIEWS[curView];
+    const title = MODEL === 'amb' ? '119 구급차 — 스타리아 개조형 높은 지붕' : `활동복(동계) · ${state.vest ? '조끼 입음 · ' : ''}${state.rank}`;
+    document.getElementById('cap').innerHTML = `${title}<small>${v ? '보는 방향 · ' + v[2] : '마우스로 돌려 보기'}</small>`;
+    document.getElementById('note').textContent = MODEL === 'amb'
+      ? '모형 견본. 크기는 12장 소형 규격 범위 안에서 사진 비율로 고름. 뒷면은 사진이 없어 단순하게 그림. 번호판 숫자 · 지역 이름은 넣지 않음.'
+      : '모형 견본. 배색 · 표지 자리는 82장 · 별표 1 도면과 업체 사진 기준. 소방마크 · 계급장은 94장의 실제 사진. 크기는 대략.';
+  }
+
+  // ---------- 버튼 ----------
+  let api = {};
+  function drawBar() {
+    const bar = document.getElementById('bar'); bar.innerHTML = '';
+    const btn = (label, on, fn) => { const b = document.createElement('button'); b.textContent = label; if (on) b.className = 'on'; b.onclick = fn; bar.appendChild(b); };
+    const sep = () => { const s = document.createElement('div'); s.className = 'sep'; bar.appendChild(s); };
+    const names = MODEL === 'amb' ? { front: '앞', right: '오른쪽', back: '뒤', left: '왼쪽', q: '비스듬히' } : { front: '정면', left: '착용자 왼쪽', back: '뒤', right: '착용자 오른쪽', q: '비스듬히' };
+    for (const k of Object.keys(names)) btn(names[k], curView === k, () => setView(k));
+    sep(); btn('천천히 돌기', state.auto, () => { state.auto = !state.auto; drawBar(); });
+    if (MODEL === 'hwal') {
+      sep(); btn('조끼', state.vest, () => { state.vest = !state.vest; api.setVest(state.vest); drawBar(); caption(); });
+      sep(); for (const r of RANKS) btn(r, state.rank === r, () => { api.setRank(r); drawBar(); caption(); });
+    }
+  }
+
+  // ---------- 끌어 돌리기 · 확대 ----------
+  const ptrs = new Map(); let pinch0 = 0, d0 = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); state.auto = false; curView = null; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); d0 = cam.td; } });
+  cv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return; const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) { cam.tth -= (e.clientX - px) * 0.008; cam.tph = Math.max(-0.1, Math.min(1.2, cam.tph + (e.clientY - py) * 0.006)); }
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const dd = Math.hypot(a[0] - b[0], a[1] - b[1]); cam.td = Math.max(DIST * 0.3, Math.min(DIST * 1.8, d0 * pinch0 / dd)); }
+  });
+  const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) { drawBar(); caption(); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); cam.td = Math.max(DIST * 0.3, Math.min(DIST * 1.8, cam.td * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  cv.addEventListener('dblclick', () => setView(MODEL === 'amb' ? 'q' : 'front'));
+
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+
+  const root = new THREE.Group(); scene.add(root);
+  (MODEL === 'amb' ? buildAmbulance(root) : buildMannequin(root)).then(a => {
+    api = a; if (MODEL === 'hwal') api.setVest(state.vest);
+    setView(curView, true);
+    let last = performance.now();
+    function frame(t) {
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (state.auto && !STILL) cam.tth += dt * 0.35;
+      const k = STILL ? 1 : 1 - Math.pow(0.0015, dt);
+      let dth = cam.tth - cam.th; cam.th += dth * k; cam.ph += (cam.tph - cam.ph) * k; cam.d += (cam.td - cam.d) * k;
+      placeCam(); renderer.render(scene, camera);
+      if (STILL) { window.__ready = true; return; }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+})();
+</script>
+</body></html>

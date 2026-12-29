@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건물 속 자동화재탐지설비</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="kit3d.css">
+<style>#btns.two button { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * 1.1) 0; }</style>
+<script src="../app/vendor/three.lite.js"></script>
+<script src="kit3d.js"></script>
+</head>
+<body>
+<svg id="lines"></svg><div id="note"></div><div id="tags"></div><div id="pick"></div>
+<div id="side"><div id="ttl"></div><div id="msg" role="status"></div><ol id="list"></ol><div id="btns" class="two"></div></div>
+<script>
+/* 2층 건물의 속을 보며 자동화재탐지설비의 자리(구성)와 신호가 가는 길(신호 흐름)을 익히는 3D 화면입니다. 모형은 devices.glb · receiver.glb 를 같이 씁니다.
+   주소 옵션: ?m=place(구성) · flow(신호 흐름) · place,flow(둘 다, 아래에서 고름)   &p=1(처음 보일 단계)   &title= &note=   &key=1(리모컨으로 진행)   &still=1(멈춘 한 장면) */
+(function () {
+  var K = Kit3D({ fov: 28, env: .42, bg: '#1B2436' }); if (!K) return;
+  var T = THREE, S = K.S, C = K.C, $ = K.$, box = K.box, M = K.M, V = function (x, y, z) { return new T.Vector3(x, y, z); };
+  $('note').textContent = K.q.get('note') || '교육용 예시 건물입니다. 기기는 잘 보이게 키웠습니다.';
+  var ALL = [0, 3.2, 5.0, -.075, 16.6];   // 보는 곳 x, y, z · 위아래 기울기 · 거리
+  var SET = {
+    place: { n: '설비의 구성', s: [
+      { b: '건물 보기', m: '계단이 있는 2층 건물입니다. 단추를 차례로 누르며 어디에 무엇이 있는지 봅니다.', v: ALL, t: [['rc', '수신기', -.02, .14], ['d2', '감지기', -.04, -.2], ['c1', '발신기함', .02, .2], ['d5', '계단 감지기', .02, -.12]], l: ['1층 왼쪽에 방재실이 있습니다', '층마다 감지기와 발신기함이 있습니다'] },
+      { b: '수신기', m: '감지기와 발신기의 신호를 받아 어느 구역인지 표시하고 경종을 울립니다.', v: [-4.5, 1.5, .3, .04, 3.6], t: [['rc', '수신기', .42, -.1]], l: ['자리|사람이 상시 근무하는 곳에 둡니다', '높이|조작 스위치는 0.8m 이상 1.5m 이하입니다', '곁에|경계구역 일람도를 비치합니다'] },
+      { b: '감지기', m: '열이나 연기를 스스로 알아채 수신기로 신호를 보냅니다.', v: [0, 5.2, 1.6, -.1, 6.4], t: [['d2', '감지기', -.22, .16], ['d3', '감지기', .2, .16]], l: ['공기가 들어오는 곳에서 1.5m 이상 떨어뜨립니다', '45° 이상 기울지 않게 붙입니다', '계단에는 연기감지기를 답니다'] },
+      { b: '발신기', m: '화재를 본 사람이 직접 눌러 수신기에 알립니다.', v: [3.1, 4.45, .3, .02, 2.9], t: [['b2', '발신기', .3, 0]], l: ['높이|스위치는 0.8m 이상 1.5m 이하입니다', '층마다|수평거리 25m 이하가 되게 합니다'] },
+      { b: '경종', m: '건물 안 사람에게 소리로 알립니다. 수신기에 주경종이, 각 층에 지구경종이 있습니다.', v: [3.1, 4.3, .3, .02, 2.9], a: 'ring', t: [['g2', '지구경종', .3, .06]], l: ['층마다|수평거리 25m 이하가 되게 합니다', '소리|1m 떨어진 곳에서 90dB 이상입니다'] },
+      { b: '표시등', m: '발신기가 어디 있는지 붉은 빛으로 알려 줍니다. 늘 켜져 있습니다.', v: [3.1, 4.6, .3, .02, 2.9], t: [['l2', '위치표시등', .3, -.06]], l: ['자리|발신기함의 위쪽입니다', '빛|적색등이고 10m 이내에서 쉽게 보여야 합니다'] },
+      { b: '배선', m: '감지기 회로는 감지기를 하나씩 거쳐 가고, 끝에 종단저항을 답니다. 경종선은 따로 갑니다.', v: ALL, a: 'wire', t: [['d1', '감지기 회로', -.12, -.12], ['e2', '종단저항', -.04, .16], ['c1', '경종선', .04, .18]], l: ['파랑|감지기 회로입니다', '주황|경종선입니다', '종단저항|회로 끝, 점검하기 쉬운 곳에 둡니다'] },
+      { b: '경계구역', m: '화재 신호가 어디서 왔는지 구분하는 단위입니다. 이 건물은 1층, 2층, 계단 셋입니다.', v: ALL, a: 'zone', t: [['z1', '1구역 · 1층', 0, .06], ['z2', '2구역 · 2층', 0, .06], ['z3', '3구역 · 계단', .02, -.04]], l: ['하나가 두 개 층에 걸치지 않게 합니다', '600㎡ 이하, 한 변은 50m 이하입니다', '계단은 따로 구역을 잡습니다'] }] },
+    flow: { n: '신호가 가는 길', s: [
+      { b: '평상시', m: '수신기에는 교류전원등만 켜져 있습니다. 감지기는 늘 지켜보고 있습니다.', v: ALL, t: [['rc', '수신기', -.02, .14]], l: [] },
+      { b: '불이 남', m: '2층 탕비실에서 불이 났습니다. 연기와 열이 천장으로 올라갑니다.', v: [-4.2, 4.7, 1.4, .03, 7.2], a: 'fire', t: [['d1', '감지기', .22, .02]], l: ['불이 났습니다'] },
+      { b: '감지기 작동', m: '천장의 감지기가 작동합니다. 작동표시등이 켜져 어느 감지기인지 알 수 있습니다.', v: [-4.2, 5.2, 1.4, -.08, 4.8], a: 'det', t: [['d1', '표시등 켜짐', .24, .08]], l: ['불이 났습니다', '감지기가 작동했습니다'] },
+      { b: '수신기로', m: '화재 신호가 감지기 회로를 따라 1층 수신기로 갑니다.', v: ALL, a: 'sig', t: [['d1', '감지기', -.04, -.14], ['rc', '수신기', .0, .14]], l: ['불이 났습니다', '감지기가 작동했습니다', '신호가 회로를 따라갑니다'] },
+      { b: '수신기 표시', m: '화재등과 2층 지구등이 켜집니다. 불이 난 층을 여기서 읽습니다.', v: [-4.5, 1.42, .2, .02, 2.5], a: 'lamp', t: [], l: ['불이 났습니다', '감지기가 작동했습니다', '신호가 회로를 따라갑니다', '화재등과 지구등이 켜집니다'] },
+      { b: '경종 울림', m: '수신기가 주경종과 각 층의 지구경종을 울립니다. 건물 안 모두가 듣습니다.', v: ALL, a: 'ring', t: [['g1', '지구경종', .06, .16], ['g2', '지구경종', .06, -.16], ['rc', '주경종', -.02, .14]], l: ['감지기가 작동했습니다', '신호가 회로를 따라갑니다', '화재등과 지구등이 켜집니다', '경종이 울립니다'] },
+      { b: '확인과 대피', m: '경종을 임의로 정지하지 않습니다. 현장을 확인하고 119에 신고하며, 모두 밖으로 대피합니다.', v: ALL, a: 'out', t: [], l: ['경종은 울리는 그대로 둡니다', '현장을 확인하고 119에 신고합니다', '계단으로 대피합니다'] }] }
+  };
+  var ms = (K.q.get('m') || 'place,flow').split(',').filter(function (m) { return SET[m]; }); if (!ms.length) ms = ['place']; var cur = ms[0], step = Math.max(0, Math.min(SET[cur].s.length - 1, +K.q.get('p') || 0)), t0 = 0;
+  var N, P = {}, A = {}, cam = { yaw: 0, pitch: 0, zoom: 1, lo: -.3, hi: .9, c: V(0, 0, 0), dist: 10 }, soft, H = 3.1;
+  function path(pts, r, mat) { var a = pts.map(function (p) { return V(p[0], p[1], p[2]); }), n = 0, d = [], g = new T.Group(); for (var i = 1; i < pts.length; i++) { K.pipe(pts[i - 1], pts[i], r, mat, g); d.push(a[i].distanceTo(a[i - 1])); n += d[i - 1]; } S.add(g); return { g: g, len: n, mat: mat, at: function (u, v) { var x = u * n, i = 0; while (i < d.length - 1 && x > d[i]) { x -= d[i]; i++; } return v.copy(a[i]).lerp(a[i + 1], Math.min(1, x / d[i])); } }; }
+  function rnd(i) { var v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }
+  function dots(n, c, s, add) { var a = []; for (var i = 0; i < n; i++) { var p = K.sprite(soft, c, s, add); p.k = i / n; p.r = rnd(i * 2 + 1); p.q = rnd(i * 2 + 2); p.visible = false; a.push(p); } return a; }
+  function copy(o) { var c = o.clone(true); c.traverse(function (m) { if (m.material) m.material = m.material.clone(); }); return c; }
+  function pick(o, n) { var r = null; o.traverse(function (m) { if (m.name === n) r = m; }); return r; }
+  function build() {
+    soft = K.soft(); var sun = K.sun(-5, 13, 12, 10, 1.9); sun.target.position.set(0, 3, 0); [[-4.5, 2.4], [0, 2.4], [-4.5, 5.5], [0, 5.5], [5.1, 5.6]].forEach(function (a) { var l = new T.PointLight('#FFF1DC', 5, 7); l.position.set(a[0], a[1], 2.6); S.add(l); });
+    var wall = M('#CFCBC0', .95), in1 = M('#D9D5CB', .95), slab = M('#8D949F', .85), flr = M('#A7A296', .7), out = M('#8A5F4B', .9), wood = M('#A9824F', .6), dark = M('#39414F', .6), wht = M('#E6E4DE', .6), gr = M('#3A4456', .95);
+    box(40, .1, 24, gr, 0, -.16, 2, null); box(13, .14, 5.2, slab, 0, -.05, 2.5); box(9.9, .2, 5, slab, -1.5, H - .1, 2.5); box(3, .2, 1.1, slab, 5, H - .1, .55); box(13, .2, 5.2, slab, 0, 2 * H, 2.5);
+    box(13, 2 * H, .12, wall, 0, H, -.06); box(.14, 2 * H, 5, out, -6.5, H, 2.5); box(.14, 2 * H - 2.3, 5, out, 6.5, H + 1.15, 2.5); box(.14, 2.3, 3.4, out, 6.5, 1.15, 1.7); [0, H].forEach(function (y) { box(.1, H - .2, 5, in1, -3, y + H / 2 - .1, 2.5); box(.1, H - .2, 3.5, in1, 3.6, y + H / 2 - .1, 1.75); }); box(9.9, .03, 5, flr, -1.5, .035, 2.5); box(9.9, .03, 5, flr, -1.5, H + .015, 2.5);
+    /* 계단: 벽 쪽으로 올라가 꺾임 */
+    for (var i = 0; i < 9; i++) box(1.35, .17, .3, slab, 5.75, .12 + i * .172, 4.0 - i * .3); box(2.8, .14, 1.0, slab, 5.05, 1.62, .55); for (i = 0; i < 9; i++) box(1.35, .17, .3, slab, 4.35, 1.75 + i * .172, 1.2 + i * .3); box(1.4, .2, 1.0, slab, 4.35, H - .1, 4.4);
+    /* 가구 */
+    var desk = function (x, y, z) { box(1.4, .06, .7, wood, x, y + .74, z); [-.62, .62].forEach(function (d) { box(.05, .72, .6, dark, x + d, y + .37, z); }); box(.5, .34, .04, dark, x, y + 1.0, z - .15); box(.45, .06, .45, dark, x, y + .45, z + .7); box(.45, .5, .05, dark, x, y + .75, z + .9); };
+    desk(-1.6, 0, 1.4); desk(1.1, 0, 1.4); desk(-1.6, H, 1.4); desk(1.1, H, 1.4); desk(-4.6, 0, 2.9); box(1.9, .88, .6, wht, -5.2, H + .46, .45); box(1.95, .05, .64, dark, -5.2, H + .92, .45); box(.24, .28, .24, M('#C0C6CE', .3, .7), -5.6, H + 1.08, .45);
+    /* 이름판 */
+    [['방재실', -4.75, 2.62], ['사무실', .2, 2.62], ['탕비실', -4.4, H + 2.3], ['사무실', .2, H + 2.62], ['계단', 5.1, H + 2.35]].forEach(function (a) { K.text(a[0], 1.2, .34, .24, '#4A4F5A', a[1], a[2], .012, null, 260); });
+    /* 수신기 · 발신기함 · 감지기 */
+    var rc = A.rc = N.rc; rc.position.set(-4.5, 1.42, .16); S.add(rc); K.text('P형 수신기', .5, .044, .031, '#E8ECF6', 0, .283, .017, rc); A.fire = K.text('화재', .18, .1, .056, '#8A9099', -.315, .175, .029, rc); [['교류전원', 0], ['예비전원', 1], ['스위치주의', 2], ['발신기', 3], ['정상', 4], ['이상', 5]].forEach(function (a) { K.text(a[0], .108, .04, .0215, '#E8ECF6', -.142 + a[1] * .108, .148, .015, rc); });
+    ['주경종|정지', '지구경종|정지', '복구|', '자동|복구', '동작|시험', '도통|시험', '예비전원|시험'].forEach(function (a, i) { K.text(a, .116, .066, .0245, '#E8ECF6', -.348 + i * .116, -.192, .015, rc); });
+    A.zt = ['1층', '2층', '계단', '예비', '예비', '예비', '예비', '예비'].map(function (z, i) { return K.text(z, .144, .046, .03, '#9AA1AD', -.334 + (i % 4) * .21, .062 - Math.floor(i / 4) * .072, .0245, rc); }); K.glow(N.lamp_ac, true, '#25D366');
+    [['1', 0], ['2', H]].forEach(function (a) { var c = A['c' + a[0]] = copy(N.cs); c.position.set(3.1, a[1] + 1.25, .05); S.add(c); K.glow(pick(c, 'cs_lamp'), true, '#FF3B2A'); A['l' + a[0]] = pick(c, 'cs_lamp'); A['b' + a[0]] = pick(c, 'cs_btn'); A['g' + a[0]] = pick(c, 'cs_bell'); });
+    var det = function (id, kind, x, y, z) { var d = A[id] = copy(N[kind]); d.scale.setScalar(.21); d.position.set(x, y - .24, z); S.add(d); d.led = pick(d, kind + '_led'); K.glow(d.led, false, ''); };
+    det('d1', 'smoke', -4.75, 2 * H - .1, 2.1); det('d2', 'heat', -1.5, 2 * H - .1, 2.1); det('d3', 'heat', 1.4, 2 * H - .1, 2.1); det('d4', 'heat', -4.75, H - .2, 2.1); det('d6', 'heat', -1.5, H - .2, 2.1); det('d7', 'heat', 1.4, H - .2, 2.1); det('d5', 'smoke', 5.1, 2 * H - .1, 2.2);
+    var er = function (id, x, y, z) { var e = A[id] = copy(N.eol); e.scale.setScalar(.22); e.position.set(x, y, z); S.add(e); }; er('e1', 2.75, 1.85, .1); er('e2', 2.75, H + 1.85, .1);
+    /* 배선: 감지기 회로 셋(파랑) · 경종선(주황) */
+    var blue = function () { return M('#3FA9E0', .5); }, y1 = H - .24, y2 = 2 * H - .14, r = .03;
+    P.w1 = path([[-4.75, 1.8, .1], [-4.75, y1, .1], [-4.75, y1, 2.1], [1.4, y1, 2.1], [2.75, y1, 2.1], [2.75, y1, .1], [2.75, 1.85, .1]], r, blue());
+    P.w2 = path([[-4.6, 1.8, .1], [-4.6, y1, .07], [-3.12, y1, .07], [-3.12, y2, .07], [-4.75, y2, .07], [-4.75, y2, 2.1], [1.4, y2, 2.1], [2.75, y2, 2.1], [2.75, y2, .1], [2.75, H + 1.85, .1]], r, blue());
+    P.w3 = path([[-4.45, 1.8, .1], [-4.45, y1 - .08, .07], [3.75, y1 - .08, .07], [3.75, y2, .07], [5.1, y2, .07], [5.1, y2, 2.2]], r, blue());
+    P.o1 = path([[-4.3, 1.8, .1], [-4.3, y1 - .18, .05], [3.1, y1 - .18, .05], [3.1, 1.55, .05]], r, M('#F08A2A', .5)); P.o2 = path([[3.1, y1 - .18, .05], [3.3, y1 - .18, .05], [3.3, H + 1.25, .05]], r, M('#F08A2A', .5));
+    P.sg = P.w2; P.sig = dots(12, '#FF4A2A', .5, true); P.org = dots(20, '#FFB04A', .42, true); P.blu = dots(36, '#8FDCFF', .4, true);
+    /* 경계구역 색 */
+    var z = function (id, c, w, h, d, x, y, zz) { var m = A[id] = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .26, depthWrite: false, toneMapped: false })); m.position.set(x, y, zz); S.add(m); }; z('z1', '#4FA8FF', 9.95, H - .3, 4.8, -1.46, H / 2 - .05, 2.5); z('z2', '#FFB23F', 9.95, H - .2, 4.8, -1.46, H * 1.5, 2.5); z('z3', '#6BE08F', 2.75, 2 * H - .15, 4.8, 5.05, H, 2.5);
+    /* 불 · 연기 · 소리 · 사람 */
+    var ft = K.paint(128, 256, function (g) { var a = g.createRadialGradient(64, 190, 4, 64, 170, 86); a.addColorStop(0, 'rgba(255,244,190,1)'); a.addColorStop(.35, 'rgba(255,170,50,.9)'); a.addColorStop(.75, 'rgba(230,70,15,.45)'); a.addColorStop(1, 'rgba(180,30,0,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(64, 0); g.bezierCurveTo(90, 80, 128, 130, 118, 200); g.bezierCurveTo(108, 252, 20, 252, 10, 200); g.bezierCurveTo(0, 130, 44, 90, 64, 0); g.fill(); });
+    P.fl = []; for (i = 0; i < 9; i++) { var f = K.sprite(ft, '#FFFFFF', 1, true); f.k = i / 9; f.x = ((i * 37) % 9 - 4) * .06; P.fl.push(f); } P.sm = dots(54, '#4A4A50', .6, false); P.fg = new T.PointLight('#FF7A2A', 0, 6); P.fg.position.set(-5, H + 1.5, 1.6); S.add(P.fg);
+    P.wv = []; ['g1', 'g2', 'rc'].forEach(function (k) { for (var j = 0; j < 3; j++) { var w = new T.Mesh(new T.TorusGeometry(1, .018, 8, 60), new T.MeshBasicMaterial({ color: '#FFD23F', transparent: true, depthWrite: false, toneMapped: false })); w.k = j / 3; w.o = k; S.add(w); P.wv.push(w); } });
+    P.ppl = ['#3E6FA8', '#A85A3E', '#4F8A5B', '#7A5AA0'].map(function (c, i) { var g = new T.Group(), b = new T.Mesh(new T.CapsuleGeometry(.19, .62, 6, 16), M(c, .7)), h = new T.Mesh(new T.SphereGeometry(.15, 20, 14), M('#E6BE9C', .7)); b.position.y = .78; h.position.y = 1.48; [-.09, .09].forEach(function (x) { var l = new T.Mesh(new T.CapsuleGeometry(.075, .5, 4, 10), dark); l.position.set(x, .3, 0); g.add(l); }); b.castShadow = h.castShadow = true; g.add(b); g.add(h); S.add(g); return g; });
+  }
+  /* 사람이 가는 길: 2층 두 사람은 계단으로, 1층 두 사람은 문으로 */
+  var DOWN = [[4.35, H, 4.35], [4.35, 1.72, 1.1], [4.35, 1.69, .6], [5.75, 1.69, .6], [5.75, .1, 4.1], [7.6, -.1, 4.3], [9.4, -.1, 4.4]], GO = [[[-1.6, H, 2.6], [-1.0, H, 4.3]].concat(DOWN), [[1.1, H, 2.6], [1.8, H, 4.3]].concat(DOWN), [[-1.6, .05, 2.6], [-1.0, .05, 4.4], [5.0, .05, 4.6], [7.6, -.1, 4.5], [9.8, -.1, 4.7]], [[1.1, .05, 2.6], [1.6, .05, 4.4], [5.0, .05, 4.6], [7.6, -.1, 4.5], [10.4, -.1, 4.6]]];
+  function walk(p, d) { for (var i = 1; i < p.length; i++) { var a = V(p[i - 1][0], p[i - 1][1], p[i - 1][2]), b = V(p[i][0], p[i][1], p[i][2]), l = a.distanceTo(b); if (d <= l) return a.lerp(b, d / l); d -= l; } return V(p[i - 1][0], p[i - 1][1], p[i - 1][2]); }
+  function dist(v) { var a = K.w / K.h, all = v === ALL; return all ? Math.max(16.6, 14.4 / 2 / Math.tan(C.fov * Math.PI / 360) / a * .82 + 5) : v[4] * Math.max(1, 1.35 / a); }
+  function choose(m, p, snap) {
+    cur = m; step = p; t0 = performance.now(); var s = SET[m].s[p], a = s.a || ''; cam.held = false; cam.zoom = 1; $('ttl').textContent = K.q.get('title') || SET[m].n; $('msg').textContent = s.m; K.items(s.l);
+    K.buttons($('btns'), SET[m].s.map(function (x, i) { return [x.b, function () { choose(cur, i); }, i === step ? 'on' : '']; })); K.buttons($('pick'), ms.length > 1 ? ms.map(function (k) { return [SET[k].n, function () { choose(k, 0); }, k === cur ? 'on' : '']; }) : []);
+    K.clearTags(); s.t.forEach(function (t) { var o = A[t[0]]; K.tag(function (v) { return o.getWorldPosition(v); }, t[1], t[2], t[3]); });
+    var F = cur === 'flow' ? step : 0, burn = F >= 1; ['z1', 'z2', 'z3'].forEach(function (k) { A[k].visible = a === 'zone'; }); P.fl.concat(P.sm).forEach(function (x) { x.visible = burn; }); K.glow(A.d1.led, F >= 2, '#FF2418');
+    var lamp = F >= 4; K.glow(N.lamp_fire, lamp, '#FF2418'); K.glow(N.lamp_z2, lamp, '#FF2418'); A.fire.draw(null, lamp ? '#FFFFFF' : '#A2A8B2'); A.zt.forEach(function (z, i) { z.draw(null, lamp && i === 1 ? '#FFFFFF' : i > 2 ? '#7E8592' : '#C3C9D3'); });
+    var ring = a === 'ring' || a === 'out'; P.wv.forEach(function (w) { w.visible = ring && !(cur === 'place' && w.o !== 'g2'); }); P.sig.forEach(function (x) { x.visible = a === 'sig'; }); P.org.forEach(function (x) { x.visible = ring && cur === 'flow' || a === 'wire'; }); P.blu.forEach(function (x) { x.visible = a === 'wire'; }); if (snap) aim(1);
+  }
+  function aim(e) { var v = SET[cur].s[step].v; cam.c.x += (v[0] - cam.c.x) * e; cam.c.y += (v[1] - cam.c.y) * e; cam.c.z += (v[2] - cam.c.z) * e; if (!cam.held) { cam.yaw += ((v === ALL ? -.06 : .12) - cam.yaw) * e; cam.pitch += (v[3] - cam.pitch) * e; } cam.dist += (dist(v) - cam.dist) * e; }
+  function frame(now) {
+    var s = SET[cur].s[step], a = s.a || '', t = now / 1000, k = (now - t0) / 1000, F = cur === 'flow' ? step : 0, q; if (K.still) t = k = 3; aim(K.calm ? 1 : .07); var r = cam.dist * cam.zoom; C.position.set(cam.c.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * r, Math.max(.3, cam.c.y + Math.sin(cam.pitch) * r), cam.c.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * r); C.lookAt(cam.c);
+    if (F >= 1) { P.fl.forEach(function (p, i) { var u = K.calm ? p.k : (p.k + t * 1.1) % 1, z = .8 * (1 - u * .5); p.position.set(-5 + p.x * (1 - u * .5), H + 1.15 + u * .75, .6 + i * .004); p.scale.set(z * .62, z * 1.15, 1); p.material.opacity = Math.min(1, u * 6) * (1 - u); }); P.sm.forEach(function (p) { var u = K.calm ? p.k : (p.k + t * .13) % 1, up = Math.min(1, u / .5), o = Math.max(0, (u - .5) / .5); p.position.set(-5 + (p.r - .5) * (.3 + up * .4 + o * 2.4), H + 1.5 + up * 1.25 - o * .1, .7 + p.q * (.2 + o * 2.6)); p.scale.setScalar(.35 + up * .5 + o * .5); p.material.opacity = Math.min(1, u * 7) * (1 - u) * .6; }); P.fg.intensity = 9 + (K.calm ? 0 : Math.sin(t * 17) + Math.sin(t * 29)); } else P.fg.intensity = 0;
+    if (a === 'sig') P.sig.forEach(function (p, i) { var u = K.calm ? .15 + p.k * .6 : (t * .3 + i * .012) % 1; P.sg.at(.47 * (1 - u), p.position); p.position.z += .06; p.scale.setScalar(.7 - i * .035); });
+    if (P.org[0].visible) P.org.forEach(function (p, i) { var w = i % 2 ? P.o2 : P.o1, u = K.calm ? p.k : (p.k + t * .3) % 1; w.at(u, p.position); p.position.z += .05; }); if (P.blu[0].visible) P.blu.forEach(function (p, i) { var w = [P.w1, P.w2, P.w3][i % 3], u = K.calm ? p.k : (p.k + t * .1) % 1; w.at(u, p.position); p.position.z += .05; });
+    P.wv.forEach(function (w) { if (!w.visible) return; var u = K.calm ? w.k + .2 : (w.k + t * .8) % 1; A[w.o].getWorldPosition(w.position); w.position.z += .12; w.scale.setScalar(cur === 'place' ? .1 + u * .3 : .15 + u * .85); w.material.opacity = 1 - u; });
+    var out = a === 'out'; P.ppl.forEach(function (g, i) { var p = GO[i], d = out ? (K.calm ? 5.2 + i * .7 : Math.max(0, k - .4 - i * .35) * 1.7) : 0, v = walk(p, d), n = walk(p, d + .1); g.position.copy(v); if (out && v.distanceTo(n) > .02) { g.rotation.y = Math.atan2(n.x - v.x, n.z - v.z); g.position.y += K.calm ? 0 : Math.abs(Math.sin(t * 8 + i)) * .05; } else if (!out) g.rotation.y = Math.PI; g.visible = d < 30; });
+    if (out && !K.calm && k > 22) t0 = now; K.R.render(S, C); K.drawTags();
+  }
+  function go(n) { var i = ms.indexOf(cur), s = step + n; if (s < 0) { if (!i) return false; choose(ms[i - 1], SET[ms[i - 1]].s.length - 1); return true; } if (s >= SET[cur].s.length) { if (i + 1 >= ms.length) return false; choose(ms[i + 1], 0); return true; } choose(cur, s); return true; }
+  function left() { var i = ms.indexOf(cur), n = SET[cur].s.length - 1 - step; for (i++; i < ms.length; i++) n += SET[ms[i]].s.length; return n; }
+  $('ttl').textContent = SET[cur].n; K.fail('모형을 불러오는 중입니다.');
+  Promise.all([K.load('devices.glb'), K.load('receiver.glb')]).then(function (a) { N = Object.assign({}, a[0], a[1]); K.size(); build(); choose(cur, step, true); K.orbit(cam, null, function () { go(-1); }); window.__dv = { ids: ms, at: function () { return [cur, step]; }, go: go, left: left, choose: choose, tags: function () { return K.tags; } }; K.start(frame); }).catch(function (e) { console.warn(e); K.fail('모형을 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); });
+  window.fxLeft = function () { return K.key && window.__dv ? left() : 0; }; window.fxStep = function (d) { return K.key && window.__dv ? go(d > 0 ? 1 : -1) : false; };
+})();
+</script>
+</body>
+</html>

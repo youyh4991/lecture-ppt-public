@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소방 장비 3D 보기</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="kit3d.css">
+<style>#msg { min-height: calc(var(--u) * 23); } body.truck #pick { display: none; }</style>
+<script src="../app/vendor/three.lite.js"></script>
+<script src="kit3d.js"></script>
+</head>
+<body>
+<svg id="lines"></svg><div id="note"></div><div id="tags"></div><div id="pick"></div>
+<div id="side"><div id="ttl"></div><div id="msg" role="status"></div><ol id="list"></ol><div id="btns" class="two"></div></div>
+<script>
+/* 장비를 돌려 보고, 부품으로 나눠 보고, 작동시켜 보는 3D 화면입니다. 모형 devices.glb · pumper.glb 는 tools/make_devices_model.py(Blender)가 만듭니다.
+   주소 옵션: ?d=heat,fixed,smoke,call,bell,pilot,eol,batt,truck (보여 줄 장비. 여러 개면 아래에 고르는 단추)   &p=1(처음 보일 단계)   &title= &note=
+              &key=1(리모컨의 다음 · 이전으로 단계 진행)   &still=1(멈춘 한 장면) */
+(function () {
+  var K = Kit3D({ fov: 26, env: .5 }); if (!K) return;
+  var T = THREE, S = K.S, C = K.C, $ = K.$, V = function (x, y, z) { return new T.Vector3(x, y, z); };
+  $('note').textContent = K.q.get('note') || '구조를 보이려고 새로 그린 모형입니다. 실제 제품은 모양과 배치가 다릅니다.';
+  /* 단계: b 단추 이름, m 설명, o 나눔 정도, g 비쳐 보임, a 작동 이름, t 이름표 [부품, 글자, 화면에서 옆 · 아래로 옮길 만큼, 부품 안의 자리], l 오른쪽 목록 */
+  var DET = { view: [.35, .1, 1.35, [0, .52, 0]], open: [.35, .13, 2.05, [0, .5, 0]] };
+  var DEV = {
+    heat: { n: '차동식 감지기', v: DET, x: { heat_base: [0, 1.05, 0], heat_led: [0, .68, 0], heat_body: [0, .68, 0], heat_cfix: [0, .2, 0], heat_cmov: [0, .04, 0], heat_dia: [0, -.12, 0], heat_frame: [0, -.12, 0], heat_leak: [0, -.12, 0], heat_cover: [0, -.75, 0] }, ghost: ['heat_cover', 'heat_body', 'heat_frame'], s: [
+      { b: '겉모습', m: '주위 온도가 일정한 빠르기 이상으로 오를 때 작동하는 열감지기입니다.', t: [['heat_led', '작동표시등', .3, .02, [0, .78, .98]]], l: ['차동식|온도가 오르는 빠르기를 봅니다', '스포트형|한 곳의 열로 작동합니다'] },
+      { b: '부품 나눠 보기', m: '덮개 안에 공기가 든 방이 있고, 그 위를 얇은 금속 막이 덮고 있습니다.', o: 1, t: [['heat_cfix', '접점', .42, -.05, [.03, .67, .1]], ['heat_dia', '다이어프램', -.5, .02, [-.35, .42, .3]], ['heat_leak', '리크구멍', .42, .05, [.69, .53, 0]], ['heat_cover', '공기실 덮개', -.45, .1, [-.6, .05, .5]]], l: ['공기실|열을 받으면 안의 공기가 늘어납니다', '다이어프램|공기에 밀려 올라가는 얇은 막입니다', '리크구멍|공기가 조금씩 빠지는 작은 구멍입니다', '접점|서로 붙으면 화재 신호가 갑니다'] },
+      { b: '천천히 데우기', m: '난방처럼 온도가 천천히 오르면 늘어난 공기가 리크구멍으로 빠져나갑니다. 막이 밀리지 않아 작동하지 않습니다.', g: 1, a: 'slow', t: [['heat_leak', '공기가 빠져나감', .42, -.12, [.69, .53, 0]], ['heat_cmov', '접점 떨어져 있음', -.42, -.14, [0, .62, .1]]], l: ['공기가 천천히 늘어납니다', '리크구멍으로 빠져나갑니다', '접점은 그대로 떨어져 있습니다'] },
+      { b: '빠르게 데우기', m: '불이 나서 온도가 빠르게 오르면 공기가 빠져나가기 전에 막을 밀어 올립니다. 접점이 붙고 화재 신호가 갑니다.', g: 1, a: 'fast', t: [['heat_frame', '막이 밀려 올라감', .44, .1, [.3, .46, .3]], ['heat_cmov', '접점 붙음', -.4, -.16, [0, .66, .1]], ['heat_led', '표시등 켜짐', .36, -.2, [0, .78, .98]]], l: ['공기가 빠르게 늘어납니다', '막이 접점을 밀어 올립니다', '접점이 붙어 수신기로 신호가 갑니다', '표시등이 켜진 채로 남습니다'] }] },
+    fixed: { n: '정온식 감지기', v: DET, x: { fixed_base: [0, 1.05, 0], fixed_led: [0, .72, 0], fixed_body: [0, .72, 0], fixed_cfix: [0, .22, 0], fixed_cmov: [0, .12, 0], fixed_pin: [0, .02, 0], fixed_frame: [0, -.1, 0], fixed_bi: [0, -.16, 0], fixed_plate: [0, -.42, 0], fixed_cover: [0, -1.15, 0] }, ghost: ['fixed_cover', 'fixed_body', 'fixed_frame'], s: [
+      { b: '겉모습', m: '주위 온도가 정해진 온도 이상이 될 때 작동하는 열감지기입니다. 주방이나 보일러실처럼 불을 많이 쓰는 곳에 씁니다.', t: [['fixed_led', '작동표시등', .3, .02, [0, .78, .98]], ['fixed_plate', '감열판', -.4, .1, [-.1, .03, .1]]], l: ['정온식|정해진 온도에 이르렀는지를 봅니다', '차동식보다 늦게 작동할 수 있습니다'] },
+      { b: '부품 나눠 보기', m: '열을 받는 금속판 위에, 온도가 오르면 휘는 바이메탈이 있습니다.', o: 1, t: [['fixed_cfix', '접점', .42, -.06, [.03, .71, .1]], ['fixed_pin', '밀어 올리는 핀', -.46, -.04, [0, .5, .03]], ['fixed_bimetal', '바이메탈', .44, .02, [.4, 0, .25]], ['fixed_plate', '감열판', -.46, .04, [-.45, .06, .2]], ['fixed_cover', '보호 덮개', .42, .1, [.7, .3, .5]]], l: ['감열판|주위의 열을 받아 전합니다', '바이메탈|늘어나는 정도가 다른 두 금속을 붙인 판입니다', '핀|바이메탈이 휘면 접점을 밉니다', '접점|서로 붙으면 화재 신호가 갑니다'] },
+      { b: '정해진 온도 아래', m: '조리 때문에 온도가 잠깐 빠르게 올라도 정해진 온도에 이르지 않으면 작동하지 않습니다.', g: 1, a: 'cool', t: [['fixed_bimetal', '아래로 볼록', .44, .1, [.3, 0, .2]], ['fixed_cmov', '접점 떨어져 있음', -.42, -.14, [0, .66, .1]]], l: ['바이메탈이 아래로 볼록한 채입니다', '접점은 그대로 떨어져 있습니다'] },
+      { b: '정해진 온도 이상', m: '정해진 온도에 이르면 바이메탈이 위로 휘면서 핀을 밀어 올립니다. 접점이 붙고 화재 신호가 갑니다.', g: 1, a: 'hot', t: [['fixed_bimetal', '위로 휨', .44, .1, [.3, 0, .2]], ['fixed_cmov', '접점 붙음', -.4, -.16, [0, .7, .1]], ['fixed_led', '표시등 켜짐', .36, -.2, [0, .78, .98]]], l: ['감열판이 뜨거워집니다', '바이메탈이 위로 휩니다', '핀이 접점을 밀어 붙입니다', '수신기로 신호가 갑니다'] }] },
+    smoke: { n: '광전식 연기감지기', v: { view: [.35, .16, 1.35, [0, .52, 0]], open: [.35, .34, 2.15, [0, .5, 0]], act: [.2, .72, 1.12, [0, .42, 0]] }, x: { smoke_base: [0, 1.15, 0], smoke_led: [0, .85, 0], smoke_body: [0, .85, 0], smoke_pcb: [0, .4, 0], smoke_em: [0, .02, 0], smoke_emled: [0, .02, 0], smoke_re: [0, .02, 0], smoke_reled: [0, .02, 0], smoke_wall: [0, .02, 0], smoke_lab: [0, -.42, 0], smoke_floor: [0, -.46, 0], smoke_mesh: [0, -.75, 0], smoke_cover: [0, -1.05, 0] }, ghost: ['smoke_base', 'smoke_cover', 'smoke_body', 'smoke_mesh', 'smoke_pcb', 'smoke_led'], s: [
+      { b: '겉모습', m: '연기가 들어오면 빛의 양이 달라지는 것을 보고 작동합니다. 계단과 긴 복도에는 연기감지기를 설치합니다.', t: [['smoke_led', '작동표시등', .32, -.04, [0, .78, .98]], ['smoke_mesh', '연기가 들어가는 틈', -.36, .16, [-.4, .3, .72]]], l: ['연기감지기|열이 아니라 연기를 봅니다', '수증기나 먼지에도 작동할 수 있습니다'] },
+      { b: '부품 나눠 보기', m: '바깥 빛이 들지 않는 어두운 방 안에 빛을 쏘는 쪽과 받는 쪽이 비껴 놓여 있습니다.', o: 1, t: [['smoke_em', '발광부', -.44, -.06, [-.5, .4, 0]], ['smoke_re', '수광부', .44, -.06, [.1, .45, -.5]], ['smoke_wall', '빛 가림판', .1, -.24, [-.12, .46, -.36]], ['smoke_lab', '암실', -.5, .05, [-.6, .36, .4]], ['smoke_mesh', '벌레 막는 망', .46, .07, [.6, .36, .5]]], l: ['발광부|방 안으로 빛을 쏩니다', '수광부|빛을 받으면 신호를 냅니다', '가림판|빛이 곧장 가지 못하게 막습니다', '암실|연기는 들어오고 바깥 빛은 막습니다'] },
+      { b: '평소', m: '발광부의 빛은 곧게 나아가 벽에서 사라집니다. 수광부에는 빛이 닿지 않습니다.', g: 1, a: 'clear', t: [['smoke_em', '발광부', -.3, .24, [-.5, .4, 0]], ['smoke_re', '수광부 · 빛 없음', .3, -.2, [.1, .45, -.5]]], l: ['빛이 곧게 지나갑니다', '수광부는 어둡습니다', '작동하지 않습니다'] },
+      { b: '연기가 들어올 때', m: '연기 알갱이가 빛을 사방으로 흩뜨립니다. 흩어진 빛이 수광부에 닿아 정해진 양을 넘으면 화재 신호가 갑니다.', g: 1, a: 'smoke', t: [['smoke_em', '발광부', -.3, .24, [-.5, .4, 0]], ['smoke_re', '수광부 · 빛이 닿음', .3, -.2, [.1, .45, -.5]]], l: ['연기가 틈으로 들어옵니다', '빛이 연기에 부딪혀 흩어집니다', '흩어진 빛이 수광부에 닿습니다', '수신기로 신호가 갑니다'] }] },
+    call: { n: '발신기', v: { view: [.5, .12, 1.25, [0, 0, .1]], open: [.95, .2, 1.85, [0, 0, .6]] }, x: { call_box: [0, 0, -.75], call_hole: [0, 0, -.75], call_foot: [0, 0, -.15], call_sw: [0, 0, -.1], call_cb: [0, 0, .05], call_spring: [0, 0, .3], call_plate: [0, 0, .75], call_well: [0, 0, 1.1], call_ring: [0, 0, 1.15], call_btn: [0, 0, 1.4] }, ghost: ['call_box', 'call_plate', 'call_ring', 'call_well', 'call_hole'], s: [
+      { b: '겉모습', m: '화재를 본 사람이 직접 눌러 수신기에 알리는 장치입니다. 감지기보다 사람이 먼저 볼 때 씁니다.', t: [['call_cap', '누름 버튼', .36, .14, [.1, -.1, .1]]], l: ['층마다|수평거리 25m 이하가 되게 설치합니다', '높이|바닥에서 0.8m 이상 1.5m 이하입니다', '위치|조작이 쉬운 곳입니다'] },
+      { b: '부품 나눠 보기', m: '버튼 뒤에 금속 다리가 달려 있고, 안쪽 스위치에는 떨어진 접점 두 개가 있습니다.', o: 1, t: [['call_cap', '누름 버튼', -.04, .28, [0, -.3, 0]], ['call_bridge', '금속 다리', -.04, -.34, [0, .05, -.31]], ['call_spring', '되돌리는 용수철', .1, .38, [0, -.1, .25]], ['call_cb', '떨어진 접점', -.02, -.34, [-.14, .05, .13]]], l: ['버튼|누르면 다리가 안으로 들어갑니다', '금속 다리|두 접점을 잇습니다', '용수철|버튼을 밀어냅니다', '접점|이어지면 신호가 갑니다'] },
+      { b: '누르기', m: '버튼을 누르면 접점이 이어지고, 감지기와 같은 화재 신호가 수신기로 갑니다. 신호가 전송되면 발신기의 확인장치에 표시됩니다.', g: 1, a: 'press', t: [['call_cb', '접점 이어짐', -.34, -.26, [0, 0, .16]], ['call_cap', '눌린 채로 있음', .36, .2, [.2, -.2, .08]]], l: ['버튼이 들어갑니다', '금속 다리가 접점을 잇습니다', '수신기로 화재 신호가 갑니다'] },
+      { b: '되돌리기', m: '화재가 아닌 것을 확인했으면 버튼을 원래대로 돌립니다. 눌린 채로 두면 수신기를 복구해도 신호가 다시 들어옵니다.', g: 1, a: 'release', t: [['call_cb', '접점 떨어짐', -.34, -.26, [0, 0, .16]], ['call_cap', '원래 위치', .36, .2, [.2, -.2, .08]]], l: ['버튼이 나옵니다', '접점이 떨어집니다', '수신기로 가서 복구합니다'] }] },
+    bell: { n: '경종', v: { view: [.55, .12, 1.3, [0, 0, .1]], open: [.95, .2, 1.9, [0, 0, .55]] }, x: { bell_base: [0, 0, -.5], bell_motor: [0, 0, 0], bell_hit: [0, 0, 0], bell_post: [0, 0, .05], bell_gong: [0, 0, .95], bell_nut: [0, 0, 1.35] }, ghost: ['bell_gong'], s: [
+      { b: '겉모습', m: '수신기의 신호를 받아 소리로 화재를 알리는 장치입니다. 수신기의 주경종과 각 층의 지구경종이 있습니다.', t: [['bell_gong', '울림판', .4, -.16, [.4, .4, .4]]], l: ['층마다|수평거리 25m 이하가 되게 설치합니다', '소리|1m 떨어진 곳에서 90dB 이상입니다'] },
+      { b: '부품 나눠 보기', m: '울림판 안쪽에 타봉이 있고, 전동기가 타봉을 빠르게 움직입니다.', o: 1, t: [['bell_gong', '울림판', -.02, -.26, [0, .7, .2]], ['bell_motor', '전동기', .06, -.34, [-.2, .15, .02]], ['bell_ball', '타봉', -.12, .3, [.46, -.4, .06]], ['bell_base', '받침', .1, .22, [.4, -.75, -.25]]], l: ['전동기|신호가 오면 돕니다', '타봉|울림판을 안쪽에서 때립니다', '울림판|떨리면서 소리를 냅니다'] },
+      { b: '울리기', m: '화재 신호가 오면 타봉이 울림판을 계속 때립니다. 화재인지 확인하기 전에는 임의로 정지하지 않습니다.', g: 1, a: 'ring', t: [['bell_ball', '타봉이 때림', .4, .2, [.46, -.33, .06]]], l: ['수신기가 경종으로 신호를 보냅니다', '타봉이 울림판을 때립니다', '1m 앞에서 90dB 이상으로 들립니다'] }] },
+    pilot: { n: '위치표시등', v: { view: [.5, .12, 1.35, [0, 0, 0]], open: [.95, .2, 1.8, [0, 0, .4]] }, x: { pilot_wall: [0, 0, -.35], pilot_base: [0, 0, 0], pilot_pcb: [0, 0, .3], pilot_led: [0, 0, .55], pilot_lens: [0, 0, 1.15] }, ghost: ['pilot_lens'], s: [
+      { b: '겉모습', m: '발신기가 어디 있는지 붉은 빛으로 알려 줍니다. 평소에도 늘 켜져 있습니다.', a: 'on', t: [['pilot_lens', '붉은 렌즈', .38, -.16, [.3, .3, .4]]], l: ['자리|발신기함의 위쪽입니다', '빛|적색등입니다', '부착면에서 15° 이상 · 10m 이내에서 쉽게 보여야 합니다'] },
+      { b: '부품 나눠 보기', m: '붉은 렌즈 안에 발광다이오드가 있고, 뒤의 받침으로 함에 붙입니다.', o: 1, a: 'on', t: [['pilot_lens', '붉은 렌즈', -.06, -.24, [0, .55, .05]], ['pilot_led', '발광다이오드', .02, .32, [0, -.3, -.1]], ['pilot_base', '받침', .04, -.2, [0, .75, -.25]]], l: ['렌즈|빛을 넓게 퍼지게 합니다', '발광다이오드|늘 켜져 있습니다'] },
+      { b: '어두울 때 보기', m: '불이 꺼지거나 연기가 차도 붉은 빛을 따라가면 발신기를 찾을 수 있습니다.', a: 'dark', t: [], l: ['표시등이 꺼져 있으면 점검이 필요합니다'] }] },
+    eol: { n: '배선과 종단저항', v: { view: [.12, .5, 2.05, [0, 0, 0]], open: [.35, .3, .75, [2.05, .1, 0]] }, s: [
+      { b: '이어진 모양', m: '감지기를 하나씩 차례로 잇고, 회로의 끝에 종단저항을 답니다. 중간에 가지를 치지 않는 송배선식입니다.', a: 'flow', t: [['eol_rx', '수신기', -.02, -.26, [0, .3, 0]], ['eol_d2', '감지기', 0, -.3, [0, .1, 0]], ['eol', '종단저항', .02, .3, [0, 0, 0]]], l: ['송배선식|감지기 사이의 배선 방식입니다', '종단저항|점검하고 관리하기 쉬운 곳에 둡니다'] },
+      { b: '종단저항 가까이', m: '색 띠가 있는 작은 저항입니다. 끝에 이것이 있어야 수신기가 선이 끝까지 이어졌는지 알 수 있습니다.', o: 1, a: 'flow', t: [['eol', '색 띠로 값을 표시', 0, -.34, [0, .15, .1]]], l: ['회로의 맨 끝에 하나 답니다'] },
+      { b: '도통시험 · 정상', m: '선이 이어져 있으면 약한 전류가 종단저항을 거쳐 돌아옵니다. 수신기는 정상으로 봅니다.', a: 'flow', t: [['eol_rx', '정상', -.02, -.26, [0, .3, 0]]], l: ['전류가 끝까지 갔다가 돌아옵니다'] },
+      { b: '도통시험 · 단선', m: '선이 끊어지면 전류가 돌아오지 못합니다. 이 회로의 감지기가 작동해도 수신기로 신호가 가지 않을 수 있습니다.', a: 'cut', t: [['eol_rx', '단선', -.02, -.26, [0, .3, 0]], ['eol_gap', '끊어진 곳', 0, .26, [0, 0, 0]]], l: ['끊어진 곳을 찾아 고칩니다', '종단저항이 빠져도 단선으로 나옵니다'] }] },
+    batt: { n: '예비전원', v: { view: [.3, .22, 1.95, [0, .05, 0]], open: [.45, .3, 1.15, [0, -.75, .4]] }, s: [
+      { b: '겉모습', m: '수신기 안에 든 축전지입니다. 정전이 되어도 감시와 경보가 이어지게 합니다.', o: 1, t: [['batt_pos', '+ 단자', -.16, -.24, [-.82, .55, 0]], ['batt_neg', '− 단자', .22, -.24, [.82, .55, 0]]], l: ['종류|니켈카드뮴축전지나 연축전지를 씁니다', '용량|60분 감시한 뒤 10분 이상 경보합니다'] },
+      { b: '평소', m: '평소에는 상용전원으로 동작하고, 축전지는 충전해 둡니다.', a: 'ac', t: [], l: ['상용전원이 수신기를 움직입니다', '축전지를 충전합니다'] },
+      { b: '정전', m: '상용전원이 끊어지면 자동으로 축전지로 바뀝니다. 다시 들어오면 자동으로 돌아옵니다.', a: 'dc', t: [], l: ['상용전원이 끊어집니다', '축전지가 수신기를 움직입니다', '60분 감시한 뒤에도 10분 이상 경보합니다'] }] },
+    truck: { n: '소방펌프차', v: { view: [-.62, .16, 2.5, [0, 1.35, 0]], open: [.62, .17, 2.5, [.1, 1.4, 0]], act: [.2, .22, 2.55, [0, 1.4, 0]], roof: [.5, .62, 2.5, [.3, 1.7, 0]] }, ghost: ['body_top', 'body_low', 'body_post', 'body_mid', 'body_skirt', 'shelf', 'cab', 'glass', 'line', 'handle', 'pump_frame', 'panel_face', 'hose', 'nozzle', 'tool', 'tool2', 'axe', 'axe2', 'scba', 'scba2', 'ext', 'ext2', 'rail', 'lad', 'mon', 'rear', 'slat', 'sbar', 'art', 'fender', 'mirror', 'gauge', 'gface', 'step', 'visor', 'bar_base', 'bar_mid', 'bar_l', 'bar_r', 'rbar'], s: [
+      { b: '겉모습', m: '물탱크와 펌프를 싣고 화재진압을 주로 하는 소방자동차입니다.', w: 'view', a: 'lights', t: [['bar_l', '경광등', .02, -.2, [-3.1, 2.98, 0]], ['cab', '운전실', -.3, -.2, [-3.0, 2.3, 1.1]], ['rail', '장비 적재함', .2, -.22, [2.2, 2.5, 1.1]], ['ladder', '사다리', .36, -.16, [1, .1, 0]], ['head', '전조등', -.3, .16, [-3.7, 1.0, .8]]], l: ['경광등 · 전조등|출동할 때 위치를 알립니다', '운전실|대원이 타고 출동합니다', '장비 적재함|셔터를 올리면 장비가 있습니다'] },
+      { b: '적재함 열기', m: '셔터를 올리면 호스와 관창, 파괴 장비, 공기호흡기가 칸마다 들어 있습니다.', w: 'open', a: 'shut', t: [['hose', '소방호스', -.02, .34, [.5, 1.15, 1.0]], ['nozzle', '관창', -.16, -.34, [.45, 2.1, .9]], ['tool', '파괴 · 동력 장비', .12, .4, [1.7, 1.2, .95]], ['axe', '도끼 · 지렛대', .1, -.36, [1.9, 2.2, .9]], ['scba', '공기호흡기 용기', .3, -.3, [3.1, 2.1, .9]], ['ext', '소화기', .34, .28, [3.1, 1.3, .9]]], l: ['소방호스|펌프에서 불까지 물을 보냅니다', '관창|호스 끝에서 물줄기를 조절합니다', '공기호흡기 용기|연기 속에서 숨을 쉬게 합니다', '칸의 배치는 차마다 다릅니다'] },
+      { b: '물과 펌프 보기', m: '물탱크의 물을 펌프가 밀어 내면 옆의 방수구로 나갑니다. 소화전의 물은 흡수구로 받습니다.', w: 'act', a: 'water', g: 1, t: [['tank', '물탱크', .1, -.36, [1.4, 2.3, .2]], ['pump', '소방펌프', -.12, .4, [-.48, 1.0, .3]], ['outlet', '방수구', -.34, -.3, [-.6, 1.4, 1.25]], ['inlet', '흡수구', .12, .44, [-.48, 1.0, 1.25]]], l: ['물탱크|싣고 간 물로 먼저 불을 끕니다', '소방펌프|물을 센 힘으로 밀어 냅니다', '방수구|호스를 이어 물을 내보냅니다', '흡수구|바깥의 물을 받습니다'] },
+      { b: '지붕 보기', m: '지붕에는 사다리와, 차에서 바로 물을 쏘는 방수포가 있습니다.', w: 'roof', t: [['ladder', '사다리', .28, -.2, [.8, .1, 0]], ['monitor', '방수포', -.3, -.2, [-.3, .35, 0]], ['rail', '난간', .34, .14, [3.2, 3.08, 1.08]]], l: ['방수포|호스를 펴지 않고 물을 쏠 수 있습니다', '사다리|창문이나 낮은 지붕에 댑니다'] }] }
+  };
+  var ids = (K.q.get('d') || 'heat,fixed,smoke,call,bell,pilot,eol,batt,truck').split(',').filter(function (d) { return DEV[d]; }); if (!ids.length) ids = ['heat'];
+  var N = {}, cur = ids[0], step = Math.max(0, Math.min(DEV[cur].s.length - 1, +K.q.get('p') || 0)), t0 = 0, open = 0, ghost = 0, cam = { yaw: 0, pitch: 0, dist: 0, zoom: 1, lo: -.25, hi: 1.3, c: V(0, 0, 0) }, G = {}, P = {}, box = K.box, M = K.M, soft, sun, sunk, bgA = new T.Color('#1B2233'), bgB = new T.Color('#04050A');
+  function each(names, f) { names.forEach(function (n) { Object.keys(N).forEach(function (k) { if (k === n || k.replace(/\.\d+$/, '') === n || n === 'slat' && /^slat_/.test(k) || n === 'sbar' && /^sbar_/.test(k)) f(N[k]); }); }); }
+  function rnd(i) { var v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }
+  function dots(to, n, c, s, add) { var a = [], i; for (i = 0; i < n; i++) { var p = K.sprite(soft, c, s, add, to); p.k = i / n; p.r = rnd(i * 2 + 1); p.q = rnd(i * 2 + 2); p.visible = false; a.push(p); } return a; }
+  function hide(a) { (a || []).forEach(function (p) { p.visible = false; }); }
+  function build() {
+    soft = K.soft(); sun = K.sun(-3, 6, 6, 3.4, 2.3); var fill = new T.DirectionalLight('#9FC0FF', .7); fill.position.set(5, 1, 3); S.add(fill); var up = new T.DirectionalLight('#FFFFFF', .7); up.position.set(1, -5, 4); S.add(up);
+    ['heat', 'fixed', 'smoke', 'call', 'bell', 'pilot', 'eol', 'batt', 'truck'].forEach(function (k) { if (!N[k]) return; G[k] = N[k]; if (k !== 'eol' && k !== 'batt') S.add(N[k]); });
+    P.air = dots(S, 60, '#8FD3FF', .13, true); P.hot = dots(S, 26, '#FF8A3C', .3, true); P.smk = dots(S, 90, '#C9CDD6', .2, false); P.lit = dots(S, 40, '#FFE9A0', .09, true); P.sig = dots(S, 14, '#FF5A3C', .16, true);
+    /* 불빛 줄기 (연기감지기) */
+    var beam = function (a, b, r, o) { var m = K.pipe(a, b, r, new T.MeshBasicMaterial({ color: '#FFE27A', transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); m.visible = false; return m; };
+    P.beam = [beam([-.35, .36, 0], [.64, .36, .12], .022, .85), beam([-.35, .36, 0], [.64, .36, .12], .055, .25)]; P.scat = [[-.02, .04], [.12, .057], [.27, .075]].map(function (a) { return beam([a[0], .36, a[1]], [.1, .36, -.36], .012, .6); });
+    /* 소리 고리 (경종) */
+    P.wave = [0, 1, 2, 3].map(function () { var m = new T.Mesh(new T.TorusGeometry(1, .012, 8, 80), new T.MeshBasicMaterial({ color: '#FFD23F', transparent: true, depthWrite: false, toneMapped: false })); m.visible = false; S.add(m); return m; });
+    if (N.eol) {   // 회로판
+      var g = G.eol = new T.Group(), wire = M('#5BB8E8', .5), dark = M('#2A3142', .6), wh = M('#ECEAE2', .5); S.add(g); box(6.6, .06, 2.9, M('#39445C', .85), 0, -.42, 0, g);
+      N.eol_rx = box(.9, .7, 1.3, dark, -2.65, -.05, 0, g); P.rx = K.text('수신기', .84, .3, .2, '#FFFFFF', 0, .15, .656, N.eol_rx, 400); P.st = K.text('정상', .84, .3, .2, '#7DE8A0', 0, -.15, .656, N.eol_rx, 400);
+      [-1.3, -.1, 1.1].forEach(function (x, i) { var d = N['eol_d' + (i + 1)] = new T.Group(); d.position.set(x, -.3, -.7); g.add(d); var b = new T.Mesh(new T.CylinderGeometry(.34, .38, .16, 40), wh); b.castShadow = true; d.add(b); var c = new T.Mesh(new T.CylinderGeometry(.18, .26, .16, 40), wh); c.position.y = .14; c.castShadow = true; d.add(c); });
+      var y = -.3, seg = [[-2.2, -1.68], [-.92, -.48], [.28, .72], [1.48, 2.05]]; seg.forEach(function (a, i) { var w = K.pipe([a[0], y, -.7], [a[1], y, -.7], .04, wire, g); if (i === 2) P.cut = w; }); K.pipe([-2.2, y, .7], [2.05, y, .7], .04, wire, g);
+      P.gap = [K.pipe([.28, y, -.7], [.4, y + .06, -.66], .04, wire, g), K.pipe([.6, y + .06, -.76], [.72, y, -.7], .04, wire, g)]; N.eol_gap = new T.Group(); N.eol_gap.position.set(.5, y, -.7); g.add(N.eol_gap);
+      K.pipe([2.05, y, -.7], [2.05, y, -.32], .04, wire, g); K.pipe([2.05, y, .32], [2.05, y, .7], .04, wire, g); N.eol.rotation.y = Math.PI / 2; N.eol.position.set(2.05, y + .02, 0); N.eol.scale.setScalar(.52); g.add(N.eol); P.cur = dots(g, 26, '#FFD23F', .2, true);
+    }
+    if (N.batt) {   // 전원이 바뀌는 그림
+      var h = G.batt = new T.Group(), dk = M('#2A3142', .6), ln = M('#8792A8', .5, .3); S.add(h); N.batt.position.set(0, -1.0, .4); N.batt.scale.setScalar(.8); h.add(N.batt);
+      P.ac = box(1.5, 1.05, .3, dk, -1.75, .95, 0, h); P.acT = K.text('상용전원|들어옴', 1.4, .8, .25, '#7DE8A0', 0, 0, .16, P.ac, 300); P.rc = box(1.5, 1.05, .3, dk, 1.75, .95, 0, h); P.rcT = K.text('수신기|켜짐', 1.4, .8, .25, '#FFFFFF', 0, 0, .16, P.rc, 300);
+      P.ln = new T.Group(); h.add(P.ln); K.pipe([-1, .95, 0], [1, .95, 0], .04, ln, P.ln); K.pipe([-.5, .95, 0], [-.5, -.5, .4], .04, ln, P.ln); K.pipe([.5, .95, 0], [.5, -.5, .4], .04, ln, P.ln); P.pw = dots(h, 16, '#FFD23F', .24, true); P.ch = dots(h, 8, '#7DE8A0', .2, true);
+    }
+    if (N.truck) {
+      var fl = new T.Mesh(new T.PlaneGeometry(60, 60), M('#2A3040', .55, .1)); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; G.truck.add(fl); sun.shadow.camera.left = sun.shadow.camera.bottom = -6; sun.shadow.camera.right = sun.shadow.camera.top = 6; sun.shadow.camera.updateProjectionMatrix();
+      N.art = new T.Group(); G.truck.add(N.art);
+      [1, -1].forEach(function (s) {   // 띠와 글자는 예시 (도색 기준은 확인하지 못함)
+        var chk = K.board(2.4, .26, 220, function (g, w, h) { for (var i = 0; i < 12; i++) for (var j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#F4D321' : '#B3140C'; g.fillRect(i * w / 12, j * h / 2, w / 12 + 1, h / 2 + 1); } }, -2.2, 1.14, s * 1.158, N.art, false); if (s < 0) chk.rotation.y = Math.PI; chk.renderOrder = 1;
+        var t = K.text('119', .9, .34, .3, '#FFFFFF', 2.9, 2.62, s * 1.176, N.art, 300), u = K.text('소방펌프차', 1.5, .26, .21, '#FFFFFF', .85, 2.62, s * 1.176, N.art, 300); if (s < 0) t.rotation.y = u.rotation.y = Math.PI;
+      });
+      N.art.children.forEach(function (b) { b.renderOrder = 1; }); P.wat = dots(G.truck, 40, '#6CC8FF', .22, true); P.bea = [.52, -.52].map(function (z) { var p = K.sprite(soft, '#FF3A2A', 1.6, true, G.truck); p.position.set(-3.1, 2.9, z); return p; }); P.hl = [.82, -.82].map(function (z) { var p = K.sprite(soft, '#FFF3CF', 1.1, true, G.truck); p.position.set(-3.8, 1.0, z); return p; });
+    }
+    Object.keys(N).forEach(function (k) { var b = N[k]; if (b.isMesh && b.material) { b.rough = b.material.color.clone(); } });
+  }
+  function views() { var d = DEV[cur], s = d.s[step], v = d.v, k = s.w || (s.o ? 'open' : s.g && v.act ? 'act' : 'view'); return v[k]; }
+  function choose(id, p, snap) {
+    var same = cur === id; cur = id; step = p; t0 = performance.now(); var d = DEV[cur], s = d.s[step]; cam.held = false; cam.zoom = 1; if (!same) { open = ghost = 0; }
+    document.body.classList.toggle('truck', ids.length < 2); $('ttl').textContent = K.q.get('title') || d.n; $('msg').textContent = s.m; K.items(s.l || []);
+    K.buttons($('btns'), d.s.map(function (x, i) { return [x.b, function () { choose(cur, i); }, i === step ? 'on' : '']; })); K.buttons($('pick'), ids.length > 1 ? ids.map(function (k) { return [DEV[k].n, function () { choose(k, 0); }, k === cur ? 'on' : '']; }) : []);
+    Object.keys(G).forEach(function (k) { G[k].visible = k === cur; }); Object.keys(P).forEach(function (k) { if (Array.isArray(P[k]) && k !== 'gap' && k !== 'bea' && k !== 'hl') hide(P[k]); });
+    K.clearTags(); (s.t || []).forEach(function (t) { var o = N[t[0]] || K.find(N, t[0])[0]; if (!o) { console.warn('없는 부품', t[0]); return; } var at = V(t[4][0], t[4][1], t[4][2]); K.tag(function (v) { v.copy(at); return o.home && o.isMesh ? o.parent.localToWorld(v.add(o.position).sub(o.home)) : o.localToWorld(v); }, t[1], t[2], t[3]); });
+    if (snap || !same) snapCam(); if (K.still || K.calm) { open = s.o || 0; ghost = s.g || 0; }
+  }
+  function fit(v) { var a = K.w / K.h, tan = Math.tan(C.fov * Math.PI / 360), wide = cur === 'truck' ? 4.7 : cur === 'eol' ? 3.5 : cur === 'batt' ? 2.75 : v[2]; if (cur === 'eol' && DEV.eol.s[step].o) wide = .9; if (cur === 'batt' && DEV.batt.s[step].o) wide = 1.4; return Math.max(v[2] / tan, wide / tan / a) * (cur === 'truck' ? (a < 1.3 ? 1 : .92) : 1.06); }
+  function snapCam() { var v = views(); cam.yaw = v[0]; cam.pitch = v[1]; cam.dist = fit(v); cam.c.fromArray(v[3]); }
+  function mv(n, x, y, z) { each([n], function (o) { o.position.set(o.home.x + x, o.home.y + y, o.home.z + z); }); }
+  function smooth(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  function frame(now) {
+    var d = DEV[cur], s = d.s[step], v = views(), t = now / 1000, k = (now - t0) / 1000, ez = K.calm ? 1 : .09, a = s.a || '', q; if (K.still) { k = 3.2; t = 3.2; }
+    open += ((s.o || 0) - open) * ez; ghost += ((s.g ? 1 : 0) - ghost) * ez;
+    if (!cam.held) { cam.yaw += (v[0] - cam.yaw) * ez; cam.pitch += (v[1] - cam.pitch) * ez; } cam.dist += (fit(v) - cam.dist) * ez; cam.c.x += (v[3][0] - cam.c.x) * ez; cam.c.y += (v[3][1] - cam.c.y) * ez; cam.c.z += (v[3][2] - cam.c.z) * ez;
+    var r = cam.dist * cam.zoom; C.position.set(cam.c.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * r, cam.c.y + Math.sin(cam.pitch) * r, cam.c.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * r); if (cur === 'truck' && C.position.y < .25) C.position.y = .25; C.lookAt(cam.c);
+    if (d.x) Object.keys(d.x).forEach(function (n) { mv(n, d.x[n][0] * open, d.x[n][1] * open, d.x[n][2] * open); });
+    var op = 1 - ghost * (cur === 'truck' ? .9 : .84); if (d.gho !== op) { d.gho = op; each(d.ghost || [], function (o) { o.traverse(function (m) { if (!m.material) return; if (m.material.map) { m.visible = op > .6; return; } var tr = op < .99; if (m.material.transparent !== tr) { m.material.transparent = tr; m.material.depthWrite = !tr; m.material.needsUpdate = true; } m.material.opacity = op; m.castShadow = !tr; }); }); }
+    var dark = a === 'dark' ? 1 : 0; S.background.copy(bgA).lerp(bgB, dark); S.environmentIntensity = dark ? .05 : .5; sun.intensity = dark ? .12 : 2.3;
+    var hx = Math.sin(cam.yaw), hz = Math.cos(cam.yaw), rgt = V(hz, 0, -hx);
+    if (cur === 'heat') {
+      var fast = a === 'fast', go = fast ? smooth(.8, 1.8, k) : 0, kk = 1 + go * 1.35; each(['heat_dia'], function (o) { o.scale.y = kk; o.position.y = o.home.y - .12 * open - (.4 * (kk - 1)); }); if (go) mv('heat_cmov', 0, .061 * go, 0); K.glow(N.heat_led, go > .98, '#FF2418');
+      P.air.forEach(function (p, i) { p.visible = !!s.g && (fast ? true : i < 34); if (!p.visible) return; var an = p.r * 6.283, rr = Math.sqrt(p.q) * .52, sp = fast ? 2.4 : .5; if (!fast && i % 3 === 0) { var u = (p.k * 3 + t * .22) % 1, m = Math.min(1, u / .6), up = Math.max(0, (u - .6) / .4); p.position.set(.45 + .24 * m, .24 + .22 * m + up * .5, .06 * (1 - m)); p.material.opacity = up ? 1 - up : .9; p.scale.setScalar(.1); return; } p.position.set(Math.cos(an) * rr + Math.sin(t * sp + i) * .04, .06 + p.k * (.26 + go * .06) + Math.sin(t * sp * 1.3 + i * 2) * .02, Math.sin(an) * rr); p.material.opacity = fast ? .5 + go * .5 : .6; p.scale.setScalar(fast ? .12 + go * .07 : .11); });
+      heatUp(!!s.g, fast ? 1 : .35, t);
+    } else if (cur === 'fixed') {
+      var hot = a === 'hot', w = hot ? smooth(1.3, 1.6, k) : 0; N.fixed_bi.scale.y = w * 2 - 1 || -.001; if (Math.abs(N.fixed_bi.scale.y) < .02) N.fixed_bi.scale.y = .02; N.fixed_bi.position.y = N.fixed_bi.home.y - .16 * open + w * .0; if (w) { mv('fixed_pin', 0, .06 * w, 0); mv('fixed_cmov', 0, .061 * w, 0); } K.glow(N.fixed_led, w > .98, '#FF2418');
+      each(['fixed_plate'], function (o) { o.material.emissive.set('#FF5A1C'); o.material.emissiveIntensity = hot ? smooth(.2, 1.4, k) * .75 : a === 'cool' ? .12 : 0; }); heatUp(!!s.g, hot ? 1 : .4, t);
+    } else if (cur === 'smoke') {
+      var sm = a === 'smoke' ? smooth(.4, 2, k) : 0, lt = a === 'smoke' ? smooth(1.6, 2.4, k) : 0; P.beam.forEach(function (b) { b.visible = !!s.g; }); P.scat.forEach(function (b, i) { b.visible = lt > .05; b.material.opacity = lt * (.4 + (K.calm ? .2 : Math.sin(t * 7 + i * 2) * .2)); });
+      K.glow(N.smoke_emled, !!s.g, '#FFE27A'); K.glow(N.smoke_reled, lt > .5, '#FFB03A', '#5E7FB8'); K.glow(N.smoke_led, lt > .95, '#FF2418');
+      P.smk.forEach(function (p, i) { p.visible = sm > .02; if (!p.visible) return; var an = p.r * 6.283, u = (p.k + t * .07) % 1, rr = 1.35 - u * 1.35 * (.75 + p.q * .25); p.position.set(Math.cos(an + u) * rr, .34 + (p.q - .5) * .2 * Math.min(1, rr), Math.sin(an + u) * rr); p.material.opacity = sm * .5 * Math.min(1, u * 5) * Math.min(1, (1 - u) * 4); p.scale.setScalar(.2 + u * .16); });
+      P.lit.forEach(function (p, i) { p.visible = lt > .05; if (!p.visible) return; var f = p.r, wob = Math.sin(t * 3 + i * 3) * .05; p.position.set(-.35 + .97 * f, .36 + (p.q - .5) * .1, .12 * f + wob * .4); p.material.opacity = lt * (.4 + .6 * Math.abs(Math.sin(t * 5 + i))); });
+    } else if (cur === 'call') {
+      var pr = a === 'press' ? smooth(.4, .8, k) : a === 'release' ? 1 - smooth(.6, 1.1, k) : 0; N.call_btn.position.z = N.call_btn.home.z + 1.4 * open - pr * .14; each(['call_spring'], function (o) { o.scale.z = 1 - pr * .38; o.position.z = o.home.z + .3 * open + pr * .06; });
+      P.sig.forEach(function (p) { p.visible = pr > .9; if (!p.visible) return; var u = (p.k + t * .5) % 1; p.position.set(-.14 - u * 1.9, u * .0, .12 - u * .25); p.material.opacity = Math.min(1, (1 - u) * 3); });
+    } else if (cur === 'bell') {
+      var ri = a === 'ring', hit = ri ? (K.calm ? 1 : Math.max(0, Math.sin(t * 34))) : 0; N.bell_hit.rotation.z = -hit * .16; N.bell_gong.position.x = N.bell_gong.home.x + (ri && !K.calm ? Math.sin(t * 120) * .006 : 0);
+      P.wave.forEach(function (w, i) { w.visible = ri; var u = K.calm ? (i + .5) / 4 : (i / 4 + t * .7) % 1; w.position.z = .3 + u * .5; w.scale.setScalar(.95 + u * .9); w.material.opacity = (1 - u) * .8; });
+    } else if (cur === 'pilot') {
+      var on = true; each(['pilot_led'], function (o) { K.glow(o, true, '#FF6A4A'); }); if (!N.pilot_lens.set) { N.pilot_lens.set = 1; var m = N.pilot_lens.material; m.color.set('#E0241A'); m.transparent = true; m.opacity = .72; m.emissive.set('#FF1A0A'); m.depthWrite = false; N.pilot_lens.castShadow = false; P.pl = K.sprite(soft, '#FF2A18', 3.4, true, N.pilot); } N.pilot_lens.material.emissiveIntensity = .85 * (1 - open * .75); P.pl.position.set(0, 0, .5 + open * .3); P.pl.material.opacity = dark ? .95 : .34 * (1 - open * .6);
+    } else if (cur === 'eol') {
+      var cut = a === 'cut'; P.cut.visible = !cut; P.gap.forEach(function (p) { p.visible = cut; }); if (P.was !== cut + '' + step) { P.was = cut + '' + step; P.st.draw(cut ? '단선' : step > 1 ? '정상' : '감시 중', cut ? '#FF8A7A' : '#7DE8A0'); }
+      var path = [[-2.2, -.7], [2.05, -.7], [2.05, .7], [-2.2, .7]], len = [4.25, 1.4, 4.25], L = 9.9; P.cur.forEach(function (p) { p.visible = true; var u = ((p.k + (K.calm ? 0 : t * .1)) % 1) * L, i = 0; if (cut && u > 2.55) { p.visible = false; return; } while (u > len[i]) { u -= len[i]; i++; } var f = u / len[i], A = path[i], B = path[i + 1]; p.position.set(A[0] + (B[0] - A[0]) * f, -.22, A[1] + (B[1] - A[1]) * f); p.material.opacity = cut ? .5 : 1; });
+    } else if (cur === 'batt') {
+      var dc = a === 'dc' && k > .8, ob = !!s.o; [P.ac, P.rc, P.ln].forEach(function (o) { o.visible = !ob; }); if (P.wasB !== dc) { P.wasB = dc; P.acT.draw(dc ? '상용전원|끊어짐' : '상용전원|들어옴', dc ? '#FF8A7A' : '#7DE8A0'); }
+      P.pw.forEach(function (p) { p.visible = !!a; var u = (p.k + t * .3) % 1; if (dc) { if (u < .6) p.position.set(.5, -.5 + 1.45 * u / .6, .4 - .4 * u / .6); else p.position.set(.5 + .5 * (u - .6) / .4, .95, .06); } else p.position.set(-1 + 2 * u, .95, .06); }); P.ch.forEach(function (p) { p.visible = a === 'ac' || a === 'dc' && !dc; var u = (p.k + t * .25) % 1; p.position.set(-.5, .95 - 1.45 * u, .05 + .4 * u); });
+    } else if (cur === 'truck') {
+      var li = a === 'lights', bl = K.calm ? 1 : Math.floor(t * 5) % 2; K.glow(N.bar_l, li && (K.calm || bl), '#FF2A1C', '#B32418'); K.glow(N.bar_r, li && (K.calm || !bl), '#FF2A1C', '#B32418'); each(['head', 'fog'], function (o) { K.glow(o, li, '#FFF3CF', '#C9D2DC'); }); each(['tail'], function (o) { K.glow(o, li, '#FF2A1C', '#8E1C14'); }); each(['rbar'], function (o) { K.glow(o, li && (K.calm || bl), '#FF2A1C', '#B32418'); });
+      P.bea[0].material.opacity = li && (K.calm || bl) ? .8 : 0; P.bea[1].material.opacity = li && (K.calm || !bl) ? .8 : 0; P.hl.forEach(function (p) { p.material.opacity = li ? .7 : 0; });
+      q = a === 'shut' ? 1 : 0; ['l', 'r'].forEach(function (z) { [0, 1, 2].forEach(function (i) { var o = N['sh_' + i + z], w = K.calm ? q : q ? smooth(.2 + i * .35, 1.3 + i * .35, k) : 0; o.up = q ? w : (o.up || 0) * (K.calm ? 0 : .88); o.scale.y = 1 - o.up * .95; }); });
+      P.wat.forEach(function (p, i) { p.visible = a === 'water'; if (!p.visible) return; var u = (p.k + t * .28) % 1, side = i % 2 ? 1 : -1; if (u < .4) { u /= .4; p.position.set(.4 - .8 * u, 1.55 - .45 * u, 0); } else if (u < .7) { u = (u - .4) / .3; p.position.set(-.48 - .12 * u, 1.1 + .3 * u, side * u * 1.2); } else { u = (u - .7) / .3; p.position.set(-.6, 1.4 - u * u * .5, side * (1.2 + u * 1.3)); p.material.opacity = 1 - u; return; } p.material.opacity = 1; });
+    }
+    K.R.render(S, C); K.drawTags();
+  }
+  function heatUp(on, f, t) { P.hot.forEach(function (p) { p.visible = on; if (!on) return; var u = (p.k + t * (.2 + f * .5)) % 1; p.position.set((p.r - .5) * 1.5, -1.05 + u * .85, (p.q - .5) * 1.2); p.material.opacity = f * Math.min(1, u * 4) * (1 - u); p.scale.setScalar(.22 + f * .16); }); }
+  /* 리모컨: 장비마다 단계를 차례로 */
+  function go(n) { var i = ids.indexOf(cur), s = step + n; if (s < 0) { if (!i) return false; choose(ids[i - 1], DEV[ids[i - 1]].s.length - 1); return true; } if (s >= DEV[cur].s.length) { if (i + 1 >= ids.length) return false; choose(ids[i + 1], 0); return true; } choose(cur, s); return true; }
+  function left() { var i = ids.indexOf(cur), n = DEV[cur].s.length - 1 - step; for (i++; i < ids.length; i++) n += DEV[ids[i]].s.length; return n; }
+  $('ttl').textContent = DEV[cur].n; K.fail('모형을 불러오는 중입니다.');
+  Promise.all([ids.some(function (d) { return d !== 'truck'; }) ? K.load('devices.glb') : {}, ids.indexOf('truck') >= 0 ? K.load('pumper.glb') : {}]).then(function (a) {
+    Object.assign(N, a[0], a[1]); K.size(); build(); choose(cur, step, true); K.orbit(cam, null, function () { go(-1); });
+    window.__dv = { ids: ids, at: function () { return [cur, step]; }, go: go, left: left, choose: choose, tags: function () { return K.tags; } }; K.start(frame);
+  }).catch(function (e) { console.warn(e); K.fail('모형을 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); });
+  window.fxLeft = function () { return K.key && window.__dv ? left() : 0; }; window.fxStep = function (d) { return K.key && window.__dv ? go(d > 0 ? 1 : -1) : false; };
+})();
+</script>
+</body>
+</html>
