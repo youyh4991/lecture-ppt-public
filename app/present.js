@@ -739,6 +739,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       case 'Escape':
         if (cur10) { ev.preventDefault(); curtain(); break; } // 가림막이 내려와 있으면 발표를 끝내지 않고 가림막만 걷음
         if (st.zoom > 1) { ev.preventDefault(); zoomStage(-9); break; }  // 확대해 둔 때는 원래 크기로
+        if (!cdEl.hidden) { ev.preventDefault(); cdStop(); hud('타이머를 껐습니다'); break; } // 토의 타이머가 떠 있으면 발표를 끝내지 않고 타이머만 끔
         if (st.pen) { togglePen(); break; } if (st.laser) { toggleLaser(); break; }
         if (st.ended) { exitShow(); break; }
         if (fsEl()) { /* 브라우저가 전체화면을 해제함 */ hud('한 번 더 Esc: 발표 종료'); break; }

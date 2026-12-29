@@ -1145,6 +1145,8 @@ body.dragover .drop-veil { display: flex; }
 .pmenu .btn:hover { background: rgba(255,255,255,.12); border-color: transparent; }
 .pmenu .btn.icon { width: 32px; min-width: 32px; }
 .phud { background: rgba(23,24,27,.86); border: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.08); backdrop-filter: blur(14px); border-radius: 10px; font-size: var(--fs-sm); }
+@media (min-width: 821px) { body.pf-dock-moved .phud { top: 120px; } }
+@media (min-width: 821px) and (max-width: 1700px) { .phud { top: 68px; } } /* 오른쪽 위 메뉴에 가리지 않게 그 아래로 */
 .pgoto { background: rgba(23,24,27,.9); border: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.08); backdrop-filter: blur(14px); font-weight: 600; }
 .poverview { background: rgba(10,11,12,.94); backdrop-filter: blur(10px); }
 .poverview .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 18px; }
