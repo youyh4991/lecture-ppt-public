@@ -8,6 +8,8 @@ const FireNow = (() => {
   const $ = (id) => document.getElementById(id), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = (u) => /^https:\/\/www\.(nfa\.go\.kr|incheon\.go\.kr|newsis\.com|khan\.co\.kr)\//.test(u || '') ? esc(u) : '';   /* 정해 둔 곳의 주소만 엶 */
   const day = (s) => { const m = /^\d{4}-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${+m[1]}월 ${+m[2]}일` : ''; }, clock = (s) => (/[T ](\d\d:\d\d)/.exec(s || '') || [])[1] || '';
+  /* 받은 때: 오늘이면 시각만, 어제면 「어제」, 더 앞이면 날짜를 붙임 (한국 시각. 어제 저녁 숫자가 오늘 것처럼 보이지 않게) */
+  const kst = (t) => new Date(t + 9 * 36e5).toISOString().slice(0, 10), when = (s) => { const d = kst(Date.parse(s)); return (d === kst(Date.now()) ? '' : d === kst(Date.now() - 864e5) ? '어제 ' : day(s) + ' ') + clock(s); };
   const cnt = (v) => Number.isFinite(v) ? v.toLocaleString('ko-KR') : '-';
   let D = null, at = { calls: 0, press: 0 }, hold = { calls: 0, press: 0 }, timer = 0, open = null;
 
@@ -23,7 +25,8 @@ const FireNow = (() => {
     const L = (await Promise.allSettled([get(API, { Accept: 'application/vnd.github.raw+json' }), get(RAW + '?' + Date.now())])).map(r => r.value).filter(d => d && d.at).sort((x, y) => Date.parse(y.at) - Date.parse(x.at)), d = L[0];
     if (d && (!D || Date.parse(d.at) >= Date.parse(D.at))) { D = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { } show(); }
     const now = JSON.stringify([D && D.incheon, D && D.nation].map(x => x && [x.date, x.fire, x.rescue, x.ems]));
-    $('fAt').textContent = !d ? '· 지금은 받지 못했습니다' : `· ${clock(D.at)} 받음 · ${now !== was ? '새 숫자로 바꿨습니다' : '새로 올라온 숫자가 없습니다'}`; b.disabled = false; b.textContent = '새로고침';
+    const say = $('fAt'), msg = document.createElement('span'); msg.className = 'nb';   /* 알림말은 통째로 다음 줄로 넘어가게 */
+    msg.textContent = !d ? '지금은 받지 못했습니다' : now !== was ? '새 숫자로 바꿨습니다' : '새로 올라온 숫자가 없습니다'; say.textContent = d ? `· ${when(D.at)} 받음 · ` : '· '; say.append(msg); b.disabled = false; b.textContent = '새로고침';
   }
   const old = (d) => !d || !d.at || Date.now() - Date.parse(d.at) > 36 * 36e5;
   /* 큰 사고 소식은 이틀이 지나면 보여 주지 않음 */
@@ -34,7 +37,7 @@ const FireNow = (() => {
     const ok = D && (D.incheon || D.nation);
     $('fNum').innerHTML = ok ? `<table><thead><tr><th scope="col"><span class="vh">지역</span></th><th scope="col"><i class="c1"></i>화재</th><th scope="col"><i class="c2"></i>구조</th><th scope="col"><i class="c3"></i>구급</th></tr></thead><tbody>${row('인천', D.incheon)}${row('전국', D.nation)}</tbody></table>`
       : `<p class="wx-msg">현황을 받지 못했습니다. <a href="${LINK.인천}" target="_blank" rel="noopener">인천소방본부</a>와 <a href="${LINK.전국}" target="_blank" rel="noopener">소방청</a> 누리집에서 볼 수 있습니다.</p>`;
-    $('fAt').textContent = ok ? (old(D) ? `· ${day(D.at)}에 받은 지난 자료` : `· ${clock(D.at)} 받음`) : '';
+    $('fAt').textContent = ok ? (old(D) ? `· ${day(D.at)}에 받은 지난 자료` : `· ${when(D.at)} 받음`) : '';
     line(); clearInterval(timer); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { if (document.hidden || open) return; ['calls', 'press'].forEach(k => { const b = $(BOX[k]).parentNode; if (Date.now() < hold[k] || b.querySelector(':focus-visible') || (matchMedia('(hover: hover)').matches && b.matches(':hover'))) return; at[k]++; line(k, 1); }); }, 7000);
     if (open) fill();
   }
