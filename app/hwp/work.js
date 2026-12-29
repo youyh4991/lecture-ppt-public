@@ -526,6 +526,7 @@
       ['서식으로 새 문서 (보고서 · 계획서 · 공문 · 보도자료 …)', 'filePlus', '', templateDialog, 'template 템플릿 양식 서식', true],
       ['문서 점검 — 공문서 표기 · 쉬운 말 · 띄어쓰기', 'check', 'F8', openCheck, '맞춤법 검사 점검 교정', false, true],
       ['실적 기록장 — 성과 적기 · 자기기술서 만들기', 'star', '', () => winsDialog(), '승진 평정 실적 성과', true],
+      ['신구대조표 만들기 (두 문서 견주기)', 'table', '', () => window.open('diff.html'), '비교 개정안 현행 바뀐 곳'], ['이름표 · 등록부 · 수료증 만들기 (명단으로)', 'user', '', () => window.open('roster.html'), '명패 명찰 서명부 상장'],
       ['다음 채울 칸 〔 〕', 'arrowRight', 'Alt+.', () => nextSlot(false), '빈칸 누름틀', true, true],
       ['개조식 단계 내리기 (□ → ○ → - → ·)', 'indentR', 'Alt+Shift+→', () => shiftLevel(1), '수준 개요', true, true],
       ['개조식 단계 올리기', 'indentL', 'Alt+Shift+←', () => shiftLevel(-1), '수준 개요', true, true],
@@ -579,6 +580,7 @@
     const items = (GUEST ? [] : [{ icon: 'filePlus', label: '서식으로 새 문서', run: templateDialog }])
       .concat([{ icon: 'check', label: '문서 점검', kbd: 'F8', run: openCheck }])
       .concat(GUEST ? [] : [{ icon: 'arrowRight', label: '다음 채울 칸 〔 〕', kbd: 'Alt+.', run: () => nextSlot(false) }, null, { icon: 'star', label: '실적 기록장', run: () => winsDialog() }])
+      .concat([{ icon: 'table', label: '신구대조표 만들기', run: () => window.open('diff.html') }, { icon: 'user', label: '이름표 · 등록부 · 수료증', run: () => window.open('roster.html') }])
       .concat([null, { icon: 'search', label: '명령 찾기', kbd: 'Ctrl+K', run: palette }]);
     U.popMenu(btn, items, { alignRight: true, keyboard });
   }

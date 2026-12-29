@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- 명단은 개인정보라 이 화면은 어디로도 보내지 못하게 못 박아 둔다: connect-src 'none'. 다른 주소의 글꼴 · 스크립트도 쓰지 않는다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>명단으로 만들기 · RyuPT</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23fdeee4'/><text x='50' y='70' font-size='52' text-anchor='middle'>📇</text></svg>">
+<link rel="stylesheet" href="app/fonts/pretendard-local.css">
+<script>try{var t=localStorage.getItem('ws:theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="app/ui.css">
+<style id="paper">@page { size: A4 portrait; margin: 0; }</style>
+<style>
+  body { margin: 0; background: #F6F4EE; color: #121826; font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", sans-serif; --line: #DDE2E9; --card: #fff; --mut: #566070; --bad: #B3260E; }
+  :root[data-theme=dark] body { background: #0B0E16; color: #F3F5FA; --line: #2A3245; --card: #151A26; --mut: #A6B0C4; --bad: #FFB4A3; }
+  [hidden] { display: none !important; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #121826; color: #fff; }
+  .bar b { flex: 1; font-size: 16px; }
+  button, .btn { font: inherit; font-size: 15px; font-weight: 700; padding: 10px 15px; min-height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  .bar .btn { background: #fff; color: #121826; border: 0; }
+  button.main { background: #C4321A; border-color: #C4321A; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #3B7BFF; outline-offset: 2px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 16px 14px 80px; }
+  .lead { margin: 0 0 14px; font-size: 16px; line-height: 1.6; color: var(--mut); word-break: keep-all; } .lead b { color: inherit; }
+  .two { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; margin: 0 0 14px; }
+  h2 { margin: 0 0 10px; font-size: 18px; }
+  textarea, input[type=text], select { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; line-height: 1.6; padding: 10px 12px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: inherit; }
+  textarea { resize: vertical; display: block; } #src { min-height: 190px; white-space: pre; overflow: auto; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .small { font-size: 14px; line-height: 1.6; color: var(--mut); margin: 8px 0 0; word-break: keep-all; }
+  .bad { color: var(--bad); font-weight: 700; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin-top: 10px; }
+  .fld { display: block; margin-top: 10px; font-size: 15px; font-weight: 700; } .cols .fld { margin: 0; } .fld > :last-child { margin-top: 4px; font-weight: 400; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kinds button { justify-content: center; } .kinds button[aria-pressed=true] { background: #1B2A4A; border-color: #1B2A4A; color: #fff; }
+  :root[data-theme=dark] .kinds button[aria-pressed=true] { background: #F3F5FA; color: #121826; }
+  .drop.over { border-color: #C4321A; box-shadow: 0 0 0 3px rgba(196, 50, 26, .25); }
+  .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; } .head h2 { margin: 0; flex: 1; min-width: 120px; }
+  /* 종이: 길이는 모두 mm. 화면에서는 zoom 으로 줄여 보이고 인쇄할 때는 제 크기 */
+  .pg { position: relative; background: #fff; color: #101828; margin: 0 auto 14px; overflow: hidden; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); zoom: var(--z, .5); -webkit-print-color-adjust: exact; print-color-adjust: exact; word-break: keep-all; box-sizing: border-box; }
+  .pg.v { width: 210mm; height: 296.8mm; } .pg.h { width: 297mm; height: 209.8mm; } .pg * { box-sizing: border-box; } .pg.more { display: none; }
+  .face { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.12; white-space: nowrap; } .face.up { transform: rotate(180deg); }
+  .face .o { text-align: center; font-weight: 600; color: #3B4454; } .face .n { font-weight: 800; display: flex; align-items: baseline; gap: .35em; } .face .n small { font-weight: 700; } .face.memo { color: #98A0AE; font-size: 3.6mm; font-weight: 500; }
+  .fold { position: absolute; left: 0; right: 0; border-top: .25mm dashed #B8BEC9; } .cut { position: absolute; left: 0; right: 0; border-top: .3mm solid #8A93A3; }
+  .tags { position: absolute; display: grid; } .tag { border: .2mm dashed #B8BEC9; display: flex; flex-direction: column; text-align: center; overflow: hidden; }
+  .tag .t { background: #1B2A4A; color: #fff; font-weight: 700; padding: 0 3mm; display: flex; align-items: center; justify-content: center; line-height: 1.2; } .tag .face { position: static; flex: 1; min-height: 0; }
+  .cert { position: absolute; inset: 14mm; border: 1.1mm solid #1B2A4A; padding: 1.6mm; } .cert > div { height: 100%; border: .3mm solid #1B2A4A; padding: 16mm 17mm 14mm; display: flex; flex-direction: column; }
+  .cert .no { font-size: 4.4mm; min-height: 6mm; } .cert h3 { margin: 15mm 0 17mm; text-align: center; font-size: 17mm; line-height: 1.1; letter-spacing: .5em; text-indent: .5em; font-weight: 800; color: #1B2A4A; white-space: nowrap; }
+  .cert dl { margin: 0 0 0 auto; width: 100mm; display: grid; grid-template-columns: 27mm 1fr; row-gap: 3.4mm; font-size: 5.6mm; line-height: 1.4; } .cert dt { font-weight: 600; color: #3B4454; } .cert dd { margin: 0; font-weight: 700; }
+  .cert p { margin: 20mm 0 0; font-size: 7mm; line-height: 1.95; white-space: pre-wrap; } .cert .d { margin-top: auto; text-align: center; font-size: 6.4mm; } .cert .by { margin: 13mm 0 6mm; text-align: center; font-size: 10.5mm; font-weight: 800; white-space: nowrap; }
+  .todo { background: #FFF0B8; color: #6B4E00; }
+  .reg { position: absolute; inset: 15mm 14mm 12mm; display: flex; flex-direction: column; } .reg h3 { margin: 0 0 4mm; text-align: center; font-size: 8mm; line-height: 1.25; font-weight: 800; } .reg .i { white-space: pre-wrap; font-size: 4.2mm; line-height: 1.6; margin: 0 0 3mm; }
+  .reg table { width: 100%; border-collapse: collapse; font-size: 4.2mm; line-height: 1.25; table-layout: fixed; } .reg th, .reg td { border: .25mm solid #3B4454; text-align: center; padding: 0 1.5mm; overflow: hidden; overflow-wrap: anywhere; } .reg th { background: #EEF0F4; font-weight: 700; } .reg .p { margin-top: auto; text-align: center; font-size: 3.6mm; color: #566070; }
+  @media print { :root, body { background: #fff !important; } .bar, .lead, .set, .head, .note { display: none !important; } .wrap, .two, section { display: block; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; } .pg, .pg.more { display: block; zoom: 1; margin: 0; box-shadow: none; break-after: page; break-inside: avoid; } .pg:last-child { break-after: auto; } .todo { background: none; color: inherit; } }
+</style>
+</head>
+<body>
+<div class="bar"><a class="btn" href="index.html">← 처음</a><b>📇 명단으로 만들기</b></div>
+<div class="wrap">
+  <p class="lead">엑셀 명단을 한 번 붙여 넣으면 책상 이름표, 목걸이 이름표, 등록부, 수료증을 사람 수만큼 만듭니다. 명단은 <b>이 기기 밖으로 나가지 않고</b>, 화면을 닫으면 사라집니다.</p>
+  <div class="two">
+    <div class="set">
+      <section class="drop" id="drop"><h2>1. 명단 넣기</h2>
+        <textarea id="src" placeholder="엑셀에서 소속 · 계급 · 이름 칸을 끌어 복사한 뒤 여기에 붙여 넣으세요." aria-label="명단" spellcheck="false"></textarea>
+        <div class="row"><button id="pick" type="button">파일 열기</button><button id="demo" type="button">예시 넣기</button><button id="clear" type="button">모두 지우기</button><input id="file" type="file" accept=".xlsx,.csv,.tsv,.txt,.hwpx,.docx" hidden></div>
+        <div class="cols" id="cols"></div>
+        <p class="small" id="info" role="status" aria-live="polite"></p>
+      </section>
+      <section><h2>2. 만들 것 고르기</h2>
+        <div class="kinds" id="kinds"></div>
+        <div id="opts"></div>
+      </section>
+    </div>
+    <section><div class="head"><h2>3. 보고 인쇄하기</h2><button class="main" id="print" type="button" disabled>인쇄</button></div>
+      <p class="small note" id="tip" style="margin:0 0 12px"></p>
+      <div id="out"></div>
+      <p class="small note" id="rest"></p>
+    </section>
+  </div>
+</div>
+<script src="app/hwp/zip.js"></script>
+<script src="app/file-text.js"></script>
+<script src="app/roster-core.js"></script>
+<script src="app/roster.js"></script>
+</body>
+</html>
