@@ -84,13 +84,19 @@ const GateFind = (() => {
 
   /* ---------- 인터넷 ---------- */
   const WEB = [['구글', '전체 검색', 'https://www.google.com/search?q='], ['네이버', '전체 검색', 'https://search.naver.com/search.naver?query='], ['네이버 뉴스', '최신 기사부터', 'https://search.naver.com/search.naver?where=news&sort=1&query='], ['구글 이미지', '사진과 그림', 'https://www.google.com/search?udm=2&q='], ['유튜브', '영상', 'https://www.youtube.com/results?search_query='], ['119 소방영상', '소방 기관의 교육 · 홍보 영상', 'https://119firevideo.net/search?q='], ['소방법령정보', '법령과 화재안전기준 조문', 'https://fire-law-static.pages.dev/?q='], ['소방청 자료', '구글에서 소방청 누리집만', 'https://www.google.com/search?q=' + enc('site:nfa.go.kr ')], ['중앙소방학교 자료', '구글에서 소방학교 누리집만', 'https://www.google.com/search?q=' + enc('site:nfsa.go.kr ')], ['정부 기관 자료', '구글에서 go.kr 누리집만', 'https://www.google.com/search?q=' + enc('site:go.kr ')], ['네이버 학술정보', '논문과 연구', 'https://academic.naver.com/search.naver?query=']];
+  /* 검색어를 넘겨받지 않는 업무 누리집. 첫 화면만 연다 */
+  const SITES = [['국가위험물정보', '소방청 · 위험물의 성질과 대응', 'https://hazmat.nfa.go.kr/'], ['물질안전보건자료', '안전보건공단 · 화학물질 MSDS', 'https://msds.kosha.or.kr/'], ['국가화재정보시스템', '소방청 · 화재통계', 'https://www.nfds.go.kr/'], ['중앙소방학교', '소방전술 · 화재조사 교재', 'https://www.nfa.go.kr/nfsa/'], ['국립소방연구원', '연구보고서와 실험 자료', 'https://www.nfire.go.kr/'], ['응급의료포털', '병의원 · 약국 · 자동심장충격기 찾기', 'https://www.e-gen.or.kr/']];
+  const card = (w, u) => `<a href="${u}" target="_blank" rel="noopener noreferrer"><b>${w[0]}</b><span>${w[1]}</span></a>`;
+  const sites = () => `<h3>업무 누리집 바로가기<small>넣은 말은 전해지지 않고 첫 화면이 열립니다</small></h3><div class="gf-web">${SITES.map(w => card(w, w[2])).join('')}</div>`;
   function web(body) {
-    body.innerHTML = `<h3>「${esc(q)}」 찾을 곳을 고르십시오</h3><div class="gf-web">${WEB.map(w => `<a href="${w[2] + enc(q)}" target="_blank" rel="noopener noreferrer"><b>${w[0]}</b><span>${w[1]}</span></a>`).join('')}</div><p class="fd-src">누르면 검색 결과가 새 창으로 열립니다. 넣은 말은 고른 곳으로만 전해집니다. 강의에 쓸 때는 정부 기관이나 언론사처럼 출처가 분명한 자료인지 확인해 주십시오.</p>`;
+    if (!q) { body.innerHTML = '<p class="fd-none">위에 찾을 말을 넣으면 검색할 곳을 고를 수 있습니다.</p>' + sites(); return; }
+    body.innerHTML = `<h3>「${esc(q)}」 찾을 곳을 고르십시오</h3><div class="gf-web">${WEB.map(w => card(w, w[2] + enc(q))).join('')}</div>${sites()}<p class="fd-src">누르면 새 창으로 열립니다. 넣은 말은 고른 곳으로만 전해집니다. 강의에 쓸 때는 정부 기관이나 언론사처럼 출처가 분명한 자료인지 확인해 주십시오.</p>`;
   }
 
   function go() {
     const id = ++run, body = box.querySelector('.fd-body'); box.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === tab))); body.scrollTop = 0;
-    if (!q) { body.innerHTML = `<p class="fd-none">${tab === 'law' ? '예: 소방훈련 횟수, 소방기본법 16조, 출동 방해 벌금' : tab === 'web' ? '찾을 말을 넣어 주십시오.' : '예: 심폐소생술, 타이머, 스프링클러'}</p>`; return; }
+    if (!q && tab === 'web') return web(body);
+    if (!q) { body.innerHTML = `<p class="fd-none">${tab === 'law' ? '예: 소방훈련 횟수, 소방기본법 16조, 출동 방해 벌금' : '예: 심폐소생술, 타이머, 스프링클러'}</p>`; return; }
     ({ ryu, law, web })[tab](body, id);
   }
   function open(word, t, src) {

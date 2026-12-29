@@ -373,7 +373,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* ---------- 발표 점검: 슬라이드 품질 + 발표 시간 ----------
      근거: 글자 크기(뒷자리 가독성) · 대비(WCAG 4.5:1 / 큰 글자 3:1) · 글 양(Mayer 간결성 · 한 장 한 메시지)
      자동으로 고치지 않고, 어디를 보면 되는지만 알려 줌. 숨긴 슬라이드(부록)는 빼고 점검 */
-  const QC = { MIN_PX: 24, MAX_CHARS: 150 };
+  const QC = { MIN_PX: 24, MAX_CHARS: 150, PLAIN_RUN: 5 };
   function parseColor(c) {
     c = String(c || '').trim().toLowerCase(); let m;
     if ((m = c.match(/^#([0-9a-f]{3,8})$/))) {
@@ -403,6 +403,48 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     return list.length ? list : null;
   }
   function slideBgColors(s, th) { const b = s.bg || {}; if (b.image) return null; return bgColors(b.gradient || b.color || th.bgGradient || th.bg, th); }
+  /* 차트: 글자 크기 · 값 칸 · 색 · 범례. 값이 틀리게 그려지는 것만 warn, 보기 불편한 것은 info */
+  let _mCv = null;
+  const textW = (t, px) => { if (!_mCv) _mCv = document.createElement('canvas').getContext('2d'); _mCv.font = `${px}px "Pretendard Variable", Pretendard, sans-serif`; return _mCv.measureText(String(t)).width; };
+  function colorGap(a, b) { // 눈에 보이는 색 차이 (CIE Lab 거리)
+    const lab = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, r = f(c.r), g = f(c.g), b2 = f(c.b), h = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+      const x = h((0.4124 * r + 0.3576 * g + 0.1805 * b2) / 0.9505), y = h(0.2126 * r + 0.7152 * g + 0.0722 * b2), z = h((0.0193 * r + 0.1192 * g + 0.9505 * b2) / 1.089); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+    const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  }
+  function auditChart(e, th) {
+    const out = [], add = (lv, k, msg) => out.push({ lv, k, msg }), fs = resolveTextStyle(e, th).fontSize, kind = e.kind || 'bar', round = kind === 'pie' || kind === 'donut';
+    const { labels, series } = parseChartData(e.data); if (!labels.length || !series.length) { add('warn', 'chart', '차트에 값이 없음 — 데이터 칸을 채워 주세요'); return out; }
+    if (fs < QC.MIN_PX) add('warn', 'small', `차트 글자가 작음 ${Math.round(fs)}px — 뒷자리에서도 읽히게 ${QC.MIN_PX}px 이상`);
+    const rows = String(e.data || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\t|,/).map(x => x.trim())), body = rows.slice(rows.length - labels.length);
+    const wide = body.filter(r => r.length > series.length + 1 && r.slice(series.length + 1).some(Boolean)).map(r => r[0]);
+    if (wide.length) add('warn', 'chart', `차트 값이 잘렸을 수 있음 — 「${esc(wide.slice(0, 3).join(', '))}」 줄의 칸이 더 많습니다. 1,234 처럼 쉼표를 넣은 숫자는 쉼표를 빼고 1234 로 적어 주세요`);
+    const used = round ? 1 : series.length, blank = body.filter(r => r.slice(1, used + 1).length < used || r.slice(1, used + 1).some(v => !/\d/.test(v))).map(r => r[0]);
+    if (blank.length) add('warn', 'chart', `차트의 빈칸이 0 으로 그려짐 — 「${esc(blank.slice(0, 3).join(', '))}」 · 값이 없는 항목은 줄을 빼거나 값을 적어 주세요`);
+    if (round) {
+      const v = series[0].values, sum = v.reduce((a, b) => a + Math.max(0, b), 0);
+      if (v.some(x => x < 0)) add('warn', 'chart', '원형 차트에 음수가 있어 0 으로 그려집니다 — 막대 차트로 바꿔 주세요');
+      if (/%/.test(e.unit || '') && Math.abs(sum - 100) > 1) add('warn', 'chart', `원형 차트의 합계가 ${Number(sum.toFixed(1))}% — 조각의 % 는 합계를 100 으로 다시 나눈 값이라 적은 숫자와 다르게 보입니다`);
+      if (v.length > 6) add('info', 'chart', `원형 차트의 조각이 ${v.length}개 — 작은 것은 「기타」로 묶거나 가로 막대로 바꾸면 견주기 쉽습니다`);
+    } else {
+      if (series.length > 1 && !e.legend) add('info', 'chart', `값이 ${series.length}가지인데 범례가 꺼져 있음 — 어느 색이 무엇인지 옆에 적었는지 봐 주세요`);
+      const wide2 = kind === 'hbar' ? labels.filter(l => textW(l, fs) > e.w * 0.32 + fs * 0.5) : (() => { const band = (e.w - fs * 3) / labels.length; return labels.length > 1 ? labels.filter(l => textW(l, fs) > band * 1.02) : []; })();
+      if (wide2.length) add('warn', 'chart', `차트의 항목 이름이 길어 ${kind === 'hbar' ? '차트 왼쪽 밖으로 나감' : '서로 겹칠 수 있음'} — 「${esc(wide2.slice(0, 2).join(', '))}」 · 이름을 줄이거나 ${kind === 'hbar' ? '차트를 넓혀' : '가로 막대로 바꿔'} 주세요`);
+    }
+    const n = round ? labels.length : series.length;
+    if (n > 1 && !(e.pointColors && e.pointColors.length)) {
+      const pal = chartPalette(e, th).map(c => cssColor(c)), same = [];
+      for (let k = 0; k < n; k++) for (let j = k + 1; j < n; j++) { const x = pal[k % pal.length], y = pal[j % pal.length]; if (x && y && colorGap(x, y) < 12) same.push([k, j]); }
+      if (same.length) { const nm = (k) => round ? labels[k] : series[k].name; add('info', 'chart', `차트의 색이 거의 같음 — ${same.slice(0, 2).map(p => `「${esc(nm(p[0]))}」 · 「${esc(nm(p[1]))}」`).join(', ')} · 일부러 묶은 색이 아니면 바꿔 주세요`); }
+    }
+    return out;
+  }
+  /* 그림 · 영상 · 차트 · 표 없이 글만 있는 장 */
+  const plainSlide = (s) => !(s.bg && s.bg.image) && !s.elements.some(e => !e.hide && (['image', 'embed', 'chart', 'table', 'math'].includes(e.type) || /<(svg|img)\b/i.test(e.html || '')));
+  function auditFlow(deck) {
+    const out = [], vis = deck.slides.map((s, i) => ({ s, i })).filter(x => !x.s.hidden); let run = [];
+    vis.concat([null]).forEach(x => { if (x && plainSlide(x.s)) { run.push(x.i); return; } if (run.length >= QC.PLAIN_RUN) out.push({ i: run[0], lv: 'info', k: 'flow', msg: `${run[0] + 1} ~ ${run[run.length - 1] + 1}장, ${run.length}장 동안 그림 · 영상 · 차트 · 표가 없음(도형으로 그린 도해는 세지 않음) — 가운데 한 장에 사진이나 차트를 넣으면 눈이 쉽니다` }); run = []; });
+    return out;
+  }
   function auditDeck(deck) {
     const th = deckTheme(deck), out = [], pairs = new Map(); // 대비: 같은 글자색·바탕색 짝은 한 줄로 묶음 (테마 색 하나만 바꾸면 한꺼번에 고쳐지므로)
     deck.slides.forEach((s, i) => {
@@ -410,6 +452,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       const sbg = slideBgColors(s, th);
       let chars = 0;
       s.elements.forEach((e, k) => {
+        if (!e.hide && e.type === 'chart') { for (const x of auditChart(e, th)) out.push(Object.assign({ i, id: e.id }, x)); return; }
         if (e.hide || !['text', 'shape', 'table'].includes(e.type)) return;
         const st = resolveTextStyle(e, th);
         const txt = e.type === 'table' ? (e.rows || []).flat().join(' ').trim() : stripHtml(e.html);
@@ -476,8 +519,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       const n = g.slides.length, at = g.slides.slice(0, 8).map(x => x + 1).join(', ') + (n > 8 ? ' …' : '');
       g.msg = `${g.pre || ''}대비 낮음 ${g.ratio.toFixed(1)}:1 (기준 ${g.need}:1) — ${sw(g.fg)}글자 ${g.fg} / ${sw(g.bg)}바탕 ${g.bg}` + (n > 1 ? ` · ${n}개 장(${at})` : ` · 「${esc(g.short)}」`) + (n > 2 ? ' — 디자인의 색 하나를 바꾸면 한 번에 고쳐집니다' : '');
     }
-    return out.sort((a, b) => a.i - b.i);
+    return out.concat(auditFlow(deck)).sort((a, b) => a.i - b.i);
   }
+  window.deckAudit = () => S.deck ? auditDeck(S.deck) : [];   // 시험(tools/dev/audit_test.js)에서 씀
   /* 가려진 글: 글 상자 · 표는 상자를 넘친 줄을 잘라 버려 발표 화면에 보이지 않음. 장을 하나씩 화면 밖에 그려 실제 높이로 잰다 (글꼴마다 달라 계산으로는 알 수 없음).
      표는 넘친 줄 수까지 셈. 도형 안의 글은 잘리지 않고 밖으로 나오므로 말을 달리함 */
   function auditOverflow(deck) {
@@ -509,12 +553,12 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     return out;
   }
   window.deckOverflow = () => { try { return S.deck ? auditOverflow(S.deck) : []; } catch (e) { return []; } };   // 저장한 뒤의 알림(ryu-safe.js)도 같은 자로 잼
-  const QC_KIND = { over: '가려진 글', much: '글 양', small: '글자 크기', contrast: '대비', off: '밖으로 나감', empty: '빈 상자' };
+  const QC_KIND = { over: '가려진 글', much: '글 양', small: '글자 크기', contrast: '대비', off: '밖으로 나감', chart: '차트', empty: '빈 상자' };
   function updateCheckChip() {
     const b = $('btnCheck'); if (!b || !S.deck) return;
     let n = 0; try { n = auditDeck(S.deck).filter(x => x.lv === 'warn').length; } catch (e) { }
     b.innerHTML = `점검${n ? ` <em>${n}</em>` : ''}`; b.dataset.lv = n ? 'mid' : 'ok';
-    b.title = n ? `발표 점검 — 고쳐 볼 곳 ${n}곳 (글 양 · 글자 크기 · 대비) · 누르면 가려진 글도 찾음 · 장별 발표 시간` : '발표 점검 — 가려진 글 · 글 양 · 글자 크기 · 대비 · 장별 발표 시간';
+    b.title = n ? `발표 점검 — 고쳐 볼 곳 ${n}곳 (글 양 · 글자 크기 · 대비 · 차트) · 누르면 가려진 글도 찾음 · 장별 발표 시간` : '발표 점검 — 가려진 글 · 글 양 · 글자 크기 · 대비 · 장별 발표 시간';
   }
   function showCheck(tab) {
     document.querySelectorAll('.modal-bg.check-bg').forEach(n => n.remove());
@@ -530,7 +574,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         ${warns.length ? `<div class="qc-kinds">${Object.keys(counts).map(k => `<span>${QC_KIND[k]} <b>${counts[k]}</b></span>`).join('')}</div>` : ''}
         <div class="qc-list">${list.map(x => `<div class="r ${x.lv}" data-slide="${x.i}"${x.id ? ` data-el="${x.id}"` : ''}><span class="sl">${x.i + 1}장</span><span class="ms">${x.msg}</span></div>`).join('') || ''}</div>
         ${noNotes.length ? `<p class="qc-note">발표자 노트가 없는 장 ${noNotes.length}개: ${noNotes.slice(0, 20).join(', ')}${noNotes.length > 20 ? ' …' : ''} — 노트 첫 줄에 <code>[1분]</code> 처럼 적으면 발표자 보기에서 계획과 비교해 줍니다</p>` : ''}
-        <p class="qc-note">기준: 글자 ${QC.MIN_PX}px 미만 · 대비 4.5:1 미만(48px 이상 또는 36px 굵은 글은 3:1, WCAG) · 한 장에 글자 ${QC.MAX_CHARS}자 초과(공백 빼고, 표는 뺌). 사진 위의 글은 대비를 잴 수 없어 빼고 봅니다.</p>`;
+        <p class="qc-note">기준: 글자 ${QC.MIN_PX}px 미만 · 대비 4.5:1 미만(48px 이상 또는 36px 굵은 글은 3:1, WCAG) · 한 장에 글자 ${QC.MAX_CHARS}자 초과(공백 빼고, 표는 뺌). 사진 위의 글은 대비를 잴 수 없어 빼고 봅니다. 차트의 빈칸 · 쉼표 든 숫자 · 겹친 이름 · 비슷한 색과, 글만 ${QC.PLAIN_RUN}장 이상 이어지는 곳도 알려 드립니다.</p>`;
       /* 시간 탭: 목표 · 노트 계획 · 지난 발표 기록(장별) */
       const runs = PresTime.runs(S.name), last = runs[0], plan = PresTime.plan(deck), tg = PresTime.target(S.name);
       const top = last ? Math.max(1, ...vis.map(s => last.slides[s.id] || 0)) : 1;
