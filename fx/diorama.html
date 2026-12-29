@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니어처 움직임</title>
+<style>
+  /* 배경 그림 한 장 위에 투명한 조각(차 · 사람 · 드론 · 불)을 올려, 누를 때마다 한 가지씩 움직입니다.
+     주소 옵션: ?s=villa(장면 이름) &img=배경|조각|조각…(장면 표의 순서대로, 안 적으면 장면에 적힌 그림) &from=1(그 단계부터 시작) &key=1(발표 리모컨으로 한 단계씩) &still=1(다 끝난 멈춘 그림)
+     새 장면은 아래 SCENES 표에 하나를 더 적으면 됩니다. 자리는 모두 배경 그림의 점(픽셀) 기준입니다. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2A2740; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  #st { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+  #cm { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1.6s cubic-bezier(.45, 0, .2, 1); } .calm #cm { transition: none; } #cm > * { position: absolute; left: 0; top: 0; pointer-events: none; } #st img { display: block; }
+  .a { will-change: transform; } .air { filter: drop-shadow(0 0 1px rgba(15, 12, 35, .9)) drop-shadow(0 1px 3px rgba(15, 12, 35, .6)); } .sh { border-radius: 50%; background: radial-gradient(closest-side, rgba(10, 8, 30, .55), rgba(10, 8, 30, 0)); }
+  .glow { border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 140, 40, .55), rgba(255, 110, 30, 0)); animation: gl 1.7s ease-in-out infinite alternate; }
+  .lamp { border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 60, 50, .85), rgba(255, 40, 30, 0)); animation: lp .9s steps(2) infinite; }
+  @keyframes gl { from { opacity: .45; } 60% { opacity: .95; } to { opacity: .65; } } @keyframes lp { from { opacity: 1; } to { opacity: .1; } }
+  .calm .glow, .calm .lamp { animation: none; }
+</style>
+</head>
+<body>
+<div id="st"><div id="cm"></div></div>
+<script>
+(function () {
+  var F = 'assets/ref-fireart/iso/';
+  /* 장면 표
+     size 보이는 크기 · cam 단계마다 비추는 곳(왼쪽, 위, 너비 — 작을수록 다가감) · mask 앞을 가리는 건물의 테두리 · loops 늘 움직이는 불과 연기(at: 왼쪽 위, w: 너비)
+     actors: drive 길을 따라 와서 멈추는 차 / walk 걷는 사람(cut: 걷기 그림의 칸 수, stride: 걸음 한 바퀴에 나아가는 길이 — 이 값이 맞아야 미끄러지지 않음) / orbit 건물을 도는 드론 */
+  var SCENES = {
+    villa: {
+      size: [780, 439],
+      cam: [[0, 0, 780], [0, 0, 780], [165, 158, 500], [128, 0, 500]],
+      img: ['t-firstin-g-street-n-d.jpg', 't-s-pump-ed.webp', 't-s-walk-crew-cd.webp', 't-firstin-s-hover.webp', 't-firstin-s-flamev-k.webp', 't-firstin-s-smokev-k.webp'].map(function (x) { return F + x; }),
+      mask: '276,38 349,27 349,13 378,10 404,14 404,24 419,21 480,62 480,222 318,266 318,240 276,212',
+      glow: [359, 150, 78],
+      loops: [{ img: 5, at: [357, 38], w: 88, op: .82 }, { img: 4, at: [343, 129], w: 34, op: 1 }],
+      actors: [
+        { step: 1, type: 'drive', img: 1, w: 118, h: 92, ms: 5200, path: 'M870,142 C780,168 690,193 640,212 S500,268 440,281 S350,298 318,305', lamps: [[25, 24], [79, 6]] },
+        { step: 2, type: 'walk', img: 2, cut: 9, fw: 161, fh: 260, h: 38, stride: 31, pace: 1050, wait: 0, path: 'M322,347 C350,343 374,334 385,312 L401,258' },
+        { step: 2, type: 'walk', img: 2, cut: 9, fw: 161, fh: 260, h: 38, stride: 31, pace: 1050, wait: 1500, path: 'M322,347 C350,343 374,334 385,312 L401,258' },
+        { step: 3, type: 'orbit', img: 3, w: 70, h: 38, up: 2600, ms: 8000, from: [452, 292], c: [378, 85], r: [135, 60], alt: 137, a0: 45 }
+      ]
+    }
+  };
+  var q = new URLSearchParams(location.search), D = document, st = D.getElementById('st'), cm = D.getElementById('cm'), still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var S = SCENES[q.get('s')] || SCENES.villa, W = S.size[0], H = S.size[1], N = Math.max.apply(null, S.actors.map(function (a) { return a.step; })), cur = 0, t0 = 0;
+  var own = (q.get('img') || '').split('|').filter(Boolean), url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; }, src = function (i) { return url(own[i] || S.img[i]); };
+  if (calm) D.documentElement.classList.add('calm');
+  function mk(tag, cls, css, into) { var e = D.createElement(tag); if (cls) e.className = cls; for (var k in css) e.style[k] = css[k]; (into || cm).appendChild(e); return e; }
+  function pic(i, w, cls, into) { var e = mk('img', cls, { width: w + 'px' }, into); e.alt = ''; e.src = src(i); return e; }
+  function fit() { var k = Math.max(innerWidth / W, innerHeight / H); if (Math.abs(innerWidth / innerHeight / (W / H) - 1) > .03) k = Math.min(innerWidth / W, innerHeight / H); st.style.transform = 'translate(' + (innerWidth - W * k) / 2 + 'px,' + (innerHeight - H * k) / 2 + 'px) scale(' + k + ')'; }
+  st.style.width = W + 'px'; st.style.height = H + 'px'; addEventListener('resize', fit); fit();
+  /* 쌓는 순서: 배경 → 건물 뒤를 지나는 것 → 건물(배경에서 오려 덮음) → 불 · 연기 → 앞을 지나는 것 */
+  pic(0, W); var back = mk('div'), cov = pic(0, W); cov.style.clipPath = 'polygon(' + S.mask.split(' ').map(function (p) { return p.split(',').join('px ') + 'px'; }).join(',') + ')';
+  if (S.glow) mk('div', 'glow', { left: S.glow[0] - S.glow[2] / 2 + 'px', top: S.glow[1] - S.glow[2] / 2 + 'px', width: S.glow[2] + 'px', height: S.glow[2] + 'px' });
+  if (!calm || still) S.loops.forEach(function (l) { var e = pic(l.img, l.w); e.style.left = l.at[0] + 'px'; e.style.top = l.at[1] + 'px'; e.style.opacity = l.op; });
+  var front = mk('div'), NS = 'http://www.w3.org/2000/svg';
+  S.actors.forEach(function (a) {
+    if (a.path) { a.p = D.createElementNS(NS, 'path'); a.p.setAttribute('d', a.path); a.len = a.p.getTotalLength(); }
+    if (a.type === 'walk') { a.w = a.h * a.fw / a.fh; a.e = mk('div', 'a', { position: 'absolute', width: a.w + 'px', height: a.h + 'px', backgroundImage: 'url("' + src(a.img) + '")', backgroundSize: a.w * a.cut + 'px ' + a.h + 'px' }, front); a.ms = a.wait + a.len / a.stride * a.pace; }
+    else { a.e = mk('div', 'a', { position: 'absolute', width: a.w + 'px' }, front); pic(a.img, a.w, '', a.e); }
+    (a.lamps || []).forEach(function (p) { mk('div', 'lamp', { position: 'absolute', left: p[0] - 13 + 'px', top: p[1] - 13 + 'px', width: '26px', height: '26px' }, a.e); });
+    if (a.type === 'orbit') { a.e.classList.add('air'); a.s = mk('div', 'a sh', { position: 'absolute', width: a.w + 'px', height: a.w * .42 + 'px' }, front); a.all = a.up + a.ms; }
+  });
+  function put(e, x, y, k, o) { e.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (k || 1) + ')'; e.style.opacity = o == null ? 1 : o; }
+  function side(a, isBack) { var to = isBack ? back : front; if (a.e.parentNode !== to) { to.appendChild(a.s); to.appendChild(a.e); } }
+  /* 한 배우를 t 밀리초 자리에 놓음 (t<0 아직 없음, Infinity 다 끝남) */
+  function place(a, t, now) {
+    if (a.type === 'drive') { if (t < 0) return put(a.e, 0, 0, 1, 0); var u = Math.min(1, t / a.ms), v = 1 - Math.pow(1 - u, 2.2), p = a.p.getPointAtLength(a.len * v); return put(a.e, p.x - a.w / 2, p.y - a.h / 2, 1, 1); }
+    if (a.type === 'walk') { var s = t - a.wait, d = s / a.pace * a.stride; if (s < 0 || d >= a.len) return put(a.e, 0, 0, 1, 0); var g = a.p.getPointAtLength(d), f = 1 + Math.floor(d / a.stride * (a.cut - 1)) % (a.cut - 1); a.e.style.backgroundPosition = -f * a.w + 'px 0'; return put(a.e, g.x - a.w * .42, g.y - a.h * .95, 1, Math.min(1, d / 5, (a.len - d) / 7)); }
+    if (t < 0) { put(a.e, 0, 0, 1, 0); return put(a.s, 0, 0, 1, 0); }
+    var R = a.a0 * Math.PI / 180, bob = calm ? 0 : Math.sin(now / 520) * 1.6, x, y, k, gx, gy, o = 1, b = false, fx = a.c[0] + a.r[0] * Math.cos(R), fy = a.c[1] + a.r[1] * Math.sin(R);
+    if (t < a.up) { var m = t / a.up, e1 = m * m * (3 - 2 * m), mv = Math.max(0, (m - .35) / .65); mv = mv * mv * (3 - 2 * mv); gx = a.from[0] + (fx - a.from[0]) * mv; gy = a.from[1] + (fy + a.alt - a.from[1]) * mv; x = gx; y = gy - a.alt * e1; k = 1 + .12 * Math.sin(R) * mv; o = Math.min(1, t / 350); b = false; }
+    else { var w = Math.min(1, (t - a.up) / a.ms), z = w < .12 ? w * w / .24 : w > .88 ? .88 - (1 - w) * (1 - w) / .24 : w - .06; z = z / .88; var A = R + z * Math.PI * 2, sn = Math.sin(A); x = a.c[0] + a.r[0] * Math.cos(A); y = a.c[1] + a.r[1] * sn; k = sn >= 0 ? 1 + .12 * sn : 1 + .3 * sn; gx = x; gy = y + a.alt; b = sn < 0; }
+    side(a, b); put(a.e, x - a.w / 2, y - a.h / 2 + bob, k, o); var far = Math.max(0, Math.min(1, (gy - y) / a.alt)); put(a.s, gx - a.w / 2, gy - a.w * .21, k * (.95 - .2 * far), o * (.95 - .45 * far));
+  }
+  function look() { var c = q.get('still') !== '1' && (S.cam || [])[cur] || [0, 0, W], k = W / c[2]; cm.style.transform = 'scale(' + k + ') translate(' + -c[0] + 'px,' + -c[1] + 'px)'; }
+  function draw(now) { S.actors.forEach(function (a) { place(a, a.step > cur ? -1 : a.step < cur || calm ? Infinity : now - t0, now); }); }
+  function set(k, anim) { cur = k; t0 = anim ? performance.now() : -1e9; look(); draw(performance.now()); }
+  window.fxDebug = function (k, t) { cur = k; still = true; cm.style.transition = 'none'; look(); t0 = 0; S.actors.forEach(function (a) { place(a, a.step > k ? -1 : a.step < k ? Infinity : t, 0); }); };   // 점검용: 그 단계의 t 밀리초 자리
+  if (still) return set(N, false);
+  set(Math.max(0, Math.min(N, +q.get('from') || 0)), false);
+  if (!calm) (function f(now) { if (!still) { draw(now); requestAnimationFrame(f); } })(performance.now());
+  function focusBack() { try { if (parent !== window) parent.focus(); } catch (e) { } }
+  function out(e) { try { if (q.get('key') === '1' && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }   // 발표 중: 누르면 발표 화면의 「다음」과 같게
+  window.fxLeft = function () { return q.get('key') === '1' ? N - cur : 0; };
+  window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (d > 0) { if (cur >= N) return false; set(cur + 1, true); return true; } if (!cur) return false; set(cur - 1, false); return true; };
+  addEventListener('click', function (e) { if (out(e)) return focusBack(); if (cur >= N) set(0, false); else set(cur + 1, true); focusBack(); });
+  addEventListener('contextmenu', function (e) { e.preventDefault(); set(Math.max(0, cur - 1), false); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
+})();
+</script>
+</body>
+</html>
