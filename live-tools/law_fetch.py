@@ -86,7 +86,7 @@ def articles(page):
 
 
 def one(name, old):
-    if old and old['at'] == TODAY: return old   # 오늘 이미 확인함
+    if old and old['at'] == TODAY and '--check' not in sys.argv: return old   # 오늘 이미 확인함 (--check: 그래도 법제처에서 다시 확인)
     p = get(SITE + urllib.parse.quote('법령/' + name))
     f = lambda i: (re.search(r'id="frm_%s\s*"[^>]*value="([^"]*)"' % i, p) or [0, ''])[1]
     seq, ef = f('lsiSeq'), f('efYd')
@@ -104,7 +104,7 @@ def one(name, old):
 def main():
     global TODAY
     TODAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).strftime('%Y-%m-%d')
-    args = [a for a in sys.argv[1:] if a != '--all']; out = args[0] if args else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets/law/laws.json')
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]; out = args[0] if args else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets/law/laws.json')
     names = []
     for l in LAWS: names += [l[:-1], l[:-1] + ' 시행령', l[:-1] + ' 시행규칙'] if l.endswith('+') else [l]
     prev = {}
@@ -125,6 +125,7 @@ def main():
                 bad.append('%s: %s%s' % (n, e, ' (앞의 것을 둠)' if n in prev else ''))
                 if n in prev: got[n] = prev[n]
     laws = save()
+    print('법제처에서 확인한 법령 %d개' % (len(got) - sum(1 for b in bad if '앞의 것을 둠' in b)))
     print('법령 %d개, 조문 %d개, %.1fMB' % (len(laws), sum(len(x['a']) for x in laws), os.path.getsize(out) / 1e6))
     for b in sorted(bad): print('  못 받음 ' + b)
 

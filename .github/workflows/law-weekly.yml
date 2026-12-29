@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"; cp assets/law/laws.json "$RUNNER_TEMP/out/laws.json"
           git fetch -q --depth 1 origin law && git show FETCH_HEAD:laws.json > "$RUNNER_TEMP/live.json" && mv "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/out/laws.json" || true
-          python3 live-tools/law_fetch.py "$RUNNER_TEMP/out/laws.json"
+          python3 live-tools/law_fetch.py --check "$RUNNER_TEMP/out/laws.json"
       - name: law 가지에 올리기 (기록을 쌓지 않고 늘 한 판만)
         run: |
           cd "$RUNNER_TEMP/out"; git init -q -b law; git config user.name law-weekly; git config user.email law-weekly@users.noreply.github.com
