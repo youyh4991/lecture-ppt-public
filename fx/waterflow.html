@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건물 속 옥내소화전 · 스프링클러</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="kit3d.css">
+<style>#btns.two { gap: calc(var(--u) * .9) calc(var(--u) * 1.2); } #btns.two button { font-size: calc(var(--u) * 2.8); padding: calc(var(--u) * .9) 0; }</style>
+<script src="../app/fx-smooth.js"></script>
+<script src="../app/vendor/three.lite.js"></script>
+<script src="kit3d.js"></script>
+</head>
+<body>
+<svg id="lines"></svg><div id="note"></div><div id="tags"></div><div id="pick"></div>
+<div id="side"><div id="ttl"></div><div id="msg" role="status"></div><ol id="list"></ol><div id="btns" class="two"></div></div>
+<script>
+/* 지하 기계실이 있는 2층 건물의 속을 보며 물로 끄는 소방시설의 구성과 물이 가는 길을 익히는 3D 화면입니다. 모형은 water.glb (tools/make_water_model.py)
+   주소 옵션: ?m=hyd(옥내소화전) · wet(습식 스프링클러) · pre(준비작동식 스프링클러) · hyd,wet,pre(셋 다, 아래에서 고름)
+              &p=1(처음 보일 단계)   &title= &note=   &key=1(리모컨으로 진행)   &still=1(멈춘 한 장면)
+   글의 근거: NFTC 102 · NFTC 103 (2026. 7. 1. 시행). 건물 · 배관의 자리는 예시 */
+(function () {
+  var K = Kit3D({ fov: 28, env: .42, bg: '#1B2436' }); if (!K) return;
+  var T = THREE, S = K.S, C = K.C, $ = K.$, box = K.box, M = K.M, V = function (x, y, z) { return new T.Vector3(x, y, z); }, H = 3.1, F = 2 * H;
+  $('note').textContent = K.q.get('note') || '교육용 예시 건물입니다. 설비는 잘 보이게 키웠습니다.';
+  var ALL = [0, 4.55, 1.5, .0], BASE = [-.75, 1.2, 1.2, .1, 10], CHV = [.75, 1.25, 1.2, .05, 4.4], FIREV = [-3.3, F + 1.62, 1.6, -.03, 8.2, .06], VAL = [4.35, F + 1.3, .4, .03, 3.9], PAN = [-4.7, H + 1.5, .2, .02, 4.2];
+  /* a: 하는 일. fire 불, hose 호스를 폄, fill 밸브를 열어 호스가 참, low 압력이 떨어짐, pump 주펌프, flow 물이 끝까지, open 헤드가 열림, valve 유수검지장치 작동, bell 경종, d1 · d2 감지기, sig 신호, up 물이 올라감, off 불이 꺼짐 */
+  var SET = {
+    hyd: { n: '옥내소화전설비', s: [
+      { b: '구성 보기', m: '지하의 펌프가 수조의 물을 각 층의 옥내소화전까지 밀어 올립니다. 배관에는 늘 물이 차 있습니다.', v: ALL, t: [['tank', '수조', -.02, -.16], ['pump', '펌프', 0, -.16], ['ch', '압력챔버', .04, .14], ['riser', '배관', .08, 0], ['box2', '옥내소화전', -.1, .2]], l: ['수조|소화전 하나에 2.6㎥ 이상을 둡니다', '펌프|물을 밀어 올립니다', '옥내소화전|사람이 직접 씁니다'] },
+      { b: '수조와 펌프', m: '큰 것이 주펌프, 작은 것이 충압펌프입니다. 압력챔버가 배관의 압력을 지켜봅니다.', v: BASE, t: [['tank', '수조', -.04, -.2], ['pump', '주펌프', -.04, .28], ['jk', '충압펌프', -.02, -.32], ['ch', '압력챔버', .12, .26], ['mcc', '동력제어반', .02, -.2]], l: ['주펌프|불이 났을 때 물을 보냅니다', '충압펌프|새는 만큼 채웁니다', '압력챔버|압력이 떨어지면 펌프를 켭니다'] },
+      { b: '소화전함', m: '층마다 있습니다. 함 안에 밸브와 호스, 관창이 들어 있습니다.', v: [2.62, F + 1.55, .3, .03, 5.0], t: [['box2', '옥내소화전함', .3, .2], ['lamp2', '위치표시등', -.3, -.04]], l: ['층마다|수평거리 25m 이하가 되게 합니다', '밸브|바닥에서 1.5m 이하의 높이입니다', '함 앞에 물건을 두지 않습니다'] },
+      { b: '불이 남', m: '2층에서 불이 났습니다. 발신기를 눌러 알리고, 소화전함으로 갑니다.', v: FIREV, a: 'fire', t: [], l: ['불이 났습니다', '발신기를 눌러 알립니다'] },
+      { b: '밸브 열기', m: '한 사람은 관창을 잡고 불 쪽으로 가고, 한 사람은 밸브를 엽니다.', v: [.6, F + 1.35, 1.2, .06, 9.2, .02], a: 'fire hose fill', t: [['man1', '관창을 잡음', -.04, -.1], ['man2', '밸브를 엶', .06, -.1]], l: ['발신기를 눌러 알립니다', '호스를 폅니다', '밸브를 엽니다'] },
+      { b: '압력 떨어짐', m: '물이 나가면 배관의 압력이 떨어집니다. 압력챔버의 스위치가 이것을 알아챕니다.', v: CHV, a: 'fire hose low', t: [['ch', '압력챔버', .3, .16], ['sw', '압력스위치 작동', -.16, -.26]], l: ['밸브를 엽니다', '배관의 압력이 떨어집니다', '압력스위치가 작동합니다'] },
+      { b: '펌프 기동', m: '주펌프가 스스로 돌기 시작합니다. 소화전함 위의 기동표시등이 켜집니다.', v: BASE, a: 'fire hose pump', t: [['pump', '주펌프가 돕니다', -.04, .28]], l: ['배관의 압력이 떨어집니다', '압력스위치가 작동합니다', '주펌프가 돕니다'] },
+      { b: '물 뿌리기', m: '수조의 물이 펌프와 배관을 거쳐 관창으로 나갑니다. 밸브를 연 사람도 관창 쪽으로 가서 돕습니다.', v: ALL, a: 'fire hose pump flow', t: [['pump', '펌프', 0, -.16], ['riser', '배관', .08, 0], ['man1', '방수', -.02, -.12]], l: ['주펌프가 돕니다', '물이 배관을 따라 올라갑니다', '방수압력|0.17MPa 이상입니다', '방수량|1분에 130L 이상입니다'] },
+      { b: '불을 끈 뒤', m: '주펌프는 스스로 멈추지 않습니다. 불이 꺼진 것을 확인한 다음 제어반에서 정지합니다.', v: PAN, a: 'hose pump off', t: [], l: ['불이 꺼졌는지 먼저 확인합니다', '제어반에서 주펌프를 정지합니다', '밸브를 잠그고 호스를 정리합니다'] }] },
+    wet: { n: '습식 스프링클러설비', s: [
+      { b: '구성 보기', m: '수조부터 천장의 헤드까지 배관에 늘 물이 차 있습니다. 헤드가 열리면 바로 물이 나옵니다.', v: ALL, t: [['tank', '수조', -.02, -.16], ['pump', '펌프', 0, -.16], ['v2', '유수검지장치', .02, .2], ['br', '가지배관', .02, .12], ['h1', '헤드', -.02, .16]], l: ['유수검지장치|물이 흐르면 알립니다', '가지배관|헤드가 달린 배관입니다', '헤드|열을 받으면 스스로 열립니다'] },
+      { b: '유수검지장치', m: '알람밸브라고도 부릅니다. 물이 흐르기 시작하면 압력스위치가 신호를 보냅니다.', v: VAL, t: [['v2', '유수검지장치', -.3, .16], ['vs', '압력스위치', .22, -.12]], l: ['높이|0.8m 이상 1.5m 이하입니다', '한 구역은 두 개 층에 걸치지 않게 합니다', '밸브는 늘 열어 둡니다'] },
+      { b: '헤드', m: '유리벌브가 물을 막고 있습니다. 불의 열을 받으면 깨지면서 물이 나옵니다.', v: [-1.6, F + 2.5, 2, -.1, 2.7], t: [['h2', '스프링클러헤드', .3, .12]], l: ['간격|수평거리 2.1m 이하로 답니다', '둘레 60cm 안에 물건을 두지 않습니다', '천장과 30cm 이하로 붙입니다'] },
+      { b: '불이 남', m: '2층에서 불이 났습니다. 뜨거운 공기가 천장으로 올라가 헤드를 데웁니다.', v: FIREV, a: 'fire', t: [['h1', '열을 받는 헤드', .24, .1]], l: ['불이 났습니다', '열이 천장으로 올라갑니다'] },
+      { b: '헤드 열림', m: '불 위의 헤드가 열려 물이 나옵니다. 열을 받지 않은 옆의 헤드는 그대로 닫혀 있습니다.', v: [-3.5, F + 1.65, 1.8, -.02, 7.0, .04], a: 'fire open', t: [['h1', '열린 헤드', -.14, .1], ['h2', '닫힌 헤드', .02, .16]], l: ['열이 천장으로 올라갑니다', '유리벌브가 깨집니다', '헤드에서 물이 나옵니다'] },
+      { b: '경보 울림', m: '배관에 물이 흐르자 유수검지장치가 작동합니다. 화재 신호를 보내고 경종이 울립니다.', v: [3.75, F + 1.5, .4, .02, 6.2, 0], a: 'fire open valve bell', t: [['vs', '압력스위치 작동', .16, -.2], ['bell2', '경종', -.16, -.1]], l: ['헤드에서 물이 나옵니다', '유수검지장치가 작동합니다', '경종이 울립니다'] },
+      { b: '펌프 기동', m: '배관의 압력이 떨어져 압력스위치가 작동하고 주펌프가 돕니다.', v: BASE, a: 'fire open valve pump', t: [['sw', '압력스위치 작동', -.08, -.3], ['pump', '주펌프가 돕니다', -.04, .28]], l: ['유수검지장치가 작동합니다', '배관의 압력이 떨어집니다', '주펌프가 돕니다'] },
+      { b: '물 뿌리기', m: '수조의 물이 펌프, 유수검지장치, 가지배관을 거쳐 열린 헤드로 계속 나갑니다.', v: ALL, a: 'fire open valve pump flow', t: [['pump', '펌프', 0, -.16], ['v2', '유수검지장치', .02, .2], ['h1', '열린 헤드', -.02, .2]], l: ['주펌프가 돕니다', '방수압력|0.1MPa 이상 1.2MPa 이하입니다', '방수량|헤드마다 1분에 80L 이상입니다'] },
+      { b: '불을 끈 뒤', m: '불이 꺼진 것을 확인한 다음 유수검지장치의 개폐밸브를 잠가 물을 멈춥니다.', v: VAL, a: 'off shut', t: [['vw', '개폐밸브를 잠금', .3, .06]], l: ['불이 꺼졌는지 먼저 확인합니다', '개폐밸브를 잠그고 펌프를 정지합니다', '헤드를 새것으로 바꿉니다', '밸브를 다시 열어 둡니다'] }] },
+    pre: { n: '준비작동식 스프링클러설비', s: [
+      { b: '구성 보기', m: '감지기가 함께 달린 스프링클러설비입니다. 감지기가 작동해야 물이 헤드까지 올라갑니다.', v: ALL, t: [['pump', '펌프', 0, -.16], ['v2', '준비작동식밸브', .02, .2], ['h1', '헤드', -.04, .16], ['da', '감지기', .06, .13], ['panel', '제어반', -.02, .16]], l: ['준비작동식밸브|감지기의 신호로 열립니다', '감지기|두 회로를 섞어 답니다', '헤드|열을 받으면 열립니다'] },
+      { b: '평소', m: '물은 준비작동식밸브 아래까지만 차 있습니다. 밸브 위의 회색 배관에는 공기가 들어 있습니다.', v: ALL, a: 'dry', t: [['vw', '물은 여기까지', .02, .16], ['br', '공기가 든 배관', .02, .14]], l: ['파란 점|물이 차 있는 배관입니다', '회색|공기가 든 배관입니다'] },
+      { b: '불이 남', m: '2층에서 불이 났습니다. 연기와 열이 천장으로 올라갑니다.', v: FIREV, a: 'fire dry', t: [['da', '감지기 A', -.1, .14], ['db', '감지기 B', .2, .12]], l: ['불이 났습니다'] },
+      { b: '감지기 하나', m: '먼저 한 회로의 감지기가 작동합니다. 경보가 울리지만 밸브는 아직 열리지 않습니다.', v: FIREV, a: 'fire dry d1 bell', t: [['da', '감지기 A 작동', -.06, .16], ['db', '감지기 B', .2, .12]], l: ['감지기 A가 작동합니다', '경보가 울립니다', '밸브는 닫혀 있습니다'] },
+      { b: '감지기 둘', m: '다른 회로의 감지기도 작동했습니다. 제어반이 준비작동식밸브로 여는 신호를 보냅니다.', v: ALL, a: 'fire dry d1 d2 bell sig', t: [['db', '감지기 A · B 작동', .06, .16], ['panel', '제어반', -.02, .16], ['v2', '여는 신호', .02, .2]], l: ['감지기 A가 작동합니다', '감지기 B도 작동합니다', '제어반이 여는 신호를 보냅니다'] },
+      { b: '밸브 열림', m: '전자밸브가 움직여 준비작동식밸브가 열립니다. 막혀 있던 물이 위로 올라갑니다.', v: VAL, a: 'fire dry d1 d2 valve up', t: [['v2', '밸브 열림', -.3, .1], ['vs', '전자밸브 작동', .16, .24]], l: ['감지기 둘이 작동합니다', '전자밸브가 움직입니다', '밸브가 열립니다'] },
+      { b: '물이 채워짐', m: '물이 가지배관을 채우며 헤드까지 갑니다. 압력이 떨어져 주펌프도 돕니다.', v: ALL, a: 'fire d1 d2 valve pump up', t: [['pump', '펌프', 0, -.16], ['br', '물이 채워지는 배관', .02, .14]], l: ['밸브가 열립니다', '주펌프가 돕니다', '물이 헤드까지 갑니다', '헤드는 아직 닫혀 있습니다'] },
+      { b: '물 뿌리기', m: '열을 받은 헤드가 열려 물이 나옵니다. 열을 받지 않은 헤드는 그대로 닫혀 있습니다.', v: ALL, a: 'fire open d1 d2 valve pump flow', t: [['pump', '펌프', 0, -.16], ['v2', '준비작동식밸브', .02, .2], ['h1', '열린 헤드', -.02, .2]], l: ['물이 헤드까지 갑니다', '열을 받은 헤드가 열립니다', '방수량|헤드마다 1분에 80L 이상입니다'] },
+      { b: '불을 끈 뒤', m: '불이 꺼진 것을 확인한 다음 개폐밸브를 잠그고, 배관에 남은 물을 빼 처음 상태로 돌려 둡니다.', v: VAL, a: 'off shut dry', t: [['vw', '개폐밸브를 잠금', .3, .06]], l: ['불이 꺼졌는지 먼저 확인합니다', '개폐밸브를 잠그고 펌프를 정지합니다', '배관의 물을 뺍니다', '복구한 뒤 밸브를 다시 열어 둡니다'] }] }
+  };
+  var ms = (K.q.get('m') || 'hyd,wet,pre').split(',').filter(function (m) { return SET[m]; }); if (!ms.length) ms = ['hyd']; var cur = ms[0], step = Math.max(0, Math.min(SET[cur].s.length - 1, +K.q.get('p') || 0)), t0 = 0, on = {};
+  var N, P = {}, A = {}, G = {}, cam = { yaw: 0, pitch: 0, zoom: 1, lo: -.3, hi: .9, c: V(0, 0, 0), dist: 10 }, soft;
+  function path(pts, r, mat, to) { var a = pts.map(function (p) { return V(p[0], p[1], p[2]); }), n = 0, d = [], i; for (i = 1; i < pts.length; i++) { if (r) { K.pipe(pts[i - 1], pts[i], r, mat, to).castShadow = true; if (i < pts.length - 1) { var e = new T.Mesh(new T.SphereGeometry(r * 1.12, 16, 12), mat); e.position.copy(a[i]); to.add(e); } } d.push(a[i].distanceTo(a[i - 1])); n += d[i - 1]; } return { len: n, at: function (u, v) { var x = Math.max(0, u) * n, j = 0; while (j < d.length - 1 && x > d[j]) { x -= d[j]; j++; } return v.copy(a[j]).lerp(a[j + 1], Math.min(1, x / d[j])); } }; }
+  function rnd(i) { var v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }
+  function dots(n, c, s, add, map) { var a = []; for (var i = 0; i < n; i++) { var p = K.sprite(map || soft, c, s, add); p.k = i / n; p.r = rnd(i * 2 + 1); p.q = rnd(i * 2 + 2); p.visible = false; a.push(p); } return a; }
+  function copy(o) { var c = o.clone(true); c.traverse(function (m) { m.home = m.position.clone(); if (m.material) m.material = m.material.clone(); }); return c; }
+  function part(o, n) { var r = []; o.traverse(function (m) { if (m.name === n || m.name.replace(/\.\d+$/, '') === n) r.push(m); }); return r; }
+  function see(o, names, op) { names.forEach(function (n) { part(o, n).forEach(function (m) { m.material.transparent = true; m.material.opacity = op; m.material.depthWrite = false; m.castShadow = false; }); }); }
+  function mark(id, x, y, z, to) { var g = A[id] = new T.Group(); g.position.set(x, y, z); (to || S).add(g); return g; }
+  function water(r, h, x, y, z, to) { var m = new T.Mesh(new T.CylinderGeometry(r, r, h, 32), M('#2F9BE6', .2, 0, { transparent: true, opacity: .6, depthWrite: false })); m.position.set(x, y, z); to.add(m); return m; }
+  function build() {
+    soft = K.soft(); var sun = K.sun(-6, 16, 14, 12, 1.8), i; sun.target.position.set(0, 4, 0); [[-3.6, 2.3], [1.2, 2.3], [-4.6, H + 2.4], [.4, H + 2.4], [-3.6, F + 2.3], [.6, F + 2.3], [5.0, F + 2.2]].forEach(function (a) { var l = new T.PointLight('#FFF1DC', 5, 7); l.position.set(a[0], a[1], 3.0); S.add(l); });
+    var wall = M('#CFCBC0', .95), in1 = M('#D9D5CB', .95), slab = M('#8D949F', .85), flr = M('#A7A296', .7), out = M('#8A5F4B', .9), wood = M('#A9824F', .6), dark = M('#39414F', .6), wht = M('#E6E4DE', .6), soil = M('#5A4A3C', 1), conc = M('#9CA1A9', .95), red = M('#C42C20', .45, .1);
+    /* 땅 · 바닥 · 벽 */
+    box(20, H + .3, 9, soil, -16.62, H / 2 - .2, 1.2); box(20, H + .3, 9, soil, 16.62, H / 2 - .2, 1.2); box(60, .3, 9, soil, 0, -.3, 1.2); box(13, .16, 5.2, slab, 0, -.06, 2.5); box(13, .2, 5, slab, 0, H - .1, 2.5); box(13, .2, 5, slab, 0, F - .1, 2.5); box(13, .2, 5.2, slab, 0, 3 * H, 2.5);
+    box(13, H, .12, conc, 0, H / 2, -.06); box(13, 2 * H, .12, wall, 0, F, -.06); [-6.5, 6.5].forEach(function (x) { box(.14, H, 5, conc, x, H / 2, 2.5); box(.14, 2 * H, 5, out, x, F, 2.5); }); box(.1, H - .2, 5, in1, -3, H + H / 2 - .1, 2.5); [H, F].forEach(function (y) { box(.1, H - .2, 3.4, in1, 3.75, y + H / 2 - .1, 1.7); box(12.9, .03, 5, flr, 0, y + .015, 2.5); });
+    var desk = function (x, y, z) { box(1.4, .06, .7, wood, x, y + .74, z); [-.62, .62].forEach(function (d) { box(.05, .72, .6, dark, x + d, y + .37, z); }); box(.5, .34, .04, dark, x, y + 1.0, z - .15); box(.45, .06, .45, dark, x, y + .45, z + .7); box(.45, .5, .05, dark, x, y + .75, z + .9); };
+    desk(-1.2, H, 1.4); desk(1.2, H, 1.4); desk(-4.7, H, 2.7); desk(.6, F, .7); box(1.9, .5, .7, wood, -4.7, F + .28, 1.5); box(1.0, .36, .5, wht, -4.85, F + .7, 1.5);
+    [['기계실', -3.0, 2.62], ['방재실', -4.75, H + 2.55], ['사무실', .2, H + 2.62], ['사무실', -1.6, F + 1.9]].forEach(function (a) { K.text(a[0], 1.2, .34, .24, a[2] < H ? '#E8ECF6' : '#4A4F5A', a[1], a[2], .012, null, 260); });
+    /* 수조 · 펌프 · 압력챔버 */
+    var gl = M('#9FC4DE', .15, 0, { transparent: true, opacity: .28, depthWrite: false }), wt = M('#2F9BE6', .15, 0, { transparent: true, opacity: .62, depthWrite: false }), tk = box(2.7, 2.1, 2.6, gl, -4.85, 1.1, 1.75); tk.castShadow = false; box(2.6, 1.7, 2.5, wt, -4.85, .92, 1.75).castShadow = false; [[-6.2, .45], [-3.5, .45], [-6.2, 3.05], [-3.5, 3.05]].forEach(function (a) { box(.07, 2.14, .07, dark, a[0], 1.1, a[1]); }); mark('tank', -4.85, 1.0, 3.0);
+    var pg = G.pg = new T.Group(); pg.position.set(-1.3, .03, 1.0); pg.scale.setScalar(.8); S.add(pg); pg.add(N.pu); N.jk.position.set(1.9, 0, .2); pg.add(N.jk); N.ch.position.set(3.25, 0, .2); pg.add(N.ch); see(N.pu, ['pu_case'], .35); see(N.ch, ['ch_tank'], .3); P.cW = water(.345, 1, 0, .8, 0, N.ch); K.pipe([-3.5, .526, 1.0], [-2.5, .526, 1.0], .13, red);
+    var th = M('#B9C0CA', .35, .7); [[[-1.3, .62, 0], [-1.3, .34, -.8]], [[-1.3, .34, -.8], [1.9, .34, -.8]], [[1.9, .34, -.8], [1.9, .34, .2]], [[2.05, .5, .2], [2.32, .5, .2]], [[2.32, .5, .2], [2.32, 2.5, .2]]].forEach(function (a) { K.pipe(a[0], a[1], .05, th, pg); });
+    mark('pump', -.55, .62, .5, pg); mark('jk', 1.9, 1.1, .5, pg); mark('ch', 3.3, 1.0, .6, pg); mark('sw', 2.57, 1.65, .4, pg);
+    var mc = box(.8, 1.5, .4, M('#B8261C', .5), 2.95, .95, .25); K.text('동력제어반', .74, .2, .13, '#FFFFFF', 0, .48, .205, mc, 400); P.mcl = [0, 1].map(function (j) { var d = new T.Mesh(new T.SphereGeometry(.05, 18, 12), M('#3E434D')); d.position.set(-.18 + j * .36, .2, .2); mc.add(d); K.text(['주펌프', '충압펌프'][j], .36, .1, .07, '#FFFFFF', -.18 + j * .36, .07, .206, mc, 500); return d; }); A.mcc = mc;
+    /* 감시제어반 */
+    P.st = {}; P.pn = K.board(1.7, 1.0, 420, function (g, w, h) { g.fillStyle = '#232B3B'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7F8BA3'; g.lineWidth = w * .012; g.strokeRect(0, 0, w, h); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 ' + h * .13 + 'px ' + K.FONT; g.fillText('감시제어반', w / 2, h * .13); [['화재', 'fire', '#FF3B2A'], [cur === 'hyd' ? '저수위' : cur === 'pre' ? '밸브 개방' : '밸브 작동', 'valve', '#FFB02E'], ['충압펌프', 'jk', '#36D67A'], ['주펌프', 'pump', '#36D67A']].forEach(function (a, i) { var x = w * (.27 + .46 * (i % 2)), y = h * (.4 + .36 * Math.floor(i / 2)); g.beginPath(); g.arc(x, y - h * .04, h * .075, 0, 7); g.fillStyle = P.st[a[1]] ? a[2] : '#4A5263'; g.fill(); g.font = '700 ' + h * .1 + 'px ' + K.FONT; g.fillStyle = P.st[a[1]] ? '#FFFFFF' : '#AEB7C7'; g.fillText(a[0], x, y + h * .12); }); }, -4.7, H + 1.5, .14, null, true); box(1.8, 1.1, .12, dark, -4.7, H + 1.5, .06); A.panel = P.pn;
+    var px = -1.74, pz = 1.16, py = 2.03, src = [[-3.5, .53, 1.0], [px, .53, 1.0], [px, py, pz]], pipeH = M('#C42C20', .45, .1), r = .075;
+    /* 옥내소화전 */
+    var h = G.hyd = new T.Group(); S.add(h); [H, F].forEach(function (y, j) { path([j ? [4.3, H + 2.6, .4] : [1.5, py, pz]].concat(j ? [[4.3, F + 2.6, .4], [3.0, F + 2.6, .4], [3.0, F + 2.3, .12]] : [[4.3, py, pz], [4.3, py, .4], [4.3, H + 2.6, .4]]), r, pipeH, h); if (!j) path([[4.3, H + 2.6, .4], [3.0, H + 2.6, .4], [3.0, H + 2.3, .12]], r, pipeH, h);
+      var b = G['b' + (j + 1)] = copy(N.hyd); b.scale.setScalar(.75); b.position.set(2.62, y + 1.5, .2); h.add(b); part(b, 'hyd_lamp').forEach(function (m) { K.glow(m, true, '#FF2A1C'); }); K.text('소화전', .8, .24, .19, '#C4201A', .7, -.24, .024, part(b, 'hyd_door')[0], 500); });
+    mark('box2', 2.62, F + 1.2, .4, h); mark('lamp2', 2.62, F + 2.15, .48, h); mark('riser', 4.3, H + 1.5, .45, h); P.pH = path(src.concat([[4.3, py, pz], [4.3, py, .4], [4.3, F + 2.6, .4], [3.0, F + 2.6, .4], [3.0, F + 2.3, .15]]));
+    var cv = P.cv = new T.CatmullRomCurve3([[2.995, F + 1.42, .2], [2.98, F + 1.1, .4], [2.95, F + .3, .6], [2.6, F + .07, 1.2], [1.4, F + .07, 2.5], [-.2, F + .07, 2.9], [-1.2, F + .12, 2.5], [-1.5, F + .6, 2.15], [-1.95, F + .98, 2.1]].map(function (p) { return V(p[0], p[1], p[2]); })); P.hose = new T.Mesh(new T.TubeGeometry(cv, 120, .045, 12), M('#E8E2D0', .85)); P.hose.castShadow = true; h.add(P.hose);
+    P.nz = copy(part(N.hyd, 'noz')[0]); P.nz.scale.setScalar(.8); P.nz.position.set(-2.1, F + 1.01, 2.1); P.nz.rotation.z = 1.36; h.add(P.nz); P.men = [K.person('#3E6FA8', 1, h, [[-1.82, F + .96, 2.1], [-2.0, F + 1.0, 2.1]], [-1.68, F + .03, 1.82], -Math.PI / 2), K.person('#A8683E', 1, h, [[3.02, F + 1.66, .42], [3.06, F + 1.58, .42]], [3.32, F + .03, .95], -2.6)]; mark('man1', -1.68, F + 1.7, 1.9, h); mark('man2', 3.32, F + 1.7, .95, h);
+    /* 스프링클러: 습식 · 준비작동식이 배관을 같이 쓰고 밸브와 2차측 색만 다름 */
+    ['wet', 'pre'].forEach(function (m) {
+      var g = G[m] = new T.Group(); S.add(g); var dry = M('#9A9CA3', .5, .3); if (m === 'pre') P.sec = M('#9A9CA3', .5, .3); path([[1.5, py, pz], [5.6, py, pz], [5.6, py, .4], [5.6, F + .42, .4], [4.5, F + .42, .4], [4.5, F + .55, .4]], r, pipeH, g); path([[5.6, H + .42, .4], [4.5, H + .42, .4], [4.5, H + .55, .4]], r, pipeH, g);
+      [H, F].forEach(function (y, j) { var sec = m === 'wet' ? pipeH : j ? P.sec : dry; path([[4.5, y + 1.9, .4], [4.5, y + 2.4, .4], [4.5, y + 2.4, 2], [-5.4, y + 2.4, 2]], .06, sec, g); var k = m === 'wet' ? 'av' : 'pv', v = G[m + 'v' + (j + 1)] = copy(N[k]); v.scale.setScalar(.4); v.position.set(4.5, y + 1.22, .4); g.add(v); see(v, [k + '_body', k + '_cover', k + '_cover_bolt'], .3); if (m === 'pre') part(v, 'pv_man').concat(part(v, 'pv_mbtn'), part(v, 'pv_mcap'), part(v, 'pv_mled')).forEach(function (q) { q.position.x -= .15; });
+        [-4.6, -1.6, 1.4].forEach(function (x, n) { var s = copy(N.sp); s.scale.setScalar(.2); s.rotation.z = Math.PI; s.position.set(x, y + 2.66, 2); g.add(s); if (j && !n) G[m + 'h'] = s; }); });
+      part(G[m + 'v2'], m === 'wet' ? 'av_wire' : 'pv_wire').concat(part(G[m + 'v1'], m === 'wet' ? 'av_wire' : 'pv_wire')).forEach(function (w) { w.visible = false; });
+    });
+    mark('v2', 4.5, F + 1.25, .65); mark('vs', 4.92, F + (1.5), .5); mark('vw', 4.5, F + .66, .65); mark('br', -.1, F + 2.4, 2.06); mark('h1', -4.6, F + 2.62, 2.1); mark('h2', -1.6, F + 2.62, 2.1);
+    var bl = new T.Mesh(new T.CylinderGeometry(.17, .17, .09, 40), red); bl.rotation.x = Math.PI / 2; bl.position.set(2.9, F + 2.05, .06); [G.wet, G.pre].forEach(function (g) { g.add(bl.clone()); }); mark('bell2', 2.9, F + 2.05, .14); P.pS = path(src.concat([[5.6, py, pz], [5.6, py, .4], [5.6, F + .42, .4], [4.5, F + .42, .4], [4.5, F + 2.4, .4], [4.5, F + 2.4, 2], [-4.6, F + 2.4, 2]])); P.cutS = 0; (function () { var v = V(0, 0, 0); for (var u = 0; u < 1; u += .002) { P.pS.at(u, v); if (v.x < 4.55 && v.y > F + 1.0 && v.z < .5) { P.cutS = u; break; } } })();
+    /* 감지기 두 회로 (준비작동식) */
+    var ca = M('#3FA9E0', .5), cb = M('#4FC08A', .5), or = M('#F08A2A', .5), y2 = 3 * H - .16; P.wa = path([[-5.5, y2, 2.7], [2.4, y2, 2.7], [3.3, y2, 2.7], [3.3, y2, .08], [3.3, H + 2.75, .08], [-3.9, H + 2.75, .08], [-3.9, H + 1.9, .08]].map(function (p) { return p; }), .022, ca, G.pre); P.wb = path([[-3.7, y2, 3.2], [2.4, y2, 3.2], [3.45, y2, 3.2], [3.45, y2, .08], [3.45, H + 2.66, .08], [-4.1, H + 2.66, .08], [-4.1, H + 1.9, .08]], .022, cb, G.pre); P.wo = path([[-4.3, H + 1.9, .1], [-4.3, H + 2.56, .1], [3.6, H + 2.56, .1], [3.6, F + 2.7, .1], [4.92, F + 2.7, .1], [4.92, F + 1.45, .4]], .022, or, G.pre);
+    [[-5.5, 2.7, 'da'], [-3.7, 3.2, 'db'], [-2.4, 2.7], [-.8, 3.2], [.6, 2.7], [2.2, 3.2]].forEach(function (a) { var d = new T.Group(); d.position.set(a[0], 3 * H - .15, a[1]); G.pre.add(d); [[.17, .06, 0], [.13, .07, -.06]].forEach(function (q) { var c = new T.Mesh(new T.CylinderGeometry(q[0], q[0] * .85, q[1], 32), wht); c.position.y = q[2]; d.add(c); }); var e = new T.Mesh(new T.SphereGeometry(.035, 14, 10), M('#3E434D')); e.position.set(0, -.03, .16); d.add(e); if (a[2]) { A[a[2]] = d; P[a[2]] = e; } });
+    /* 물 · 불 · 연기 · 소리 */
+    var drop = K.paint(64, 64, function (g) { var a = g.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(.6, 'rgba(255,255,255,.95)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); });
+    P.flow = dots(110, '#2FC0FF', .2, false, drop); P.full = dots(70, '#2FA8F5', .17, false, drop); P.jet = dots(110, '#4AA6F7', .2, false); P.spr = dots(190, '#3C9AF2', .15, false); P.or = dots(16, '#FFB04A', .42, true); P.sg = dots(16, '#FF5A3C', .42, true); P.sm = dots(46, '#4A4A50', .6, false); P.fl = []; for (i = 0; i < 9; i++) { var f = K.sprite(K.flame(), '#FFFFFF', 1, true); f.k = i / 9; f.x = ((i * 5) % 9 - 4) * .08; P.fl.push(f); } P.fg = new T.PointLight('#FF7A2A', 0, 6); P.fg.position.set(-4.6, F + 1.4, 2.6); S.add(P.fg);
+    P.wv = []; ['bell2', 'panel'].forEach(function (k) { for (var j = 0; j < 3; j++) { var w = new T.Mesh(new T.TorusGeometry(1, .018, 8, 60), new T.MeshBasicMaterial({ color: '#FFD23F', transparent: true, depthWrite: false, toneMapped: false })); w.k = j / 3; w.o = k; S.add(w); P.wv.push(w); } });
+  }
+  function dist(v) { var a = K.w / K.h, tan = Math.tan(C.fov * Math.PI / 360); return v === ALL ? Math.max(5.25 / tan, 7.0 / tan / a) + 2.2 : v[4] * Math.max(1, 1.35 / a); }
+  function hide(a, x) { a.forEach(function (p) { p.visible = !!x; }); }
+  function choose(m, p, snap) {
+    var was = cur; cur = m; step = p; t0 = performance.now(); var s = SET[m].s[p]; on = {}; (s.a || '').split(' ').forEach(function (x) { on[x] = 1; }); cam.held = false; cam.zoom = 1; $('ttl').textContent = K.q.get('title') || SET[m].n; $('msg').textContent = s.m; K.items(s.l);
+    K.buttons($('btns'), SET[m].s.map(function (x, i) { return [x.b, function () { choose(cur, i); }, i === step ? 'on' : '']; })); K.buttons($('pick'), ms.length > 1 ? ms.map(function (k) { return [SET[k].n.replace('설비', ''), function () { choose(k, 0); }, k === cur ? 'on' : '']; }) : []);
+    K.clearTags(); s.t.forEach(function (t) { var o = A[t[0]]; K.tag(function (v) { return o.getWorldPosition(v); }, t[1], t[2], t[3]); });
+    ['hyd', 'wet', 'pre'].forEach(function (k) { G[k].visible = k === cur; }); hide(P.fl, on.fire); hide(P.sm, on.fire); hide(P.jet, on.hose && on.flow); hide(P.spr, on.open); hide(P.flow, on.flow || on.up || on.open || on.fill); hide(P.full, on.dry || !p || cur === 'pre' && !on.flow && !on.up && !on.off); hide(P.sg, on.sig || on.d1 && !on.valve); hide(P.or, on.sig); hide(P.wv, on.bell);
+    P.hose.visible = P.nz.visible = !!on.hose && !on.off; P.men[0].visible = P.men[1].visible = !!on.hose && !on.off; ['hyd_fold', 'hyd_tail', 'noz_coup', 'noz_body', 'noz_grip'].forEach(function (n) { part(G.b2, n).forEach(function (o) { o.visible = !on.hose; }); }); part(G.b2, 'hyd_run').forEach(function (o) { K.glow(o, on.pump, '#FF2418'); });
+    var st = { fire: on.fire && (on.d1 || on.valve), valve: on.valve, jk: 0, pump: on.pump }; P.st = st; P.pn.draw(); K.glow(P.mcl[0], on.pump, '#36D67A'); K.glow(P.da, on.d1, '#FF2418'); K.glow(P.db, on.d2, '#FF2418'); P.sec.color.set(on.dry && !on.up || !step || !on.valve ? '#9A9CA3' : '#C42C20'); part(N.ch, 'ch_led1').forEach(function (o) { K.glow(o, on.pump || on.low, '#FF2418'); });
+    ['wet', 'pre'].forEach(function (k) { part(G[k + 'h'], 'sp_bulb').concat(part(G[k + 'h'], 'sp_cap'), part(G[k + 'h'], 'sp_seal')).forEach(function (o) { o.visible = !(on.open || on.off); }); }); if (snap) aim(1); else if (was !== m) aim(.5);
+  }
+  function aim(e) { var v = SET[cur].s[step].v; cam.c.x += (v[0] - cam.c.x) * e; cam.c.y += (v[1] - cam.c.y) * e; cam.c.z += (v[2] - cam.c.z) * e; if (!cam.held) { cam.yaw += ((v === ALL ? 0 : v[5] === undefined ? .12 : v[5]) - cam.yaw) * e; cam.pitch += (v[3] - cam.pitch) * e; } cam.dist += (dist(v) - cam.dist) * e; }
+  function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  function frame(now) {
+    var t = now / 1000, k = (now - t0) / 1000, calm = K.calm, sp = cur !== 'hyd'; if (K.still) t = k = 3; aim(calm ? 1 : .07); var r = cam.dist * cam.zoom; C.position.set(cam.c.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * r, cam.c.y + Math.sin(cam.pitch) * r, cam.c.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * r); C.lookAt(cam.c);
+    /* 펌프 · 챔버 */
+    var pr = on.low ? .72 - ease(.2, 1.6, k) * .34 : on.pump ? .6 : .72, w = .25 + pr; P.cW.scale.y = w; P.cW.position.y = .42 + w / 2; if (N.ch_g_pin) N.ch_g_pin.rotation.z = (135 - 270 * pr) * Math.PI / 180; if (on.pump) N.pu_imp.rotation.x = N.pu_shaft.rotation.x = calm ? .4 : t * 14; part(N.pu, 'pu_motor').forEach(function (m) { m.material.emissive.set('#2E7BD6'); m.material.emissiveIntensity = on.pump ? .5 : 0; });
+    /* 소화전함 · 유수검지장치 */
+    part(G.b2, 'hyd_door')[0].rotation.y = on.hose ? -1.95 : 0; part(G.b2, 'hyd_wheel')[0].rotation.z = on.fill ? ease(.2, 2, k) * 5.5 : 0;
+    var go = on.valve ? (on.up && on.dry ? ease(.6, 1.6, k) : 1) : on.open && cur === 'wet' ? 1 : 0; [['wetv2', 'av'], ['prev2', 'pv']].forEach(function (a) { part(G[a[0]], a[1] + '_flap')[0].rotation.z = go * 1.05; part(G[a[0]], a[1] + '_gwheel')[0].rotation.z = on.shut ? -ease(.3, 2.4, k) * 5 : 0; }); part(G.prev2, 'pv_latch')[0].rotation.z = -go * .9; part(G.prev2, 'pv_coil').forEach(function (o) { K.glow(o, on.valve, '#FF7A2A', '#15181E'); }); part(G.wetv2, 'av_sw_box').forEach(function (o) { K.glow(o, on.valve, '#3FA0FF', '#34609F'); });
+    /* 물: 가득 찬 배관은 멈춘 파란 점, 흐르면 움직이는 점 */
+    var L = sp ? P.pS : P.pH, end = cur === 'pre' && (on.dry || !step) ? P.cutS : 1; P.full.forEach(function (p) { if (!p.visible) return; L.at(p.k * end, p.position); p.position.z += .1; p.material.opacity = .75; });
+    if (P.flow[0].visible) { var from = 0, to = 1, v = .1; if (!on.pump) from = sp ? (cur === 'pre' ? P.cutS - .06 : .3) : .3; if (on.up) to = on.dry ? P.cutS + .25 * ease(1, 3, k) : P.cutS + (1 - P.cutS) * (calm ? .8 : Math.min(1, k / 5)); P.flow.forEach(function (p) { var u = from + (calm ? p.k : (p.k + t * v / (1 - from)) % 1) * (1 - from); p.material.opacity = u <= to ? 1 : 0; L.at(u, p.position); p.position.z += .1; }); }
+    if (on.fill || on.hose && on.flow) { var hw = P.flow.length; for (var i = 0; i < 26; i++) { var h = P.flow[hw - 1 - i], uu = calm ? i / 26 : (i / 26 + t * .35) % 1; P.cv.getPoint(uu, h.position); h.position.y += .05; h.material.opacity = on.flow || uu < k * .5 ? 1 : 0; } }
+    P.jet.forEach(function (p) { if (!p.visible) return; var u = (p.k + t * .9) % 1, q = .02 + u * .3; p.position.set(-2.3 - u * 2.2, F + 1.06 + u * .75 - u * u * 1.1 + (p.r - .5) * q, 2.1 + (p.q - .5) * q); p.scale.setScalar(.1 + u * .22); p.material.opacity = .9 - u * .4; });
+    P.spr.forEach(function (p) { if (!p.visible) return; var u = (p.k + t * .7) % 1, an = p.r * 6.283, q = .3 + p.q * 1.15; p.position.set(-4.6 + Math.cos(an) * q * Math.sqrt(u), F + 2.8 - .1 * u - 2.6 * u * u, 2 + Math.sin(an) * q * Math.sqrt(u)); p.material.opacity = .95 - u * .4; });
+    /* 불: 물을 뿌리면 줄어듦 */
+    if (on.fire) { var wet = on.flow, big = wet ? Math.max(.45, 1 - k * .07) : 1; P.fl.forEach(function (p) { var u = calm ? p.k : (p.k + t * 1.1) % 1, z = .95 * big * (1 - u * .5); p.position.set(-4.6 + p.x * (1 - u * .5), F + .85 + u * .8 * big, 2.1 + p.k * .01); p.scale.set(z * .62, z * 1.15, 1); p.material.opacity = Math.min(1, u * 6) * (1 - u); }); P.sm.forEach(function (p) { var u = calm ? p.k : (p.k + t * .13) % 1, up = Math.min(1, u / .5), o = Math.max(0, (u - .5) / .5); p.position.set(-4.6 + (p.r - .5) * (.3 + up * .4 + o * 2.8), F + 1.3 + up * 1.3 - o * .1, 1.6 + p.q * (.2 + o * 2.2)); p.scale.setScalar(.35 + up * .5 + o * .5); p.material.opacity = Math.min(1, u * 7) * (1 - u) * .55; }); P.fg.intensity = (9 + (calm ? 0 : Math.sin(t * 17) + Math.sin(t * 29))) * big; } else P.fg.intensity = 0;
+    P.sg.forEach(function (p, i) { if (!p.visible) return; var b = i % 2 && on.d2, u = calm ? p.k : (p.k + t * .22) % 1; (b ? P.wb : P.wa).at(u, p.position); p.position.z += .06; if (i % 2 && !on.d2) p.material.opacity = 0; else p.material.opacity = 1; }); P.or.forEach(function (p) { if (!p.visible) return; P.wo.at(calm ? p.k : (p.k + t * .25) % 1, p.position); p.position.z += .06; });
+    P.wv.forEach(function (w) { if (!w.visible) return; var u = calm ? w.k + .2 : (w.k + t * .8) % 1; A[w.o].getWorldPosition(w.position); w.position.z += .12; w.scale.setScalar(.15 + u * .75); w.material.opacity = 1 - u; });
+    K.R.render(S, C); K.drawTags();
+  }
+  function go(n) { var i = ms.indexOf(cur), s = step + n; if (s < 0) { if (!i) return false; choose(ms[i - 1], SET[ms[i - 1]].s.length - 1); return true; } if (s >= SET[cur].s.length) { if (i + 1 >= ms.length) return false; choose(ms[i + 1], 0); return true; } choose(cur, s); return true; }
+  function left() { var i = ms.indexOf(cur), n = SET[cur].s.length - 1 - step; for (i++; i < ms.length; i++) n += SET[ms[i]].s.length; return n; }
+  $('ttl').textContent = SET[cur].n; K.fail('모형을 불러오는 중입니다.');
+  K.load('water.glb').then(function (a) { N = a; K.size(); build(); choose(cur, step, true); K.orbit(cam, null, function () { go(-1); }); window.__dv = { ids: ms, at: function () { return [cur, step]; }, go: go, left: left, choose: choose, tags: function () { return K.tags; } }; K.start(frame); }).catch(function (e) { console.warn(e); K.fail('모형을 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); });
+  window.fxLeft = function () { return K.key && window.__dv ? left() : 0; }; window.fxStep = function (d) { return K.key && window.__dv ? go(d > 0 ? 1 : -1) : false; };
+})();
+</script>
+</body>
+</html>

@@ -11,13 +11,14 @@
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
 <script src="kit3d.js"></script>
+<script src="device-water.js"></script>
 </head>
 <body>
 <svg id="lines"></svg><div id="note"></div><div id="tags"></div><div id="pick"></div>
 <div id="side"><div id="ttl"></div><div id="msg" role="status"></div><ol id="list"></ol><div id="btns" class="two"></div></div>
 <script>
-/* 장비를 돌려 보고, 부품으로 나눠 보고, 작동시켜 보는 3D 화면입니다. 모형 devices.glb · pumper.glb 는 tools/make_devices_model.py(Blender)가 만듭니다.
-   주소 옵션: ?d=heat,fixed,smoke,call,bell,pilot,eol,batt,truck (보여 줄 장비. 여러 개면 아래에 고르는 단추)   &p=1(처음 보일 단계)   &title= &note=
+/* 장비를 돌려 보고, 부품으로 나눠 보고, 작동시켜 보는 3D 화면입니다. 모형 devices.glb · pumper.glb 는 tools/make_devices_model.py(Blender)가 만듭니다. 물 쓰는 장비 다섯(hydrant · wpump · head · alarmv · preact)은 device-water.js 와 water.glb 에 있습니다.
+   주소 옵션: ?d=heat,fixed,smoke,call,bell,pilot,eol,batt,truck,hydrant,wpump,head,alarmv,preact (보여 줄 장비. 여러 개면 아래에 고르는 단추)   &p=1(처음 보일 단계)   &title= &note=
               &key=1(리모컨의 다음 · 이전으로 단계 진행)   &still=1(멈춘 한 장면) */
 (function () {
   var K = Kit3D({ fov: 26, env: .5 }); if (!K) return;
@@ -69,8 +70,9 @@
       { b: '물과 펌프 보기', m: '물탱크의 물을 펌프가 밀어 내면 옆의 방수구로 나갑니다. 소화전의 물은 흡수구로 받습니다.', w: 'act', a: 'water', g: 1, t: [['tank', '물탱크', .1, -.36, [1.4, 2.3, .2]], ['pump', '소방펌프', -.12, .4, [-.48, 1.0, .3]], ['outlet', '방수구', -.34, -.3, [-.6, 1.4, 1.25]], ['inlet', '흡수구', .12, .44, [-.48, 1.0, 1.25]]], l: ['물탱크|싣고 간 물로 먼저 불을 끕니다', '소방펌프|물을 센 힘으로 밀어 냅니다', '방수구|호스를 이어 물을 내보냅니다', '흡수구|바깥의 물을 받습니다'] },
       { b: '지붕 보기', m: '지붕에는 사다리와, 차에서 바로 물을 쏘는 방수포가 있습니다.', w: 'roof', t: [['ladder', '사다리', .28, -.2, [.8, .1, 0]], ['monitor', '방수포', -.3, -.2, [-.3, .35, 0]], ['rail', '난간', .34, .14, [3.2, 3.08, 1.08]]], l: ['방수포|호스를 펴지 않고 물을 쏠 수 있습니다', '사다리|창문이나 낮은 지붕에 댑니다'] }] }
   };
+  var N = {}, G = {}, P = {}, WD = WaterDev({ K: K, N: N, P: P, G: G, dots: dots, mv: mv, smooth: smooth, heat: heatUp }); Object.assign(DEV, WD.DEV);
   var ids = (K.q.get('d') || 'heat,fixed,smoke,call,bell,pilot,eol,batt,truck').split(',').filter(function (d) { return DEV[d]; }); if (!ids.length) ids = ['heat'];
-  var N = {}, cur = ids[0], step = Math.max(0, Math.min(DEV[cur].s.length - 1, +K.q.get('p') || 0)), t0 = 0, open = 0, ghost = 0, cam = { yaw: 0, pitch: 0, dist: 0, zoom: 1, lo: -.25, hi: 1.3, c: V(0, 0, 0) }, G = {}, P = {}, box = K.box, M = K.M, soft, sun, sunk, bgA = new T.Color('#1B2233'), bgB = new T.Color('#04050A');
+  var cur = ids[0], step = Math.max(0, Math.min(DEV[cur].s.length - 1, +K.q.get('p') || 0)), t0 = 0, open = 0, ghost = 0, cam = { yaw: 0, pitch: 0, dist: 0, zoom: 1, lo: -.25, hi: 1.3, c: V(0, 0, 0) }, box = K.box, M = K.M, soft, sun, sunk, bgA = new T.Color('#1B2233'), bgB = new T.Color('#04050A');
   function each(names, f) { names.forEach(function (n) { Object.keys(N).forEach(function (k) { if (k === n || k.replace(/\.\d+$/, '') === n || n === 'slat' && /^slat_/.test(k) || n === 'sbar' && /^sbar_/.test(k)) f(N[k]); }); }); }
   function rnd(i) { var v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }
   function dots(to, n, c, s, add) { var a = [], i; for (i = 0; i < n; i++) { var p = K.sprite(soft, c, s, add, to); p.k = i / n; p.r = rnd(i * 2 + 1); p.q = rnd(i * 2 + 2); p.visible = false; a.push(p); } return a; }
@@ -106,6 +108,7 @@
       });
       N.art.children.forEach(function (b) { b.renderOrder = 1; }); P.wat = dots(G.truck, 40, '#6CC8FF', .22, true); P.bea = [.52, -.52].map(function (z) { var p = K.sprite(soft, '#FF3A2A', 1.6, true, G.truck); p.position.set(-3.1, 2.9, z); return p; }); P.hl = [.82, -.82].map(function (z) { var p = K.sprite(soft, '#FFF3CF', 1.1, true, G.truck); p.position.set(-3.8, 1.0, z); return p; });
     }
+    if (N.hyd) WD.build();
     Object.keys(N).forEach(function (k) { var b = N[k]; if (b.isMesh && b.material) { b.rough = b.material.color.clone(); } });
   }
   function views() { var d = DEV[cur], s = d.s[step], v = d.v, k = s.w || (s.o ? 'open' : s.g && v.act ? 'act' : 'view'); return v[k]; }
@@ -117,7 +120,7 @@
     K.clearTags(); (s.t || []).forEach(function (t) { var o = N[t[0]] || K.find(N, t[0])[0]; if (!o) { console.warn('없는 부품', t[0]); return; } var at = V(t[4][0], t[4][1], t[4][2]); K.tag(function (v) { v.copy(at); return o.home && o.isMesh ? o.parent.localToWorld(v.add(o.position).sub(o.home)) : o.localToWorld(v); }, t[1], t[2], t[3]); });
     if (snap || !same) snapCam(); if (K.still || K.calm) { open = s.o || 0; ghost = s.g || 0; }
   }
-  function fit(v) { var a = K.w / K.h, tan = Math.tan(C.fov * Math.PI / 360), wide = cur === 'truck' ? 4.7 : cur === 'eol' ? 3.5 : cur === 'batt' ? 2.75 : v[2]; if (cur === 'eol' && DEV.eol.s[step].o) wide = .9; if (cur === 'batt' && DEV.batt.s[step].o) wide = 1.4; return Math.max(v[2] / tan, wide / tan / a) * (cur === 'truck' ? (a < 1.3 ? 1 : .92) : 1.06); }
+  function fit(v) { var a = K.w / K.h, tan = Math.tan(C.fov * Math.PI / 360), wide = v[4] || (cur === 'truck' ? 4.7 : cur === 'eol' ? 3.5 : cur === 'batt' ? 2.75 : v[2]); if (cur === 'eol' && DEV.eol.s[step].o) wide = .9; if (cur === 'batt' && DEV.batt.s[step].o) wide = 1.4; return Math.max(v[2] / tan, wide / tan / a) * (cur === 'truck' ? (a < 1.3 ? 1 : .92) : 1.06); }
   function snapCam() { var v = views(); cam.yaw = v[0]; cam.pitch = v[1]; cam.dist = fit(v); cam.c.fromArray(v[3]); }
   function mv(n, x, y, z) { each([n], function (o) { o.position.set(o.home.x + x, o.home.y + y, o.home.z + z); }); }
   function smooth(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -162,6 +165,7 @@
       q = a === 'shut' ? 1 : 0; ['l', 'r'].forEach(function (z) { [0, 1, 2].forEach(function (i) { var o = N['sh_' + i + z], w = K.calm ? q : q ? smooth(.2 + i * .35, 1.3 + i * .35, k) : 0; o.up = q ? w : (o.up || 0) * (K.calm ? 0 : .88); o.scale.y = 1 - o.up * .95; }); });
       P.wat.forEach(function (p, i) { p.visible = a === 'water'; if (!p.visible) return; var u = (p.k + t * .28) % 1, side = i % 2 ? 1 : -1; if (u < .4) { u /= .4; p.position.set(.4 - .8 * u, 1.55 - .45 * u, 0); } else if (u < .7) { u = (u - .4) / .3; p.position.set(-.48 - .12 * u, 1.1 + .3 * u, side * u * 1.2); } else { u = (u - .7) / .3; p.position.set(-.6, 1.4 - u * u * .5, side * (1.2 + u * 1.3)); p.material.opacity = 1 - u; return; } p.material.opacity = 1; });
     }
+    if (WD.DEV[cur]) WD.frame(cur, s, t, k, K.calm);
     K.R.render(S, C); K.drawTags();
   }
   function heatUp(on, f, t) { P.hot.forEach(function (p) { p.visible = on; if (!on) return; var u = (p.k + t * (.2 + f * .5)) % 1; p.position.set((p.r - .5) * 1.5, -1.05 + u * .85, (p.q - .5) * 1.2); p.material.opacity = f * Math.min(1, u * 4) * (1 - u); p.scale.setScalar(.22 + f * .16); }); }
@@ -169,8 +173,8 @@
   function go(n) { var i = ids.indexOf(cur), s = step + n; if (s < 0) { if (!i) return false; choose(ids[i - 1], DEV[ids[i - 1]].s.length - 1); return true; } if (s >= DEV[cur].s.length) { if (i + 1 >= ids.length) return false; choose(ids[i + 1], 0); return true; } choose(cur, s); return true; }
   function left() { var i = ids.indexOf(cur), n = DEV[cur].s.length - 1 - step; for (i++; i < ids.length; i++) n += DEV[ids[i]].s.length; return n; }
   $('ttl').textContent = DEV[cur].n; K.fail('모형을 불러오는 중입니다.');
-  Promise.all([ids.some(function (d) { return d !== 'truck'; }) ? K.load('devices.glb') : {}, ids.indexOf('truck') >= 0 ? K.load('pumper.glb') : {}]).then(function (a) {
-    Object.assign(N, a[0], a[1]); K.size(); build(); choose(cur, step, true); K.orbit(cam, null, function () { go(-1); });
+  Promise.all([ids.some(function (d) { return d !== 'truck' && !WD.DEV[d]; }) ? K.load('devices.glb') : {}, ids.indexOf('truck') >= 0 ? K.load('pumper.glb') : {}, ids.some(function (d) { return WD.DEV[d]; }) ? K.load('water.glb') : {}]).then(function (a) {
+    Object.assign(N, a[0], a[1], a[2]); K.size(); build(); choose(cur, step, true); K.orbit(cam, null, function () { go(-1); });
     window.__dv = { ids: ids, at: function () { return [cur, step]; }, go: go, left: left, choose: choose, tags: function () { return K.tags; } }; K.start(frame);
   }).catch(function (e) { console.warn(e); K.fail('모형을 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); });
   window.fxLeft = function () { return K.key && window.__dv ? left() : 0; }; window.fxStep = function (d) { return K.key && window.__dv ? go(d > 0 ? 1 : -1) : false; };

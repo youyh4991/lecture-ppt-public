@@ -307,7 +307,7 @@
   });
 
   /* 새로 생긴 것 알림: NEWS 번호를 올리면 기기마다 한 번 알려 줌 */
-  var NEWS = 14, NEWS_TEXT = '새로 생긴 것: 「RyuPT 효과 견본」 46~52장에서 수신기(P형 · R형)와 점검 시험, 감지기 · 발신기 · 경종의 속, 소방펌프차를 3D 로 볼 수 있습니다. 첫 화면에 「Fire box」(문서·사진·영상을 회사·집·휴대폰과 주고받는 내 파일 상자)가 생겼습니다. 편집 화면 [내보내기 → 직원과 공유] 에서는 화면과 코드를 함께 보는 HTML·MD 를 받을 수 있습니다';
+  var NEWS = 15, NEWS_TEXT = '새로 생긴 것: 「RyuPT 효과 견본」 53~56장에서 옥내소화전과 스프링클러(습식 · 준비작동식)의 물이 가는 길, 소화전함 · 펌프 · 헤드 · 밸브의 속을 3D 로 볼 수 있습니다. 46~52장에서는 수신기(P형 · R형)와 점검 시험, 감지기 · 발신기 · 경종의 속, 소방펌프차를 3D 로 볼 수 있습니다. 첫 화면에 「Fire box」(문서·사진·영상을 회사·집·휴대폰과 주고받는 내 파일 상자)가 생겼습니다. 편집 화면 [내보내기 → 직원과 공유] 에서는 화면과 코드를 함께 보는 HTML·MD 를 받을 수 있습니다';
   if (isHub) window.addEventListener('load', function () {
     setTimeout(function () { try { if (typeof Access !== 'undefined' && Access.isGuest) return; if ((+localStorage.getItem('ryu:news') || 0) >= NEWS) return; localStorage.setItem('ryu:news', String(NEWS)); if (typeof toast === 'function') toast(NEWS_TEXT, 12000, { label: '설명서 보기', run: function () { location.href = 'help.html'; } }); } catch (e) { } }, 4000);
   });
