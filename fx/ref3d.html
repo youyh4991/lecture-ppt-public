@@ -30,7 +30,7 @@ body.nocap #cap, body.nocap #note { display: none; }
          차  amb 119 구급차 · pump 소방펌프차 · tank 소방물탱크차 · ladder 고가사다리차 · heli 소방헬기
    옷 옵션: &rank=소방사|소방교|소방장 · &vest=1 (활동복 · 기동복) · &season=ha (기동복 · 근무복 하계) · &tie=0 (근무복 넥타이 없음)
    차 옵션: &up=1 (고가사다리차 사다리 편 모습) · &spin=1 (헬기 날개 돎)
-   공통: &view=front|left|back|right|q · &auto=1 (천천히 돎) · &still=1 (멈춘 한 장면) · &ui=0 (버튼 없음) · &cap=0 (제목 · 설명 글 없음)
+   공통: &view=front|left|back|right|q · &auto=1 (천천히 돎) · &still=1 (멈춘 한 장면) · &ui=0 (버튼 없음) · &cap=0 (제목 · 설명 글 없음) · &zoom=1.3 (모형을 크게, 0.5 ~ 2)
    표지 그림: 소방마크 · 활동복 계급장 = assets/ref-firegear/gpt-ref/patch/ (94장 실제 사진), 새매 = b-sobang.png, 견장 · 금속 계급장 = r-*.png (별표 도면),
    가슴표장 = b-gaseum.png. 태극기는 그려 넣음. 그림이 없으면(공개 사이트 등) 그 자리를 무늬 없이 둡니다. */
 (function () {
@@ -856,7 +856,8 @@ body.nocap #cap, body.nocap #note { display: none; }
   if (MODEL === 'heli') { VIEWS.right[2] = '오른쪽'; VIEWS.left[2] = '왼쪽'; }
   const TGT = { amb: 1.15, pump: 1.55, tank: 1.6, ladder: 1.9, heli: 2.0 }[MODEL] || (MODEL === 'jeongbok' ? 0.93 : 0.93);
   const TARGET = new THREE.Vector3(0, TGT, 0);
-  const DIST = { amb: 12, pump: 16, tank: 19, ladder: 22, heli: 26 }[MODEL] || 3.8;
+  const ZOOM = Math.min(2, Math.max(0.5, parseFloat(q.get('zoom')) || 1));
+  const DIST = ({ amb: 12, pump: 16, tank: 19, ladder: 22, heli: 26 }[MODEL] || 3.8) / ZOOM;
   const cam = { th: 0, ph: 0, d: DIST, tth: 0, tph: 0, td: DIST, ty: TGT, tty: TGT };
   function setView(k, inst) {
     const v = VIEWS[k] || VIEWS.front; cam.tth = v[0] * Math.PI / 180; cam.tph = v[1] * Math.PI / 180; cam.td = DIST * (MODEL === 'ladder' && state.up ? 3.4 : 1);
