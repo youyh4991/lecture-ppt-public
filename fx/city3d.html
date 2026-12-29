@@ -6,7 +6,7 @@
 <title>3D 현장</title>
 <style>
   /* 거리와 건물을 진짜 3D 로 세우고, 누를 때마다 카메라가 옮겨 갑니다. (three.js 는 app/vendor/three.lite.js 에 있어 인터넷이 필요 없음)
-     장면: ?scene=villa(펌프차 도착, 네 단계) · deploy(선착대 배치, 일곱 단계)   글에서 ~ 뒤는 작은 근거 줄
+     장면: ?scene=villa(펌프차 도착, 네 단계) · deploy(선착대 배치, 일곱 단계) · ems(구급 출동 한 건, 네 단계. 불은 나지 않음)   글에서 ~ 뒤는 작은 근거 줄
      소방차 색과 무늬: 소방장비 기본규격 KFS-1-0006-2023-01 (livery.js, 소방주황). 예전 빨강은 &color=red
      주소 옵션: ?time=dusk(저녁) · day(낮) &labels=제목|글1|글2|글3|글4(단계마다 나오는 글. 줄을 바꿀 곳은 / ) &names=화점|현관|펌프차|옆 골목|건물 뒤(마지막 단계의 이름표)
      &note=작은 글 &at=2(처음 단계) &key=1(발표 리모컨으로 한 단계씩) &still=1(멈춘 한 장면, &at 과 함께)
@@ -30,7 +30,7 @@
 <div id="shade"></div><svg id="sv"></svg><div id="ls"></div><div id="ti"></div><div id="cap"></div><div id="nt"></div>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day', DEP = q.get('scene') === 'deploy', LV = window.Livery, PAINT = q.get('color') === 'red' ? '#D8301F' : LV.C.lit;
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day', DEP = q.get('scene') === 'deploy', EMS = q.get('scene') === 'ems', LV = window.Livery, PAINT = q.get('color') === 'red' ? '#D8301F' : LV.C.lit;
   var say = function (s) { $('cap').textContent = s; $('cap').classList.add('on'); };
   if (!window.THREE) return say('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return say('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
@@ -96,7 +96,7 @@
   var FX = [-5.25, -1.75], VW = 14, VD = 11, VZ = -4.5;
   house(0, VZ, VW, VD, 4, { c: '#E3D3BE', trim: '#F6EEE1', gap: 3.5, lit: .3, skip: function (f, k, i) { return f === 's' && (k === 2 && i < 2 || !k && i === 2); } });
   /* 불난 창 두 곳, 현관, 뒷문, 발코니 */
-  FX.forEach(function (x) { B.box(2.32, 1.67, .16, '#3A322E', x, 7.65, 1); W.box(2.05, 1.4, .2, day ? '#FF9A3C' : '#FF8A2C', x, 7.65, 1); });
+  if (!EMS) FX.forEach(function (x) { B.box(2.32, 1.67, .16, '#3A322E', x, 7.65, 1); W.box(2.05, 1.4, .2, day ? '#FF9A3C' : '#FF8A2C', x, 7.65, 1); });
   B.box(3, .22, 1.7, '#F6EEE1', 1.75, 2.75, 1.8); B.box(2.3, 2.4, .2, '#5B5148', 1.75, 1.2, 1); W.box(.95, 2.1, .24, '#FFE2A8', 1.22, 1.1, 1); W.box(.95, 2.1, .24, '#FFE2A8', 2.28, 1.1, 1); B.box(2.9, .16, 1.5, '#CFC8C0', 1.75, .1, 1.7);
   [[5.25, 1], [5.25, 2], [5.25, 3], [1.75, 2]].forEach(function (a) { B.box(2.7, .14, .9, '#F6EEE1', a[0], a[1] * 3 + .72, 1.4); B.box(2.7, .08, .08, '#7D7468', a[0], a[1] * 3 + 1.6, 1.8); for (var i = 0; i < 9; i++) B.box(.05, .85, .05, '#7D7468', a[0] - 1.3 + i * .325, a[1] * 3 + 1.18, 1.8); });
   B.box(1.2, 2.2, .24, '#6E8296', -3.5, 1.1, -10.02); B.box(2, .16, 1.2, '#F6EEE1', -3.5, 2.6, -10.5);
@@ -167,7 +167,7 @@
   if (!day) { var hl = plane(9, 6, new T.MeshBasicMaterial(add(pool, { opacity: .8 })), -8.6, .1, 0, -Math.PI / 2, 0, truck); }
 
   /* ---------- 걷는 대원 ---------- */
-  function crew(suit, hat) { var g = new T.Group(), b = new Batch(), TAN = suit || '#B9955B', YEL = '#C9E23C', leg = []; b.add(CYL, TAN, 0, 1.12, 0, .46, .68, .36); b.box(.48, .07, .38, YEL, 0, .95, 0); b.box(.48, .07, .38, YEL, 0, 1.25, 0); b.add(BALL, '#E2B48F', 0, 1.6, 0, .28, .32, .28); b.add(BALL, hat || '#22242B', 0, 1.68, 0, .4, .34, .38); if (!suit) b.add(CYL, '#E4C52F', 0, 1.18, -.26, .2, .56, .2); [1, -1].forEach(function (s) { b.add(CYL, TAN, s * .3, 1.1, .05, .15, .6, .15, 0, -.25, s * .12); b.add(BALL, '#22242B', s * .33, .82, .13, .15, .15, .15); }); b.mesh(MS, g); [1, -1].forEach(function (s) { var l = new T.Group(), k = new Batch(); k.add(CYL, TAN, 0, -.34, 0, .2, .66, .2); k.box(.22, .06, .22, YEL, 0, -.5, 0); k.box(.2, .13, .32, '#1C1D23', 0, -.73, .05); k.mesh(MS, l); l.position.set(s * .12, .8, 0); g.add(l); leg.push(l); }); g.scale.set(1.2, 1.2, 1.2); S.add(g); g.visible = false; return { g: g, leg: leg }; }
+  function crew(suit, hat, pants) { var g = new T.Group(), b = new Batch(), TAN = suit || '#B9955B', YEL = pants ? TAN : '#C9E23C', leg = []; b.add(CYL, TAN, 0, 1.12, 0, .46, .68, .36); b.box(.48, .07, .38, YEL, 0, .95, 0); b.box(.48, .07, .38, YEL, 0, 1.25, 0); b.add(BALL, '#E2B48F', 0, 1.6, 0, .28, .32, .28); b.add(BALL, hat || '#22242B', 0, 1.68, 0, .4, .34, .38); if (!suit) b.add(CYL, '#E4C52F', 0, 1.18, -.26, .2, .56, .2); [1, -1].forEach(function (s) { b.add(CYL, TAN, s * .3, 1.1, .05, .15, .6, .15, 0, -.25, s * .12); b.add(BALL, '#22242B', s * .33, .82, .13, .15, .15, .15); }); b.mesh(MS, g); [1, -1].forEach(function (s) { var l = new T.Group(), k = new Batch(); k.add(CYL, pants || TAN, 0, -.34, 0, .2, .66, .2); k.box(.22, .06, .22, pants || YEL, 0, -.5, 0); k.box(.2, .13, .32, '#1C1D23', 0, -.73, .05); k.mesh(MS, l); l.position.set(s * .12, .8, 0); g.add(l); leg.push(l); }); g.scale.set(1.2, 1.2, 1.2); S.add(g); g.visible = false; return { g: g, leg: leg }; }
   var men = [crew(), crew()], way = new T.CatmullRomCurve3([V(-4.5, .11, 3.2), V(-1, .11, 3.1), V(1.1, .11, 2.9), V(1.75, .18, 2), V(1.75, .18, .9)]), WL = way.getLength();
 
   /* ---------- 선착대 배치 장면에만 나오는 것 ---------- */
@@ -183,7 +183,18 @@
       way: new T.CatmullRomCurve3([V(-9.4, 0, 8.1), V(-12, 0, 8.2), V(-13.9, 0, 6.8)]) };
   })();
 
-  bex = bexMake();
+  /* ---------- 구급 출동 장면에만 나오는 것: 구급차, 구급대원 둘, 들것, 환자 (자리와 사람 수는 예시) ---------- */
+  var E = null; if (EMS) (function () {
+    var amb = ambulance(), st = new T.Group(), sit = new T.Group(), pt = new T.Group(), b = new Batch(), k = new Batch(), s = new Batch(), CL = '#7C93B4', SK = '#E2B48F';
+    b.box(1.9, .08, .62, '#E8B02A', 0, .6, 0); b.box(1.76, .1, .52, '#2F6FB5', 0, .69, 0); [[-.75, .24], [-.75, -.24], [.75, .24], [.75, -.24]].forEach(function (a) { b.box(.06, .5, .06, '#9AA0AA', a[0], .33, a[1]); b.add(BALL, '#1C1D23', a[0], .09, a[1], .18, .18, .18); }); b.mesh(MS, st);
+    k.add(CYL, CL, -.12, .9, 0, .34, 1.25, .44, 0, 0, Math.PI / 2); k.add(BALL, SK, .68, .92, 0, .27, .27, .27); k.mesh(MS, pt); st.add(pt); S.add(st);
+    s.add(CYL, CL, 0, .42, 0, .46, .62, .38); s.add(CYL, '#3B4458', 0, .12, .3, .4, .2, .6); s.add(BALL, SK, 0, .9, 0, .28, .32, .28); s.add(BALL, '#3A2F2A', 0, .97, -.03, .31, .26, .31); s.mesh(MS, sit); sit.position.set(1.75, .18, 2.2); S.add(sit);
+    var be = new T.Sprite(new T.SpriteMaterial(add(redT))); be.position.set(-.75, 2.7, 0); be.scale.set(3.4, 3.4, 1); amb.add(be);
+    E = { amb: amb, st: st, sit: sit, pt: pt, bea: be, med: [crew('#E8742A', '#F3F3F0', '#27324A'), crew('#E8742A', '#F3F3F0', '#27324A')], way: new T.CatmullRomCurve3([V(0, 0, 6.05), V(.9, 0, 5.4), V(1.6, .11, 4.3), V(1.75, .11, 3.4)]) };
+    truck.visible = false;
+  })();
+
+  bex = E ? [E.bea] : bexMake();
 
   /* ---------- 불 · 연기 ---------- */
   var flames = [], uT = { value: 0 }, big = V(-3.5, 8, 2);
@@ -192,16 +203,17 @@
     m.onBeforeCompile = function (s) { s.uniforms.uT = uT; s.uniforms.uS = { value: sd }; s.fragmentShader = 'uniform float uT,uS;float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return ns(p)*.55+ns(p*2.1+3.7)*.3+ns(p*4.3+9.1)*.15;}\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec2 p=vUv;float n=fb(vec2(p.x*3.2+uS,p.y*2.6-uT*1.9));float n2=fb(vec2(p.x*6.+uS*2.,p.y*4.-uT*3.));float x=(p.x-.5)*2.+(n-.5)*.9*p.y;float body=1.-smoothstep(.35,1.,abs(x)*(1.+p.y*1.5));float v=body*(1.25-p.y*1.35)+(n-.5)*1.25+(n2-.5)*.45;v*=smoothstep(0.,.06,p.y);float a=smoothstep(.22,.62,v);vec3 c=mix(vec3(.85,.1,.02),vec3(1.,.42,.06),smoothstep(.25,.65,v));c=mix(c,vec3(1.,.86,.42),smoothstep(.65,1.05,v));diffuseColor=vec4(c,a*.95);'); };
     var o = plane(w, h, m, x, y + h / 2, z); o.renderOrder = 5; flames.push(o); return o;
   }
-  FX.forEach(function (x, i) { flame(2.7, 3.5, x, 6.95, 1.35, i * 7 + 1); flame(2.1, 2.6, x + .15, 6.95, 1.7, i * 5 + 3.3); });
+  if (!EMS) FX.forEach(function (x, i) { flame(2.7, 3.5, x, 6.95, 1.35, i * 7 + 1); flame(2.1, 2.6, x + .15, 6.95, 1.7, i * 5 + 3.3); });
   var fl = new T.PointLight('#FF8A3A', 60, 20); fl.position.set(-3.5, 8.6, 4.4); S.add(fl); var ha = FX.map(function (x) { var s = new T.Sprite(new T.SpriteMaterial(add(orT, { opacity: .5 }))); s.position.set(x, 8.2, 1.9); s.scale.set(7, 7, 1); S.add(s); return s; });
-  var soot = paint(256, 256, function (g) { [[70, 56], [186, 56]].forEach(function (a) { for (var i = 0; i < 26; i++) { var y = 246 - i * 8.6, r = 34 + i * .7, q2 = g.createRadialGradient(a[0], y, 0, a[0], y, r); q2.addColorStop(0, 'rgba(20,16,16,' + (.3 - i * .0095) + ')'); q2.addColorStop(1, 'rgba(20,16,16,0)'); g.fillStyle = q2; g.fillRect(0, 0, 256, 256); } }); }); plane(7.8, 5.6, new T.MeshBasicMaterial({ map: soot, transparent: true, depthWrite: false }), -3.4, 10.4, 1.24);
+  var soot = paint(256, 256, function (g) { [[70, 56], [186, 56]].forEach(function (a) { for (var i = 0; i < 26; i++) { var y = 246 - i * 8.6, r = 34 + i * .7, q2 = g.createRadialGradient(a[0], y, 0, a[0], y, r); q2.addColorStop(0, 'rgba(20,16,16,' + (.3 - i * .0095) + ')'); q2.addColorStop(1, 'rgba(20,16,16,0)'); g.fillStyle = q2; g.fillRect(0, 0, 256, 256); } }); }); var sootP = plane(7.8, 5.6, new T.MeshBasicMaterial({ map: soot, transparent: true, depthWrite: false }), -3.4, 10.4, 1.24);
   var puff = [0, 1, 2].map(function () { return paint(128, 128, function (g) { for (var i = 0; i < 34; i++) { var a = rn() * 6.3, r = rn() * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 14 + rn() * 16, t = g.createRadialGradient(x, y, 0, x, y, s), c = Math.round(150 + rn() * 90); t.addColorStop(0, 'rgba(' + [c, c, c] + ',.32)'); t.addColorStop(1, 'rgba(' + [c, c, c] + ',0)'); g.fillStyle = t; g.fillRect(0, 0, 128, 128); } }); });
   var smoke = [], NS = 84, dark = new T.Color(day ? '#26262C' : '#1E1D28'), lite = new T.Color(day ? '#8B8D95' : '#6B627C'), hot = new T.Color('#A5562C'); for (x = 0; x < NS; x++) { var sp = new T.Sprite(new T.SpriteMaterial({ map: puff[x % 3], transparent: true, depthWrite: false, fog: false })); sp.userData = { k: x / NS, x: FX[x % 2] + (rn() - .5) * 1.5, z: 1.7 + rn() * .7, a: rn() * 6.3, s: .8 + rn() * .5 }; S.add(sp); smoke.push(sp); }
+  if (EMS) { sootP.visible = false; ha.forEach(function (s) { s.visible = false; }); smoke.forEach(function (s) { s.visible = false; }); }
   function burn(t) {
     uT.value = t; var f = .82 + .18 * Math.sin(t * 9) * Math.sin(t * 5.3); fl.intensity = (day ? 22 : 48) * f; ha.forEach(function (s, i) { s.material.opacity = (day ? .16 : .34) * (.85 + .15 * Math.sin(t * 7 + i * 2)); });
     smoke.forEach(function (s) { var u = s.userData, k = (u.k + t / 11) % 1, up = 9.4 + k * 25, r = 1.6 + k * 8.5; s.position.set(u.x + k * k * 13 + Math.sin(u.a + t * .5) * k * 1.6, up, u.z + Math.cos(u.a + t * .4) * k * 1.6 - k * 2); s.scale.set(r * u.s, r * u.s, 1); s.material.rotation = u.a + t * .12; s.material.opacity = Math.min(1, k * 9) * Math.pow(1 - k, 1.15) * .82; if (k < .07) s.material.color.copy(hot).lerp(dark, k / .07); else s.material.color.copy(dark).lerp(lite, (k - .07) / .93); });
     flames.forEach(function (o) { o.rotation.y = Math.max(-.7, Math.min(.7, Math.atan2(C.position.x - o.position.x, C.position.z - o.position.z))); o.visible = C.position.z > 1; });
-    var on = calm ? .8 : t * 2.2 % 1 < .5 ? 1 : .12; bea[0].material.opacity = on; bea[1].material.opacity = calm ? .8 : 1.12 - on; bea[2].material.opacity = on * .7; bex.forEach(function (s, i) { s.material.opacity = calm ? .8 : (t * 2.2 + i * .37) % 1 < .5 ? 1 : .12; }); rl.intensity = (day ? 10 : 46) * on;
+    var on = calm ? .8 : t * 2.2 % 1 < .5 ? 1 : .12; bea[0].material.opacity = on; bea[1].material.opacity = calm ? .8 : 1.12 - on; bea[2].material.opacity = on * .7; bex.forEach(function (s, i) { s.material.opacity = calm ? .8 : (t * 2.2 + i * .37) % 1 < .5 ? 1 : .12; }); rl.intensity = (day ? 10 : 46) * on; if (EMS) fl.intensity = 0;
   }
 
   /* ---------- 단계: 카메라 자리(p)와 바라보는 곳(t), 거쳐 가는 자리(via), 걸리는 시간 ---------- */
@@ -226,9 +238,20 @@
     TXT = ['선착대 배치/4층 빌라 3층 화재', '도착과 동시에/지휘권을 무전으로 선언합니다~SOP 101 · 1.2', '보이는 재난 정보를 보고합니다~SOP 101 · 2.1 최초 상황보고', '상황에 따라/건물 전체를 돌아봅니다~SOP 101 · 2.2', '펌프차 · 물탱크차 · 소화전을 잇습니다~차량 자리와 호스는 예시입니다', '2인 1조로 진입합니다~SSG 1 현장 안전관리 대원칙', '뒤에 오는 출동대는/떨어진 곳에서 대기합니다~SOP 103 · 2.1 대기1단계', '위에서 한눈에 봅니다~차량 자리는 예시입니다'];
     LAB = [['화점 (3층)', V(-5.2, 7.7, 1.6), { 2: [-.3, -.1], 7: [-.13, -.12] }, 1], ['구조대상자 1명 (4층)', V(1.75, 10.7, 1.6), { 2: [.27, -.09], 7: [.13, -.13] }, 1], ['선착대장', V(-13.9, 2.5, 6.8), { 1: [-.02, -.12], 7: [-.02, .075] }, 0, 6600], ['펌프차', V(-7.5, 3.2, 6), { 4: [-.12, -.15], 7: [.05, .12] }], ['물탱크차', V(3.4, 3.2, 6), { 4: [.02, -.19], 7: [.08, .12] }], ['소화전', V(13.4, 1, 3.2), { 4: [.08, -.13], 7: [.08, -.08] }], ['구급차', V(-23, 2.6, 9.7), { 6: [-.02, -.16], 7: [-.02, -.16] }], ['대기하는 출동대', V(39, 3.2, 6), { 6: [0, -.15], 7: [0, .12] }]];
   }
+  if (EMS) {   /* 구급 출동 한 건: 근거는 「119구급대원 현장응급처치 표준지침」의 흐름. 집 · 길 · 사람 수는 예시 */
+    CAM = [
+      { p: [35, 25, 49], t: [-7, 6.5, 0] },
+      { p: [15, 6.5, 28], t: [-3, 2, 4.5], ms: 6200, via: [[29, 14, 42]] },
+      { p: [10.5, 4.8, 15.5], t: [.6, 1.3, 4], ms: 3600 },
+      { p: [7, 6.2, 18], t: [-1.2, 1.2, 5], ms: 3200 },
+      { p: [24, 21, 42], t: [-13, 1, 6], ms: 6000 }
+    ];
+    TXT = ['구급 출동/한 건을 따라갑니다', '구급차가 현장에 도착합니다~출동', '대원이 들것을 가지고/환자에게 갑니다~현장 평가 · 처치', '환자를 들것으로/구급차까지 옮깁니다~이송 준비', '병원으로 가는 동안에도/처치는 이어집니다~이송 중 처치'];
+    LAB = [['환자', V(1.75, 1.3, 2.2), { 2: [.13, -.14] }, 1], ['구급차', V(-5, 2.9, 6), { 1: [-.1, -.17] }, 0, 5200]];
+  }
   (q.get('labels') || '').split('|').forEach(function (s, i) { if (s && i < TXT.length) TXT[i] = s; }); (q.get('names') || '').split('|').forEach(function (s, i) { if (s && LAB[i]) LAB[i][0] = s; }); $('nt').textContent = q.get('note') || '';
   var N = CAM.length - 1, cur = Math.max(0, Math.min(N, +q.get('at') || 0)), t0 = -1e9, from = null, prevShadow = null, lines = function (e, s) { var sm = s.split('~'); e.textContent = ''; sm[0].split('/').forEach(function (x, i) { if (i) e.appendChild(document.createElement('br')); e.appendChild(document.createTextNode(x)); }); if (sm[1]) { var m = document.createElement('small'); m.textContent = sm[1]; e.appendChild(m); } };
-  LAB.forEach(function (a, i) { a.e = document.createElement('div'); a.e.className = 'l' + ((DEP ? a[3] : !i) ? ' hot' : ''); a.e.textContent = a[0]; $('ls').appendChild(a.e); a.l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); $('sv').appendChild(a.l); });
+  LAB.forEach(function (a, i) { a.e = document.createElement('div'); a.e.className = 'l' + ((DEP || EMS ? a[3] : !i) ? ' hot' : ''); a.e.textContent = a[0]; $('ls').appendChild(a.e); a.l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); $('sv').appendChild(a.l); });
   var ease = function (k) { return k * k * k * (k * (k * 6 - 15) + 10); }, now = { p: V(0, 0, 0), t: V(0, 0, 0) };
   function view(ms, t) {
     var c = CAM[cur], k = !cur || calm && !dbg ? 1 : Math.min(1, ms / c.ms), e = ease(k), a = from || { p: V.apply(0, CAM[Math.max(0, cur - 1)].p), t: V.apply(0, CAM[Math.max(0, cur - 1)].t) };
@@ -248,13 +271,20 @@
     sum += roll(U.w1, 6, ms, 900, 5200, 92, 33.5, 6.05) + roll(U.w2, 6, ms, 1700, 5200, 106, 44.5, 6.05) + roll(U.amb, 6, ms, 300, 5000, -84, -23, 9.7) + U.boss.g.position.x + a + b + c;
     var key = sum.toFixed(2) + cur; if (key !== prevShadow) { prevShadow = key; R.shadowMap.needsUpdate = true; }
   }
+  function ems(ms) {
+    roll(E.amb, 1, ms, 0, 5600, 52, -5, 6.05); var g = part(4, ms, 600, 6000); if (g > 0) E.amb.position.x = -5 - 95 * Math.pow(g, 2.2);
+    var a = part(2, ms, 600, 4200), b = part(3, ms, 800, 4200), c = part(3, ms, 5000, 1100), u = Math.max(0, Math.min(1, a - b)), on = cur >= 2 && c < 1, p = E.way.getPointAt(u), h = E.way.getTangentAt(u), mv = a > 0 && a < 1 || b > 0 && b < 1, s = ms / 1000 * 1.9;
+    E.st.visible = on; E.sit.visible = cur < 3; E.pt.visible = cur >= 3; if (on) { E.st.position.copy(p); E.st.position.x -= c * 3.4; E.st.rotation.y = Math.atan2(-h.z, h.x); }
+    E.med.forEach(function (m, i) { m.g.visible = on && c < .15; if (!m.g.visible) return; var d = i ? -1.3 : 1.3; m.g.position.set(p.x + h.x * d, p.y, p.z + h.z * d); m.g.rotation.y = Math.atan2(h.x, h.z) + (b > 0 ? Math.PI : 0); m.leg[0].rotation.x = mv ? Math.sin(s * 3.4) * .62 : 0; m.leg[1].rotation.x = -m.leg[0].rotation.x; });
+    var key = [E.amb.position.x.toFixed(2), u.toFixed(3), c.toFixed(2), cur].join(); if (key !== prevShadow) { prevShadow = key; R.shadowMap.needsUpdate = true; }
+  }
   function drive(ms) {
-    if (DEP) return deploy(ms);
+    if (DEP) return deploy(ms); if (EMS) return ems(ms);
     var k = cur > 1 || calm && cur && !dbg ? 1 : cur ? Math.min(1, ms / 5600) : 0, u = 1 - Math.pow(1 - k, 2.3), x = 52 - 57 * u; truck.position.set(x, 0, 6.05); truck.visible = cur > 0; wheels.forEach(function (w) { w.rotation.z = -x / .52 * -1; });
     men.forEach(function (m, i) { var s = cur === 1 && (!calm || dbg) ? (ms - 5000 - i * 1000) / 1000 * 1.9 : -1; m.g.visible = s > 0 && s < WL; if (!m.g.visible) return; var p = way.getPointAt(s / WL), h = way.getTangentAt(s / WL); m.g.position.copy(p); m.g.position.y += Math.abs(Math.sin(s * 3.4)) * .04; m.g.rotation.y = Math.atan2(h.x, h.z); m.leg[0].rotation.x = Math.sin(s * 3.4) * .62; m.leg[1].rotation.x = -m.leg[0].rotation.x; });
     var key = x.toFixed(2) + truck.visible + men.map(function (m) { return m.g.visible ? m.g.position.x.toFixed(1) + m.g.position.z.toFixed(1) : 0; }); if (key !== prevShadow) { prevShadow = key; R.shadowMap.needsUpdate = true; }
   }
-  function off(a) { return DEP ? a[2][cur] : cur === N ? a[2] : null; }
+  function off(a) { return DEP || EMS ? a[2][cur] : cur === N ? a[2] : null; }
   function tags() { LAB.forEach(function (a) { var o = off(a); if (!o) return; var w = innerWidth, h = innerHeight, v = a[1].clone().project(C), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, X = Math.max(a.e.offsetWidth / 2 + 12, Math.min(w - a.e.offsetWidth / 2 - 12, x + o[0] * h * 1.3)), Y = y + o[1] * h * 1.3; a.e.style.transform = 'translate(' + (X - a.e.offsetWidth / 2) + 'px,' + (Y - a.e.offsetHeight / 2) + 'px)'; a.l.setAttribute('x1', x); a.l.setAttribute('y1', y); a.l.setAttribute('x2', X); a.l.setAttribute('y2', Y); }); }
   function words() { $('ti').classList.toggle('on', !cur); $('shade').classList.toggle('on', !cur); if (!cur) lines($('ti'), TXT[0]); else lines($('cap'), TXT[cur]); $('cap').classList.toggle('on', cur > 0); }
   function tagOn(ms) { LAB.forEach(function (a) { var on = !!off(a) && (calm && !dbg || ms > (a[4] && cur === 1 ? a[4] : CAM[cur].ms - 500)); if (on === a.on) return; a.on = on; a.e.classList.toggle('on', on); a.l.classList.toggle('on', on); }); }
