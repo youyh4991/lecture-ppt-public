@@ -86,7 +86,7 @@ const GateHud = (() => {
   /* ---------- 수업 도구 창 ---------- */
   function tool(b) {
     const bg = document.createElement('div'); bg.className = 'tool'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-label', b.textContent);
-    bg.innerHTML = `<div><span>${b.textContent}</span><button type="button">닫기</button></div><iframe title="${b.textContent}" src="${b.dataset.tool}"></iframe>`;
+    bg.innerHTML = `<div><span>${b.textContent}</span><button type="button">닫기</button></div><iframe title="${b.textContent}" src="${b.dataset.tool}" allow="fullscreen; autoplay"></iframe>`;
     const close = () => { bg.remove(); removeEventListener('keydown', key); $('gStage').style.visibility = ''; b.focus(); }, key = (e) => { if (e.key === 'Escape') close(); };
     bg.querySelector('button').onclick = close; addEventListener('keydown', key); document.body.appendChild(bg); bg.querySelector('button').focus(); $('gStage').style.visibility = 'hidden';
   }

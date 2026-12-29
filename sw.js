@@ -2,9 +2,9 @@
    인터넷이 될 때는 늘 인터넷에서 받은 최신 화면을 그대로 씁니다 (받지 못할 때만 저장해 둔 사본).
    인터넷이 끊겼거나 먹통일 때는 저장해 둔 화면 파일(html·js·css)로 엽니다.
    교안·문서함·GitHub API 같은 데이터는 저장하지 않습니다. */
-const CACHE = 'ws-app-v285';
+const CACHE = 'ws-app-v286';
 const CORE = [
-  './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'fire-box.html', 'mask.html', 'app/mask-core.js', 'app/mask.js', 'manifest.webmanifest',
+  './', 'index.html', 'gyoan.html', 'hangul.html', 'video.html', 'editor.html', 'present.html', 'shortcuts.html', 'quiz.html', 'notes.html', 'help.html', 'doc.html', 'handout.html', 'fire-box.html', 'mask.html', 'intro.html', 'app/mask-core.js', 'app/mask.js', 'manifest.webmanifest',
   'app/common.js', 'app/motion.js', 'app/anim.css', 'app/pres-fx.css', 'app/ai-motion.css', 'app/ai-motion.js', 'app/access.js', 'app/ryu-safe.js', 'app/ryu-recent.js', 'app/hub.css', 'app/fire-theme.css', 'assets/ui/fire-mark.webp', 'assets/ui/list-bg.webp', 'app/hub.js', 'app/editor.js', 'app/share.js', 'app/share-view.js', 'app/present.js', 'app/prestime.js', 'app/folderlock.js', 'app/pptx.js', 'app/pptsym.js', 'app/pptin.js', 'app/bgai.js', 'app/ui.css', 'app/slide.css', 'app/pwa.js', 'app/appnav.js', 'app/guest-pass.js', 'app/gate-hud.js', 'fx/gate3d.html', 'assets/gate/gate-ryu.webp',
   'app/hwp/zip.js', 'app/hwp/hwpx.js', 'app/hwp/store.js', 'app/hwp/best.js', 'app/hwp/edit.js', 'app/hwp/ui.js', 'app/hwp/work.js', 'app/vendor/qrcode.js', 'app/hwp/home.js', 'app/hwp/hwp.css', 'app/fonts/hwp-pua.woff2', 'app/fonts/pretendard-local.css',
   'app/video/core.js', 'app/video/dsp.js', 'app/video/chars.js', 'app/video/render.js', 'app/video/swap.js', 'app/video/player.js', 'app/video/timeline.js', 'app/video/tools.js', 'app/video/voices.js', 'app/video/sync.js', 'app/video/export.js', 'app/video/rec.js', 'app/video/panels.js', 'app/video/shorts.js', 'app/video/app.js', 'app/video/video.css',
@@ -165,8 +165,8 @@ self.addEventListener('fetch', e => {
     const rel = u.pathname.slice(new URL(self.registration.scope).pathname.length); // 앱 폴더 기준 경로
     const bv = BIGV.exec(rel); if (bv) { e.respondWith(bigVideo(req, bv)); return; }      // 조각으로 올린 큰 영상
     if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) return;
-    if (/^(decks\/[^\/]+\.json|assets\/(?!ui\/).+)$/.test(rel)) { e.respondWith(guestServe(req, decodeURIComponent(rel)).catch(() => fetch(req))); return; } // 게스트 공개 교안 (열쇠가 없으면 그대로 받아 옴)
-    if (/^(api|decks|hwp|best)\//.test(rel) || (/^assets\//.test(rel) && !/^assets\/ui\//.test(rel)) || req.headers.has('range')) return;  // 교안·이미지·문서 같은 데이터는 그대로 둠 (화면 그림 assets/ui/ 는 사본으로 오프라인에서도 보이게)
+    if (/^(decks\/[^\/]+\.json|assets\/(?!(?:ui|gate)\/).+)$/.test(rel)) { e.respondWith(guestServe(req, decodeURIComponent(rel)).catch(() => fetch(req))); return; } // 게스트 공개 교안 (열쇠가 없으면 그대로 받아 옴)
+    if (/^(api|decks|hwp|best)\//.test(rel) || (/^assets\//.test(rel) && !/^assets\/(ui|gate)\//.test(rel)) || req.headers.has('range')) return;  // 교안·이미지·문서 같은 데이터는 그대로 둠 (화면 그림 assets/ui/ · assets/gate/ 는 사본으로 오프라인에서도 보이게)
     if (req.mode !== 'navigate' && !SHELL.test(u.pathname)) return;
     e.respondWith(netFirst(req).catch(() => fetch(req)));
   } catch (err) { /* 문제가 생기면 끼어들지 않음 */ }

@@ -53,6 +53,8 @@
   .gate-choice.ws { align-items: flex-end; min-height: 112px; } .gate-choice.ws img { position: absolute; right: 0; top: 0; width: 66%; height: 100%; object-fit: cover; object-position: 60% 22%; } .gate-choice.ws::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0D111B 34%, rgba(13, 17, 27, 0) 78%); }
   .gate-bot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14.5px; color: var(--dim); }
   .gate-bot button { all: unset; cursor: pointer; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--pane); } .gate-bot button:hover, .gate-bot button:focus-visible { border-color: var(--or); } .gate-bot em { margin-left: auto; font-style: normal; }
+  .gate-bot .me { background: var(--or); border-color: var(--or); color: #1B120C; margin-right: 10px; } .gate-bot .me:hover, .gate-bot .me:focus-visible { background: #FFB386; }
+  body:has(.tool) .stage iframe { display: none; }   /* 창이 떠 있는 동안 뒤의 3D 는 쉼 */
   .tool { position: fixed; inset: 0; z-index: 50; background: #0B0E16; display: flex; flex-direction: column; } .tool div { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; font-size: 18px; font-weight: 700; } .tool button { all: unset; cursor: pointer; font-size: 16px; padding: 9px 18px; border-radius: 10px; background: #F0603F; color: #fff; } .tool button:focus-visible { outline: 3px solid #fff; } .tool iframe { flex: 1; border: 0; width: 100%; }
   @container (max-width: 430px) { .stage iframe { height: calc(100% - 128px); } .say { flex-wrap: wrap; gap: 8px; padding: 12px 14px; } .say p { flex: 1 0 100%; } }   /* 좁은 칸: 단추를 글 아래로 */
   @media (max-width: 1080px) {   /* 태블릿 세로 */
@@ -102,7 +104,7 @@
       <div class="txt"><b>개인정보 가리기</b><span>AI 에 글을 넣기 전에 이름과 연락처를 가립니다</span></div>
     </button>
   </div>
-  <footer class="gate-bot"><span>바로 쓰는 수업 도구</span><button type="button" data-tool="fx/timer.html">타이머</button><button type="button" data-tool="fx/picker.html">번호 뽑기</button><button type="button" data-tool="fx/cpr-metronome.html">가슴압박 박자</button><em>들어간 뒤에도 왼쪽 위 모드 표식을 눌러 바꿀 수 있습니다.</em></footer>
+  <footer class="gate-bot"><button type="button" data-tool="intro.html" class="me">강사 소개</button><span>바로 쓰는 수업 도구</span><button type="button" data-tool="fx/timer.html">타이머</button><button type="button" data-tool="fx/picker.html">번호 뽑기</button><button type="button" data-tool="fx/cpr-metronome.html">가슴압박 박자</button><em>들어간 뒤에도 왼쪽 위 모드 표식을 눌러 바꿀 수 있습니다.</em></footer>
 </main>
 <script src="app/common.js"></script>
 <script src="app/access.js"></script>
