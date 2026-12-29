@@ -319,6 +319,8 @@ const HubCompact = {
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'btn icon ghost fold-btn'; fb.id = o.btnId || 'btnFold';
       const navs = [...rail.querySelectorAll('nav[id]:not(.app-nav)')].map(n => n.id).join(' '); if (navs) fb.setAttribute('aria-controls', navs);
       const brand = rail.querySelector('.brand'); if (brand) brand.after(fb); else rail.prepend(fb);
+      /* 접으면 메뉴 줄의 [첫 화면으로] 도 숨으므로, 접은 동안만 이름 앞에 같은 단추를 보임 (ui.css .fold-home) */
+      if (brand && rail.querySelector('a.rail-item[href="index.html"]')) { const h = document.createElement('a'); h.className = 'btn icon ghost fold-home'; h.href = 'index.html'; h.title = '첫 화면으로'; h.setAttribute('aria-label', '첫 화면으로'); h.innerHTML = icon('back'); brand.before(h); }
       const KEY = o.key || 'hub:fold';
       const set = (on, save) => { shell.classList.toggle('top-folded', on); fb.setAttribute('aria-expanded', on ? 'false' : 'true'); const t = on ? '위 메뉴 펴기' : '위 메뉴 접기'; fb.title = t; fb.setAttribute('aria-label', t); fb.innerHTML = icon(on ? 'chevronDown' : 'chevronUp'); if (save) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { } };
       let on0 = false; try { on0 = localStorage.getItem(KEY) === '1'; } catch (e) { }
