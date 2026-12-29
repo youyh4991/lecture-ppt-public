@@ -6,6 +6,8 @@
 <title>3D 현장</title>
 <style>
   /* 거리와 건물을 진짜 3D 로 세우고, 누를 때마다 카메라가 옮겨 갑니다. (three.js 는 app/vendor/three.lite.js 에 있어 인터넷이 필요 없음)
+     장면: ?scene=villa(펌프차 도착, 네 단계) · deploy(선착대 배치, 일곱 단계)   글에서 ~ 뒤는 작은 근거 줄
+     소방차 색: &color=red · orange
      주소 옵션: ?time=dusk(저녁) · day(낮) &labels=제목|글1|글2|글3|글4(단계마다 나오는 글. 줄을 바꿀 곳은 / ) &names=화점|현관|펌프차|옆 골목|건물 뒤(마지막 단계의 이름표)
      &note=작은 글 &at=2(처음 단계) &key=1(발표 리모컨으로 한 단계씩) &still=1(멈춘 한 장면, &at 과 함께)
      건물 · 차 · 길은 아래 「거리 세우기」, 카메라 자리는 CAM 표에서 고칩니다. 단위는 미터이고, 앞(도로 쪽)이 +z, 오른쪽이 +x 입니다. */
@@ -14,7 +16,7 @@
   canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   #shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10, 12, 28, .72), rgba(10, 12, 28, 0) 56%); opacity: 0; transition: opacity .9s; } #shade.on { opacity: 1; }
   #ti { position: absolute; left: 6vw; top: 50%; transform: translateY(-50%); font-size: 11vmin; font-weight: 800; line-height: 1.18; letter-spacing: -.03em; opacity: 0; transition: opacity .7s; pointer-events: none; } #ti.on { opacity: 1; } #ti::before { content: ""; display: block; width: 7vmin; height: .9vmin; border-radius: 9vmin; background: #FF7A3C; margin-bottom: 3vmin; }
-  #cap { position: absolute; left: 6vw; bottom: 8vh; font-size: 5.6vmin; font-weight: 800; line-height: 1.32; padding: 2vmin 3.4vmin 2.2vmin 3vmin; border-left: 1.1vmin solid #FF7A3C; border-radius: 1.4vmin; background: rgba(12, 14, 30, .82); opacity: 0; transform: translateY(2vmin); transition: opacity .5s, transform .5s; pointer-events: none; } #cap.on { opacity: 1; transform: none; }
+  #cap { position: absolute; left: 6vw; bottom: 8vh; font-size: 5.6vmin; font-weight: 800; line-height: 1.32; padding: 2vmin 3.4vmin 2.2vmin 3vmin; border-left: 1.1vmin solid #FF7A3C; border-radius: 1.4vmin; background: rgba(12, 14, 30, .82); opacity: 0; transform: translateY(2vmin); transition: opacity .5s, transform .5s; pointer-events: none; } #cap.on { opacity: 1; transform: none; } #cap small { display: block; font-size: 3vmin; font-weight: 600; color: #FFC9A8; margin-top: .6vmin; }
   #nt { position: absolute; right: 2.4vw; bottom: 2.6vh; font-size: 2.3vmin; font-weight: 600; color: rgba(255, 255, 255, .78); text-shadow: 0 0 .8vmin #000; pointer-events: none; }
   .l { position: absolute; left: 0; top: 0; font-size: 3.7vmin; font-weight: 800; white-space: nowrap; background: rgba(12, 14, 30, .88); padding: .8vmin 2.2vmin; border-radius: 99vmin; opacity: 0; transition: opacity .5s; pointer-events: none; } .l.on { opacity: 1; } .l.hot { background: #FF5B2E; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } line { stroke: #fff; stroke-width: .32vmin; opacity: 0; transition: opacity .5s; } line.on { opacity: .9; }
@@ -25,7 +27,7 @@
 <div id="shade"></div><svg id="sv"></svg><div id="ls"></div><div id="ti"></div><div id="cap"></div><div id="nt"></div>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day';
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day', DEP = q.get('scene') === 'deploy', PAINT = { red: '#D8301F', orange: '#E8591B' }[q.get('color')] || (DEP ? '#E8591B' : '#D8301F');
   var say = function (s) { $('cap').textContent = s; $('cap').classList.add('on'); };
   if (!window.THREE) return say('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return say('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
@@ -125,29 +127,56 @@
   B.mesh(MS); G.mesh(MG, S, false); W.mesh(ML, S, false); P0.mesh(MP);
   sign.forEach(function (a) { var w = Math.min(a[4], a[0].length * .8 + 1), t = paint(512, 128, function (g) { g.fillStyle = '#fff'; g.font = font(100); g.textAlign = 'center'; g.fillText(a[0], 256, 100, 500); }); plane(a[0].length * .85, .72, new T.MeshBasicMaterial({ map: t, transparent: true }), a[1], a[2], a[3]); });
 
-  /* ---------- 펌프차 (앞이 -x) ---------- */
-  var truck = new T.Group(), wheels = []; S.add(truck);
-  (function () {
-    var RED = '#D8301F', b = new Batch(), g = new Batch(), m = new Batch(), w = 2.5;
-    b.add(prism([[-4.2, .62], [-1.55, .62], [-1.55, 3.02], [-3.75, 3.02], [-4.12, 1.75]], w), RED, 0, 0, 0, 1, 1, 1); b.box(5.7, 2.15, w, RED, 1.35, 1.86, 0); b.box(8.3, .34, 2.2, '#22252E', 0, .58, 0); b.box(.3, .42, w + .04, '#E8E6E0', -4.2, .72, 0);
+  /* ---------- 소방차 (앞이 -x). kind: pump 펌프차 · tank 물탱크차 ---------- */
+  function engine(kind) {
+    var truck = new T.Group(), wheels = truck.userData.w = []; S.add(truck);
+    var RED = PAINT, b = new Batch(), g = new Batch(), m = new Batch(), w = 2.5;
+    b.add(prism([[-4.2, .62], [-1.55, .62], [-1.55, 3.02], [-3.75, 3.02], [-4.12, 1.75]], w), RED, 0, 0, 0, 1, 1, 1); if (kind === 'tank') { b.box(5.7, .5, w, RED, 1.35, 1, 0); b.add(WHEEL, RED, 1.35, 2.05, 0, 2.3, 5.5, 2.45, 0, 0, Math.PI / 2); [-1.42, 1.35, 4.12].forEach(function (x) { b.add(WHEEL, '#F1EFEA', x, 2.05, 0, 2.36, .12, 2.5, 0, 0, Math.PI / 2); }); [.2, 2.5].forEach(function (x) { m.add(CYL, '#D5D9E0', x, 3.22, 0, .8, .2, .8); }); } else b.box(5.7, 2.15, w, RED, 1.35, 1.86, 0); b.box(8.3, .34, 2.2, '#22252E', 0, .58, 0); b.box(.3, .42, w + .04, '#E8E6E0', -4.2, .72, 0);
     g.add(prism([[-4.1, 1.86], [-3.96, 1.86], [-3.69, 2.8], [-3.83, 2.8]], 2.2), '#1D2738', 0, 0, 0, 1, 1, 1); [1, -1].forEach(function (s) { g.box(.95, .85, .06, '#1D2738', -3.1, 2.3, s * 1.25); g.box(.9, .85, .06, '#1D2738', -2.08, 2.3, s * 1.25); b.box(.05, 2, .04, '#9E2015', -2.58, 1.85, s * 1.26); b.box(.1, .5, .3, '#22252E', -4.15, 2.2, s * 1.45);
-      for (var i = 0; i < 3; i++) { m.box(1.55, 1.5, .06, '#D5D9E0', -.55 + i * 1.75, 2.02, s * 1.26); for (var j = 0; j < 9; j++) m.box(1.55, .03, .08, '#9FA6B2', -.55 + i * 1.75, 1.35 + j * .165, s * 1.27); }
+      for (var i = 0; i < (kind === 'tank' ? 0 : 3); i++) { m.box(1.55, 1.5, .06, '#D5D9E0', -.55 + i * 1.75, 2.02, s * 1.26); for (var j = 0; j < 9; j++) m.box(1.55, .03, .08, '#9FA6B2', -.55 + i * 1.75, 1.35 + j * .165, s * 1.27); }
       for (i = 0; i < 27; i++) b.box(.3, .13, .05, i % 2 ? '#F4D22E' : '#E9E9E4', -3.95 + i * .3, 1.06, s * 1.26), b.box(.3, .13, .05, i % 2 ? '#E9E9E4' : '#F4D22E', -3.95 + i * .3, .93, s * 1.26);
-      m.box(5.5, .1, .1, '#DDE1E7', 1.3, 3.35, s * .95); });
-    m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, -.55); m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, .05); for (var i = 0; i < 13; i++) m.box(.07, .07, .6, '#E8EBF0', -1 + i * .39, 3.42, -.25); b.add(CYL, '#30343F', 2.2, 3.2, .55, .34, 2.8, .34, 0, 0, Math.PI / 2); b.box(.9, .4, .8, RED, -.7, 3.12, .5); b.box(.5, .1, 2.2, '#22252E', -3.2, 3.07, 0);
-    m.box(.06, 1.5, 2, '#D5D9E0', 4.22, 1.95, 0); b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, .85); b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, -.85);
+      if (kind !== 'tank') m.box(5.5, .1, .1, '#DDE1E7', 1.3, 3.35, s * .95); });
+    if (kind !== 'tank') { m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, -.55); m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, .05); for (var i = 0; i < 13; i++) m.box(.07, .07, .6, '#E8EBF0', -1 + i * .39, 3.42, -.25); b.add(CYL, '#30343F', 2.2, 3.2, .55, .34, 2.8, .34, 0, 0, Math.PI / 2); b.box(.9, .4, .8, RED, -.7, 3.12, .5); m.box(.06, 1.5, 2, '#D5D9E0', 4.22, 1.95, 0); } b.box(.5, .1, 2.2, '#22252E', -3.2, 3.07, 0);
+    b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, .85); b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, -.85);
     b.mesh(MP, truck); g.mesh(MG, truck, false); m.mesh(std(.38, .55), truck, false);
     var bar = new Batch(); bar.box(.42, .26, .95, '#FF3B30', -3.2, 3.25, .6); bar.box(.42, .26, .95, '#FF3B30', -3.2, 3.25, -.6); bar.box(.2, .2, .3, '#FF3B30', 4.05, 3.05, 1); bar.box(.2, .2, .3, '#FF3B30', 4.05, 3.05, -1); bar.mesh(ML, truck, false);
     [[-2.75, 1], [-2.75, -1], [2.35, 1], [2.35, -1]].forEach(function (a) { var o = new T.Group(), k = new Batch(); k.add(WHEEL, '#17181E', 0, 0, 0, 1.04, .34, 1.04, 0, Math.PI / 2); k.add(WHEEL, '#C9CDD5', 0, 0, a[1] * .04, .6, .32, .6, 0, Math.PI / 2); for (var i = 0; i < 6; i++) k.box(.09, .09, .36, '#6D7380', Math.cos(i * 1.047) * .2, Math.sin(i * 1.047) * .2, a[1] * .05); k.mesh(MS, o); o.position.set(a[0], .52, a[1] * 1.08); truck.add(o); wheels.push(o); });
-    var t = paint(256, 128, function (c) { c.fillStyle = '#D8301F'; c.font = 'italic ' + font(118); c.textAlign = 'center'; c.fillText('119', 124, 106); }), mt = new T.MeshBasicMaterial({ map: t, transparent: true, color: day ? '#fff' : '#D8CCD0' }); plane(1.9, .95, mt, 1.2, 2.05, 1.33, 0, 0, truck); plane(1.9, .95, mt, 1.2, 2.05, -1.33, 0, Math.PI, truck);
-  })();
+    var t = paint(256, 128, function (c) { c.fillStyle = kind === 'tank' ? '#fff' : PAINT; c.font = 'italic ' + font(118); c.textAlign = 'center'; c.fillText('119', 124, 106); }), mt = new T.MeshBasicMaterial({ map: t, transparent: true, color: day ? '#fff' : '#D8CCD0' }); plane(1.9, .95, mt, 1.2, 2.05, kind === 'tank' ? 1.27 : 1.33, 0, 0, truck); plane(1.9, .95, mt, 1.2, 2.05, kind === 'tank' ? -1.27 : -1.33, 0, Math.PI, truck);
+      return truck;
+  }
+  /* 구급차 (앞이 -x) */
+  function ambulance() {
+    var o = new T.Group(), b = new Batch(), g = new Batch(), l = new Batch(), WH = '#F4F4F2', w = 2; o.userData.w = []; S.add(o);
+    b.add(prism([[-1.9, .45], [2.8, .45], [2.8, 2.5], [-1, 2.5], [-1.9, 1.35]], w), WH, 0, 0, 0, 1, 1, 1); b.add(prism([[-2.75, .45], [-1.9, .45], [-1.9, 1.35], [-2.65, 1.14]], w), WH, 0, 0, 0, 1, 1, 1); b.box(5.3, .26, 1.8, '#22252E', 0, .42, 0);
+    g.add(prism([[-1.91, 1.4], [-1.83, 1.4], [-1.03, 2.38], [-1.11, 2.38]], 1.7), '#1D2738', 0, 0, 0, 1, 1, 1);
+    [1, -1].forEach(function (s) { g.box(.75, .62, .05, '#1D2738', -.72, 1.86, s * 1.01); g.box(1.3, .55, .05, '#1D2738', 1.85, 1.9, s * 1.01); b.box(5.3, .24, .04, '#E8591B', .1, 1.1, s * 1.01); b.box(5.3, .08, .04, '#F4D22E', .1, .92, s * 1.01); }); g.box(.05, .6, 1.5, '#1D2738', 2.81, 1.95, 0); b.box(.05, .2, 1.8, '#E8591B', 2.81, 1.1, 0);
+    [[-1.75, 1], [-1.75, -1], [1.75, 1], [1.75, -1]].forEach(function (a) { b.add(WHEEL, '#17181E', a[0], .38, a[1] * .9, .76, .24, .76, 0, Math.PI / 2); b.add(WHEEL, '#C9CDD5', a[0], .38, a[1] * .93, .42, .22, .42, 0, Math.PI / 2); });
+    b.mesh(MP, o); g.mesh(MG, o, false); l.box(.34, .2, 1.5, '#FF3B30', -.75, 2.62, 0); l.mesh(ML, o, false);
+    var t = paint(256, 96, function (c) { c.fillStyle = '#D8301F'; c.font = font(70); c.textAlign = 'center'; c.fillText('119 구급', 128, 72, 250); }), mt = new T.MeshBasicMaterial({ map: t, transparent: true, color: day ? '#fff' : '#D8CCD0' }); plane(1.5, .56, mt, .4, 1.55, 1.05, 0, 0, o); plane(1.5, .56, mt, .4, 1.55, -1.05, 0, Math.PI, o); return o;
+  }
+  var truck = engine('pump'), wheels = truck.userData.w;
   var dot = function (c, z) { return paint(128, 128, function (g) { var r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, c); r.addColorStop(z || .3, c.replace(',1)', ',.35)')); r.addColorStop(1, c.replace(',1)', ',0)')); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }); }, redT = dot('rgba(255,60,40,1)'), orT = dot('rgba(255,140,50,1)', .35);
-  var bea = [[-3.2, .6], [-3.2, -.6], [4.05, 0]].map(function (a) { var s = new T.Sprite(new T.SpriteMaterial(add(redT))); s.position.set(a[0], 3.35, a[1]); s.scale.set(3, 3, 1); truck.add(s); return s; }), rl = new T.PointLight('#FF3A2A', 0, 16); rl.position.set(-3.2, 4.4, 0); truck.add(rl);
+  var bea = [[-3.2, .6], [-3.2, -.6], [4.05, 0]].map(function (a) { var s = new T.Sprite(new T.SpriteMaterial(add(redT))); s.position.set(a[0], 3.35, a[1]); s.scale.set(3, 3, 1); truck.add(s); return s; }), bexMake = function () { return DEP ? [U.tank, U.w1, U.w2, U.amb].map(function (o, i) { var s = new T.Sprite(new T.SpriteMaterial(add(redT))); s.position.set(i === 3 ? -.75 : -3.2, i === 3 ? 2.7 : 3.35, 0); s.scale.set(3.4, 3.4, 1); o.add(s); return s; }) : []; }, bex = [], rl = new T.PointLight('#FF3A2A', 0, 16); rl.position.set(-3.2, 4.4, 0); truck.add(rl);
   if (!day) { var hl = plane(9, 6, new T.MeshBasicMaterial(add(pool, { opacity: .8 })), -8.6, .1, 0, -Math.PI / 2, 0, truck); }
 
   /* ---------- 걷는 대원 ---------- */
-  function crew() { var g = new T.Group(), b = new Batch(), TAN = '#B9955B', YEL = '#C9E23C', leg = []; b.add(CYL, TAN, 0, 1.12, 0, .46, .68, .36); b.box(.48, .07, .38, YEL, 0, .95, 0); b.box(.48, .07, .38, YEL, 0, 1.25, 0); b.add(BALL, '#E2B48F', 0, 1.6, 0, .28, .32, .28); b.add(BALL, '#22242B', 0, 1.68, 0, .4, .34, .38); b.add(CYL, '#E4C52F', 0, 1.18, -.26, .2, .56, .2); [1, -1].forEach(function (s) { b.add(CYL, TAN, s * .3, 1.1, .05, .15, .6, .15, 0, -.25, s * .12); b.add(BALL, '#22242B', s * .33, .82, .13, .15, .15, .15); }); b.mesh(MS, g); [1, -1].forEach(function (s) { var l = new T.Group(), k = new Batch(); k.add(CYL, TAN, 0, -.34, 0, .2, .66, .2); k.box(.22, .06, .22, YEL, 0, -.5, 0); k.box(.2, .13, .32, '#1C1D23', 0, -.73, .05); k.mesh(MS, l); l.position.set(s * .12, .8, 0); g.add(l); leg.push(l); }); g.scale.set(1.2, 1.2, 1.2); S.add(g); g.visible = false; return { g: g, leg: leg }; }
+  function crew(suit, hat) { var g = new T.Group(), b = new Batch(), TAN = suit || '#B9955B', YEL = '#C9E23C', leg = []; b.add(CYL, TAN, 0, 1.12, 0, .46, .68, .36); b.box(.48, .07, .38, YEL, 0, .95, 0); b.box(.48, .07, .38, YEL, 0, 1.25, 0); b.add(BALL, '#E2B48F', 0, 1.6, 0, .28, .32, .28); b.add(BALL, hat || '#22242B', 0, 1.68, 0, .4, .34, .38); if (!suit) b.add(CYL, '#E4C52F', 0, 1.18, -.26, .2, .56, .2); [1, -1].forEach(function (s) { b.add(CYL, TAN, s * .3, 1.1, .05, .15, .6, .15, 0, -.25, s * .12); b.add(BALL, '#22242B', s * .33, .82, .13, .15, .15, .15); }); b.mesh(MS, g); [1, -1].forEach(function (s) { var l = new T.Group(), k = new Batch(); k.add(CYL, TAN, 0, -.34, 0, .2, .66, .2); k.box(.22, .06, .22, YEL, 0, -.5, 0); k.box(.2, .13, .32, '#1C1D23', 0, -.73, .05); k.mesh(MS, l); l.position.set(s * .12, .8, 0); g.add(l); leg.push(l); }); g.scale.set(1.2, 1.2, 1.2); S.add(g); g.visible = false; return { g: g, leg: leg }; }
   var men = [crew(), crew()], way = new T.CatmullRomCurve3([V(-4.5, .11, 3.2), V(-1, .11, 3.1), V(1.1, .11, 2.9), V(1.75, .18, 2), V(1.75, .18, .9)]), WL = way.getLength();
+
+  /* ---------- 선착대 배치 장면에만 나오는 것 ---------- */
+  var U = null; if (DEP) (function () {
+    var tank = engine('tank'), amb = ambulance(), w1 = engine('pump'), w2 = engine('pump'), boss = crew('#D9772B', '#2B7FC9'), man = new T.Group(), arm = new T.Group(), b = new Batch(), k = new Batch(), hoseM = new T.MeshStandardMaterial({ color: '#F1EBDD', roughness: .8 });
+    amb.rotation.y = Math.PI; new Batch().box(1.74, 1.49, .22, '#2B2522', 1.75, 10.65, 1.02).mesh(MS);
+    b.add(CYL, '#F2C230', 0, .2, 0, .46, .8, .34); b.add(BALL, '#E9BC98', 0, .78, .04, .32, .36, .32); b.add(BALL, '#2A211D', 0, .85, -.02, .35, .32, .34); b.add(CYL, '#F2C230', -.3, .2, .16, .14, .56, .14, 0, -.6, 0); b.mesh(MS, man); k.add(CYL, '#F2C230', 0, .3, 0, .14, .56, .14); k.add(BALL, '#E9BC98', 0, .64, 0, .17, .17, .17); k.mesh(MS, arm); arm.position.set(.24, .46, .08); man.add(arm); man.position.set(1.75, 10.1, 1.3); S.add(man);
+    function hose(p) { var c = new T.CatmullRomCurve3(p.map(function (a) { return V(a[0], a[1], a[2]); })), g = new T.TubeGeometry(c, 90, .085, 8), o = new T.Mesh(g, hoseM); o.castShadow = true; S.add(o); return function (f) { o.visible = f > 0; g.setDrawRange(0, Math.floor(90 * Math.max(0, Math.min(1, f))) * 48); }; }
+    U = { tank: tank, amb: amb, w1: w1, w2: w2, boss: boss, arm: arm,
+      h1: hose([[13.4, .72, 3.4], [12.6, .3, 3.9], [11.4, .1, 5.6], [9.6, .1, 6.3], [8.3, .5, 6.1], [7.5, .95, 6.05]]),
+      h2: hose([[1.2, .95, 7.3], [.9, .3, 8], [-.4, .1, 8.9], [-2.4, .1, 9], [-4.4, .1, 8.5], [-5.2, .4, 7.8], [-5.4, .95, 7.3]]),
+      h3: hose([[-6.2, .95, 4.75], [-6, .4, 4.1], [-4.8, .2, 3.3], [-2, .2, 3.1], [.8, .2, 2.95], [1.7, .28, 2.1], [1.75, .28, .9]]),
+      way: new T.CatmullRomCurve3([V(-9.4, 0, 8.1), V(-12, 0, 8.2), V(-13.9, 0, 6.8)]) };
+  })();
+
+  bex = bexMake();
 
   /* ---------- 불 · 연기 ---------- */
   var flames = [], uT = { value: 0 }, big = V(-3.5, 8, 2);
@@ -165,7 +194,7 @@
     uT.value = t; var f = .82 + .18 * Math.sin(t * 9) * Math.sin(t * 5.3); fl.intensity = (day ? 22 : 48) * f; ha.forEach(function (s, i) { s.material.opacity = (day ? .16 : .34) * (.85 + .15 * Math.sin(t * 7 + i * 2)); });
     smoke.forEach(function (s) { var u = s.userData, k = (u.k + t / 11) % 1, up = 9.4 + k * 25, r = 1.6 + k * 8.5; s.position.set(u.x + k * k * 13 + Math.sin(u.a + t * .5) * k * 1.6, up, u.z + Math.cos(u.a + t * .4) * k * 1.6 - k * 2); s.scale.set(r * u.s, r * u.s, 1); s.material.rotation = u.a + t * .12; s.material.opacity = Math.min(1, k * 9) * Math.pow(1 - k, 1.15) * .82; if (k < .07) s.material.color.copy(hot).lerp(dark, k / .07); else s.material.color.copy(dark).lerp(lite, (k - .07) / .93); });
     flames.forEach(function (o) { o.rotation.y = Math.max(-.7, Math.min(.7, Math.atan2(C.position.x - o.position.x, C.position.z - o.position.z))); o.visible = C.position.z > 1; });
-    var on = calm ? .8 : t * 2.2 % 1 < .5 ? 1 : .12; bea[0].material.opacity = on; bea[1].material.opacity = calm ? .8 : 1.12 - on; bea[2].material.opacity = on * .7; rl.intensity = (day ? 10 : 46) * on;
+    var on = calm ? .8 : t * 2.2 % 1 < .5 ? 1 : .12; bea[0].material.opacity = on; bea[1].material.opacity = calm ? .8 : 1.12 - on; bea[2].material.opacity = on * .7; bex.forEach(function (s, i) { s.material.opacity = calm ? .8 : (t * 2.2 + i * .37) % 1 < .5 ? 1 : .12; }); rl.intensity = (day ? 10 : 46) * on;
   }
 
   /* ---------- 단계: 카메라 자리(p)와 바라보는 곳(t), 거쳐 가는 자리(via), 걸리는 시간 ---------- */
@@ -176,9 +205,23 @@
     { p: [19, 16.5, -30], t: [-.5, 8.6, -5], ms: 7600, via: [[24, 13, 17], [31, 17.5, -5]] },
     { p: [3, 70, 14], t: [1, 0, -4.5], ms: 5200, via: [[29, 30, -13], [20, 52, 8]] }
   ], TXT = ['4층 빌라/3층 화재', '펌프차가 도착합니다', '3층 창문 두 곳에서/불꽃이 보입니다', '건물 옆과 뒤도 봅니다', '위에서 한눈에 봅니다'], LAB = [['화점 (3층)', V(-3.5, 8.6, 1.6), [-.25, -.08]], ['현관', V(1.75, 1.6, 1.9), [.16, .1]], ['펌프차', V(-5, 3.4, 6), [-.22, .02]], ['옆 골목', V(10, .2, -7), [.19, -.06]], ['건물 뒤', V(-1, .2, -17), [-.17, -.02]]];
-  (q.get('labels') || '').split('|').forEach(function (s, i) { if (s && i < 5) TXT[i] = s; }); (q.get('names') || '').split('|').forEach(function (s, i) { if (s && LAB[i]) LAB[i][0] = s; }); $('nt').textContent = q.get('note') || '';
-  var N = CAM.length - 1, cur = Math.max(0, Math.min(N, +q.get('at') || 0)), t0 = -1e9, from = null, prevShadow = null, lines = function (e, s) { e.textContent = ''; s.split('/').forEach(function (x, i) { if (i) e.appendChild(document.createElement('br')); e.appendChild(document.createTextNode(x)); }); };
-  LAB.forEach(function (a, i) { a.e = document.createElement('div'); a.e.className = 'l' + (i ? '' : ' hot'); a.e.textContent = a[0]; $('ls').appendChild(a.e); a.l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); $('sv').appendChild(a.l); });
+  if (DEP) {   /* 선착대 배치: 글의 근거는 SOP(소방청 2027년판). 차를 세운 자리는 「입체 미니어처 그림체」 레퍼런스의 배치 그림을 따른 예시 */
+    CAM = [
+      { p: [35, 25, 49], t: [-7, 6.5, 0] },
+      { p: [5, 9.5, 34], t: [-8.4, 2.6, 3], ms: 6200, via: [[27, 16, 44]] },
+      { p: [5.5, 10.8, 23], t: [-1.4, 9.4, 1], ms: 3600 },
+      { p: [19, 16.5, -30], t: [-.5, 8.6, -5], ms: 7600, via: [[24, 13, 17], [31, 17.5, -5]] },
+      { p: [19, 13, 31], t: [2.6, 1.6, 4.4], ms: 7600, via: [[31, 18, -5], [30, 16, 17]] },
+      { p: [12, 2.4, 3.3], t: [-2, 1.5, 2.7], ms: 3800 },
+      { p: [12, 50, 79], t: [12, 0, 9], ms: 5600, via: [[17, 12, 22]] },
+      { p: [11.5, 86, 24], t: [11.5, 0, 2], ms: 4600 }
+    ];
+    TXT = ['선착대 배치/4층 빌라 3층 화재', '도착과 동시에/지휘권을 무전으로 선언합니다~SOP 101 · 1.2', '보이는 재난 정보를 보고합니다~SOP 101 · 2.1 최초 상황보고', '상황에 따라/건물 전체를 돌아봅니다~SOP 101 · 2.2', '펌프차 · 물탱크차 · 소화전을 잇습니다~차량 자리와 호스는 예시입니다', '2인 1조로 진입합니다~SSG 1 현장 안전관리 대원칙', '뒤에 오는 출동대는/떨어진 곳에서 대기합니다~SOP 103 · 2.1 대기1단계', '위에서 한눈에 봅니다~차량 자리는 예시입니다'];
+    LAB = [['화점 (3층)', V(-5.2, 7.7, 1.6), { 2: [-.3, -.1], 7: [-.13, -.12] }, 1], ['구조대상자 1명 (4층)', V(1.75, 10.7, 1.6), { 2: [.27, -.09], 7: [.13, -.13] }, 1], ['선착대장', V(-13.9, 2.5, 6.8), { 1: [-.02, -.12], 7: [-.02, .075] }, 0, 6600], ['펌프차', V(-7.5, 3.2, 6), { 4: [-.12, -.15], 7: [.05, .12] }], ['물탱크차', V(3.4, 3.2, 6), { 4: [.02, -.19], 7: [.08, .12] }], ['소화전', V(13.4, 1, 3.2), { 4: [.08, -.13], 7: [.08, -.08] }], ['구급차', V(-23, 2.6, 9.7), { 6: [-.02, -.16], 7: [-.02, -.16] }], ['대기하는 출동대', V(39, 3.2, 6), { 6: [0, -.15], 7: [0, .12] }]];
+  }
+  (q.get('labels') || '').split('|').forEach(function (s, i) { if (s && i < TXT.length) TXT[i] = s; }); (q.get('names') || '').split('|').forEach(function (s, i) { if (s && LAB[i]) LAB[i][0] = s; }); $('nt').textContent = q.get('note') || '';
+  var N = CAM.length - 1, cur = Math.max(0, Math.min(N, +q.get('at') || 0)), t0 = -1e9, from = null, prevShadow = null, lines = function (e, s) { var sm = s.split('~'); e.textContent = ''; sm[0].split('/').forEach(function (x, i) { if (i) e.appendChild(document.createElement('br')); e.appendChild(document.createTextNode(x)); }); if (sm[1]) { var m = document.createElement('small'); m.textContent = sm[1]; e.appendChild(m); } };
+  LAB.forEach(function (a, i) { a.e = document.createElement('div'); a.e.className = 'l' + ((DEP ? a[3] : !i) ? ' hot' : ''); a.e.textContent = a[0]; $('ls').appendChild(a.e); a.l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); $('sv').appendChild(a.l); });
   var ease = function (k) { return k * k * k * (k * (k * 6 - 15) + 10); }, now = { p: V(0, 0, 0), t: V(0, 0, 0) };
   function view(ms, t) {
     var c = CAM[cur], k = !cur || calm && !dbg ? 1 : Math.min(1, ms / c.ms), e = ease(k), a = from || { p: V.apply(0, CAM[Math.max(0, cur - 1)].p), t: V.apply(0, CAM[Math.max(0, cur - 1)].t) };
@@ -186,15 +229,29 @@
     C.position.copy(now.p); if (!calm) { var d = now.p.distanceTo(now.t) * .012 * Math.min(1, k); C.position.x += Math.sin(t * .22) * d; C.position.y += Math.sin(t * .17 + 1) * d * .5; } C.lookAt(now.t);
     var fit = innerWidth / innerHeight; C.fov = fit < 1.5 ? Math.min(62, 2 * Math.atan(Math.tan(.2618) * 1.6 / fit) * 57.2958) : 30; C.updateProjectionMatrix(); C.updateMatrixWorld();
   }
+  /* 배치 장면의 움직임: 단계 st 에서 a 밀리초 뒤 d 밀리초 동안 0 → 1 */
+  function part(st, ms, a, d) { return cur > st || calm && cur === st && !dbg ? 1 : cur < st ? 0 : Math.max(0, Math.min(1, (ms - a) / d)); }
+  function roll(o, st, ms, a, d, x0, x1, z) { var k = part(st, ms, a, d), x = x0 + (x1 - x0) * (1 - Math.pow(1 - k, 2.3)); o.visible = k > 0; o.position.set(x, 0, z); o.userData.w.forEach(function (w) { w.rotation.z = x / .52; }); return k > 0 ? x : 0; }
+  function walk(m, c, len, s, stay) { m.g.visible = s > 0 && (stay || s < len); if (!m.g.visible) return; var go = s < len, u = Math.min(1, s / len), p = c.getPointAt(u), h = c.getTangentAt(u); m.g.position.copy(p); m.g.rotation.y = Math.atan2(h.x, h.z); m.leg[0].rotation.x = go ? Math.sin(s * 3.4) * .62 : 0; m.leg[1].rotation.x = -m.leg[0].rotation.x; if (!go) m.g.rotation.y = 2.1; }
+  function deploy(ms) {
+    var sum = roll(truck, 1, ms, 0, 5600, 52, -7.5, 6.05), L = U.way.getLength();
+    walk(U.boss, U.way, L, part(1, ms, 5200, 3000) * L * 1.001, true); sum += roll(U.tank, 4, ms, 1800, 5200, 78, 3.4, 6.05);
+    var a = part(4, ms, 7200, 2200), b = part(4, ms, 8200, 2200), c = part(5, ms, 2600, 3600); U.h1(a); U.h2(b); U.h3(c);
+    men.forEach(function (m, i) { var on = cur === 5 && (!calm || dbg); walk(m, way, WL, calm && !dbg && cur === 5 ? WL * (.62 - i * .22) : on ? (ms - 2400 - i * 900) / 1000 * 1.7 : -1); sum += m.g.visible ? m.g.position.x * 7 + m.g.position.z : 0; });
+    sum += roll(U.w1, 6, ms, 900, 5200, 92, 33.5, 6.05) + roll(U.w2, 6, ms, 1700, 5200, 106, 44.5, 6.05) + roll(U.amb, 6, ms, 300, 5000, -84, -23, 9.7) + U.boss.g.position.x + a + b + c;
+    var key = sum.toFixed(2) + cur; if (key !== prevShadow) { prevShadow = key; R.shadowMap.needsUpdate = true; }
+  }
   function drive(ms) {
+    if (DEP) return deploy(ms);
     var k = cur > 1 || calm && cur && !dbg ? 1 : cur ? Math.min(1, ms / 5600) : 0, u = 1 - Math.pow(1 - k, 2.3), x = 52 - 57 * u; truck.position.set(x, 0, 6.05); truck.visible = cur > 0; wheels.forEach(function (w) { w.rotation.z = -x / .52 * -1; });
     men.forEach(function (m, i) { var s = cur === 1 && (!calm || dbg) ? (ms - 5000 - i * 1000) / 1000 * 1.9 : -1; m.g.visible = s > 0 && s < WL; if (!m.g.visible) return; var p = way.getPointAt(s / WL), h = way.getTangentAt(s / WL); m.g.position.copy(p); m.g.position.y += Math.abs(Math.sin(s * 3.4)) * .04; m.g.rotation.y = Math.atan2(h.x, h.z); m.leg[0].rotation.x = Math.sin(s * 3.4) * .62; m.leg[1].rotation.x = -m.leg[0].rotation.x; });
     var key = x.toFixed(2) + truck.visible + men.map(function (m) { return m.g.visible ? m.g.position.x.toFixed(1) + m.g.position.z.toFixed(1) : 0; }); if (key !== prevShadow) { prevShadow = key; R.shadowMap.needsUpdate = true; }
   }
-  function tags() { var on = cur === N; LAB.forEach(function (a) { var w = innerWidth, h = innerHeight, v = a[1].clone().project(C), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, X = Math.max(a.e.offsetWidth / 2 + 12, Math.min(w - a.e.offsetWidth / 2 - 12, x + a[2][0] * h * 1.3)), Y = y + a[2][1] * h * 1.3; a.e.style.transform = 'translate(' + (X - a.e.offsetWidth / 2) + 'px,' + (Y - a.e.offsetHeight / 2) + 'px)'; a.l.setAttribute('x1', x); a.l.setAttribute('y1', y); a.l.setAttribute('x2', X); a.l.setAttribute('y2', Y); }); }
+  function off(a) { return DEP ? a[2][cur] : cur === N ? a[2] : null; }
+  function tags() { LAB.forEach(function (a) { var o = off(a); if (!o) return; var w = innerWidth, h = innerHeight, v = a[1].clone().project(C), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, X = Math.max(a.e.offsetWidth / 2 + 12, Math.min(w - a.e.offsetWidth / 2 - 12, x + o[0] * h * 1.3)), Y = y + o[1] * h * 1.3; a.e.style.transform = 'translate(' + (X - a.e.offsetWidth / 2) + 'px,' + (Y - a.e.offsetHeight / 2) + 'px)'; a.l.setAttribute('x1', x); a.l.setAttribute('y1', y); a.l.setAttribute('x2', X); a.l.setAttribute('y2', Y); }); }
   function words() { $('ti').classList.toggle('on', !cur); $('shade').classList.toggle('on', !cur); if (!cur) lines($('ti'), TXT[0]); else lines($('cap'), TXT[cur]); $('cap').classList.toggle('on', cur > 0); }
-  var late = 0; function tagOn(ms) { var on = cur === N && (calm || ms > CAM[N].ms - 500); if (on === late) return; late = on; LAB.forEach(function (a) { a.e.classList.toggle('on', on); a.l.classList.toggle('on', on); }); }
-  var dbg = false; function frame(ms, t) { view(ms, t); drive(ms); burn(t); if (cur === N) tags(); tagOn(ms); R.render(S, C); }
+  function tagOn(ms) { LAB.forEach(function (a) { var on = !!off(a) && (calm && !dbg || ms > (a[4] && cur === 1 ? a[4] : CAM[cur].ms - 500)); if (on === a.on) return; a.on = on; a.e.classList.toggle('on', on); a.l.classList.toggle('on', on); }); }
+  var dbg = false; function frame(ms, t) { view(ms, t); drive(ms); burn(t); if (U) U.arm.rotation.z = -.35 + Math.sin(t * 5) * .45; tags(); tagOn(ms); R.render(S, C); }
   function size() { R.setPixelRatio(Math.min(pr, devicePixelRatio || 1)); R.setSize(innerWidth, innerHeight, false); C.aspect = innerWidth / innerHeight; prevShadow = null; if (calm) frame(1e9, 3.2); }
   var pr = 1.6, slow = 0, last = 0; addEventListener('resize', size);
   function set(k, anim) { from = anim ? { p: now.p.clone(), t: now.t.clone() } : null; cur = k; t0 = anim ? performance.now() : -1e9; words(); if (calm) frame(1e9, 3.2); }
