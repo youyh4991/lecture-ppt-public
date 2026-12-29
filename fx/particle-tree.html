@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html data-idle="off" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3D 파티클 나무</title>
 <style>
 html, body { margin: 0; height: 100%; background: #04060B; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; }
 </style></head><body>
 <canvas id="c"></canvas>
+<script src="../app/fx-smooth.js"></script>
 <script>
 /* 빛 알갱이로 된 3D 나무 — 라이브러리 없이 Canvas 2D 로.
    주소 끝 옵션: ?x=0.66 (나무 가로 위치 0~1) · &grow=0 (자라는 장면 없이) · &still=1 (멈춘 한 장면) */

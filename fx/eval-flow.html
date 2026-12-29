@@ -42,6 +42,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#FFFFFF;font-family:"P
 <div id="fit"><div id="cam"><div id="floor"></div></div>
 <div id="hud"><div class="p" id="hp"></div><div class="t" id="ht"></div></div><div id="dots"><i></i><i></i><i></i></div>
 <div id="ann"><svg><g class="c" id="l0"><line/></g><g class="c" id="l1"><line/></g><g class="c" id="l2"><line/></g></svg></div><div id="note">※ 흐름 설명용 그림으로, 실제 방 배치와 다를 수 있음</div></div>
+<script src="../app/fx-smooth.js"></script>
 <script>
 (function(){
 const q=new URLSearchParams(location.search), STILL=q.get('still')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches, PH0=+(q.get('phase')||0);

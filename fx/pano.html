@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html data-idle="off" lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas><div id="fs"></div><div id="c"></div><div id="h"></div>
+<script src="../app/fx-smooth.js"></script>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;

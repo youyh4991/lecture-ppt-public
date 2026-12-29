@@ -19,6 +19,7 @@
   #cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 7vmin 4vmin 3vmin; background: linear-gradient(transparent, rgba(4, 6, 12, .88) 50%); font-size: 5vmin; line-height: 1.3; font-weight: 800; pointer-events: none; } #cap small { display: block; font-size: 2.7vmin; font-weight: 500; color: #C9D1E3; margin-top: .6vmin; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } line { stroke: #FFD23F; stroke-width: .3vmin; opacity: .8; }
 </style>
+<script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
 </head>
 <body>
@@ -29,7 +30,7 @@
   var cap = function (s) { var c = $('cap'); c.textContent = s || ''; var n = q.get('note'); if (n) { var e = document.createElement('small'); e.textContent = n; c.appendChild(e); } };
   if (!window.THREE) { cap('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); return; }
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still, alpha: q.get('bare') === '1' }); } catch (e) { cap('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); return; }
-  document.body.insertBefore(R.domElement, D.firstChild); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  document.body.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
   var S = new T.Scene(), C = new T.PerspectiveCamera(40, 1, .05, 200), V = function (x, y, z) { return new T.Vector3(x, y, z); }, pm = new T.PMREMGenerator(R); S.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = .55;
   var M = function (c, r, m, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, o || {})); }, glow = function (c) { return new T.MeshBasicMaterial({ color: c }); };
   function put(geo, mat, x, y, z, to, cast) { var o = new T.Mesh(geo, mat); o.position.set(x || 0, y || 0, z || 0); if (cast !== false) o.castShadow = o.receiveShadow = true; (to || S).add(o); return o; }
@@ -169,7 +170,7 @@
   ({ explode: explode, building: building, walk: walk, street: street }[mode] || explode)();
   if (still && !q.has('at')) cur = mode === 'walk' ? 3 : steps.length - 1; cur = Math.min(cur, steps.length - 1);
   function go(k) { var was = cur; cur = (k + steps.length) % steps.length; apply(cur, was); steps[cur](); L.forEach(function (l) { var on = mode === 'explode' ? cur >= l.s : cur >= l.s; l.e.className = 'l' + (on ? ' on' : '') + (l.s === cur ? ' now' : ''); l.ln.style.display = 'none'; l.on = on; }); }
-  function size() { var w = innerWidth, h = innerHeight; R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }
+  function size() { var w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }
   var last = performance.now(), hid = false;
   function frame(now) {
     var dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; idle += dt;
@@ -183,6 +184,7 @@
   window.fxStep = function (d) { if (q.get('key') !== '1') return false; if (cur + d < 0 || cur + d >= steps.length) return false; go(cur + d); return true; };
   window.__t3 = { R: R, S: S, C: C, frame: frame, size: size, orb: orb };
   if (still) { frame(last); (document.fonts && document.fonts.ready || Promise.resolve()).then(function () { frame(performance.now()); }); return; }
+  if (window.FxSmooth) FxSmooth.watch(R);
   (function loop(now) { frame(now); requestAnimationFrame(loop); })(last);
   var p0 = null, p1, far = 0, back = function () { try { if (parent !== window) parent.focus(); } catch (e) { } };
   addEventListener('pointerdown', function (e) { if (e.button) return; p0 = p1 = [e.clientX, e.clientY]; far = 0; held = true; D.classList.add('dn'); try { D.setPointerCapture(e.pointerId); } catch (z) { } });

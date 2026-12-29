@@ -20,6 +20,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas><div id="ui"></div><div id="nt"></div>
+<script src="../app/fx-smooth.js"></script>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches;

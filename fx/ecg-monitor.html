@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html data-idle="off" lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
 <style>html, body { margin: 0; height: 100%; background: #0B0E16; overflow: hidden; } canvas { display: block; width: 100%; height: 100%; }</style>
 </head>
 <body><canvas id="c"></canvas>
+<script src="../app/fx-smooth.js"></script>
 <script>
 /* 환자 감시 모니터처럼 심전도 선이 왼쪽에서 오른쪽으로 그려지는 배경 (라이브러리 없음, Canvas 2D)
    주소 옵션: ?bpm=75 (심박수) &color=F0603F (선 색) &y=0.62 (선 세로 위치 0~1) &flat=1 (무수축: 평평한 선) &vf=1 (심실세동: 불규칙한 떨림)

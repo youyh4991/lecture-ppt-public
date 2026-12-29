@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html data-idle="off" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사진 → 빛 알갱이</title>
 <style>
 html, body { margin: 0; height: 100%; background: #04060B; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; }
 </style></head><body>
 <canvas id="c"></canvas>
+<script src="../app/fx-smooth.js"></script>
 <script>
 /* 사진을 빛 알갱이로: 흩어진 알갱이가 3D 로 날아와 사진 모양으로 모이고, 사진이 그 아래에서 드러납니다.
    사진을 여러 장 주면(쉼표) 알갱이가 다음 사진 모양으로 흩어졌다 다시 모입니다.

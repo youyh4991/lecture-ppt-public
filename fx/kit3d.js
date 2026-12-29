@@ -7,7 +7,7 @@ window.Kit3D = function (o) {
   K.fail = function (m) { $('msg').textContent = m; };
   if (!T) { K.fail('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.'); return null; }
   var R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: K.still }); } catch (e) { K.fail('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); return null; }
-  K.R = R; R.domElement.className = 'view'; D.insertBefore(R.domElement, D.firstChild); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  K.R = R; R.domElement.className = 'view'; D.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
   var S = K.S = new T.Scene(), C = K.C = new T.PerspectiveCamera(o.fov || 30, 1, .05, 120); S.environment = new T.PMREMGenerator(R).fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = o.env || .45; S.background = new T.Color(o.bg || '#161C2B');
   K.M = function (c, r, m, x) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, x || {})); };
   K.box = function (w, h, d, mat, x, y, z, to) { var b = new T.Mesh(new T.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; (to || S).add(b); return b; };
@@ -34,7 +34,7 @@ window.Kit3D = function (o) {
   K.sprite = function (map, c, size, add, to) { var s = new T.Sprite(new T.SpriteMaterial(Object.assign({ map: map, color: c, transparent: true, depthWrite: false }, add ? { blending: T.AdditiveBlending } : {}))); s.scale.setScalar(size); (to || S).add(s); return s; };
   K.sun = function (x, y, z, r, i) { var s = new T.DirectionalLight('#FFF4E4', i || 2.2); s.position.set(x, y, z); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); var c = s.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = .1; c.far = 60; s.shadow.bias = -.0004; s.shadow.normalBias = r * .004; S.add(s); S.add(s.target); S.add(new T.HemisphereLight('#E8EEFF', '#4A4438', .6)); return s; };
   /* 화면 크기: 3D 는 왼쪽(세로 화면은 위쪽)만 씀 */
-  K.size = function () { var w = innerWidth, h = innerHeight; K.tall = w / h < 1; D.classList.toggle('tall', K.tall); R.setSize(w, h, false); K.w = K.tall ? w : w * .69; K.h = K.tall ? h * .46 : h; C.aspect = K.w / K.h; C.setViewOffset(K.w, K.h, 0, 0, w, h); C.updateProjectionMatrix(); };
+  K.size = function () { var w = innerWidth, h = innerHeight; K.tall = w / h < 1; D.classList.toggle('tall', K.tall); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); K.w = K.tall ? w : w * .69; K.h = K.tall ? h * .46 : h; C.aspect = K.w / K.h; C.setViewOffset(K.w, K.h, 0, 0, w, h); C.updateProjectionMatrix(); };
   K.px = function (v) { v.project(C); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
   /* 이름표: 가리키는 점(at) 과 글자 자리(화면 비율로 dx, dy) 를 선으로 이음. 화면 밖으로 나가지 않게 잡아 둠 */
   var svg = $('lines'), box = $('tags'); K.tags = [];
@@ -54,6 +54,6 @@ window.Kit3D = function (o) {
   K.orbit = function (cam, tap, prev) { var d = null, el = R.domElement; el.addEventListener('pointerdown', function (e) { if (e.button) return; d = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, far: 0 }; try { el.setPointerCapture(e.pointerId); } catch (x) { } }); el.addEventListener('pointermove', function (e) { if (!d) return; var x = e.clientX - d.x, y = e.clientY - d.y; d.far = Math.max(d.far, Math.abs(x) + Math.abs(y)); if (d.far < 6) return; cam.yaw = d.yaw - x * .006; cam.pitch = Math.max(cam.lo, Math.min(cam.hi, d.pitch + y * .005)); cam.held = true; }); el.addEventListener('pointerup', function (e) { if (d && d.far < 6 && !(tap && tap(e)) && !K.out(e)) K.back(); else K.back(); d = null; }); el.addEventListener('pointercancel', function () { d = null; }); el.addEventListener('wheel', function (e) { e.preventDefault(); cam.zoom = Math.max(.45, Math.min(1.6, cam.zoom * Math.exp(e.deltaY * .001))); }, { passive: false }); addEventListener('contextmenu', function (e) { e.preventDefault(); if (prev) prev(); }); };
   K.start = function (frame) { var re = function () { K.size(); if (K.still) frame(performance.now()); }; re(); addEventListener('resize', re); frame(performance.now());
     (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px "Pretendard Variable"', '수신기 화재 감지기'), document.fonts.ready]) : Promise.resolve()).catch(function () { }).then(function () { K.texts.forEach(function (t) { t.draw(); }); frame(performance.now()); });
-    if (K.still) return; (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now()); try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { } };
+    if (K.still) return; if (window.FxSmooth) FxSmooth.watch(R); (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now()); try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { } };
   return K;
 };

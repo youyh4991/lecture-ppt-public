@@ -29,6 +29,7 @@
   #veil { position: absolute; inset: 0; right: 31%; background: #0B0E16; display: grid; place-items: center; font-size: calc(var(--u) * 7); font-weight: 800; opacity: 0; transition: opacity .25s; pointer-events: none; } #veil.on { opacity: 1; }
   body.tall { --u: 1vw; } body.tall #side { width: 100%; top: 46%; } body.tall #veil { right: 0; bottom: 54%; } body.tall #msg { min-height: 0; } body.tall #st { bottom: calc(54% + 2vw); } body.tall #log { overflow: hidden; }
 </style>
+<script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
 <script src="receiver-logic.js"></script>
 </head>
@@ -43,7 +44,7 @@
   var fail = function (m) { $('msg').textContent = m; };
   if (!window.THREE) return fail('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return fail('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
-  D.insertBefore(R.domElement, D.firstChild); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
+  D.insertBefore(R.domElement, D.firstChild); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
   var S = new T.Scene(), C = new T.PerspectiveCamera(30, 1, .05, 60), pm = new T.PMREMGenerator(R); S.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; S.environmentIntensity = .36; S.background = new T.Color('#0B0E16');
   var M = function (c, r, m, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .7 : r, metalness: m || 0 }, o || {})); };
   function box(w, h, d, mat, x, y, z, to) { var o = new T.Mesh(new T.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (to || S).add(o); return o; }
@@ -178,7 +179,7 @@
 
   /* ---------- 그리기 ---------- */
   var tall = false, sway = [0, 0], sw = {}, btn = 0;
-  function size() { var w = innerWidth, h = innerHeight; tall = w / h < 1; D.classList.toggle('tall', tall); R.setSize(w, h, false); var vw = tall ? w : w * .69, vh = tall ? h * .46 : h; C.aspect = vw / vh; C.setViewOffset(vw, vh, 0, 0, w, h); C.updateProjectionMatrix(); return [vw, vh]; }
+  function size() { var w = innerWidth, h = innerHeight; tall = w / h < 1; D.classList.toggle('tall', tall); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); var vw = tall ? w : w * .69, vh = tall ? h * .46 : h; C.aspect = vw / vh; C.setViewOffset(vw, vh, 0, 0, w, h); C.updateProjectionMatrix(); return [vw, vh]; }
   function frame(now) {
     var t = now / 1000, L = X.lamps(s), P = back[s.at], v = tall ? [innerWidth, innerHeight * .46] : [innerWidth * .69, innerHeight], a = v[0] / v[1], blink = calm || t % 1 < .55, need = s.at === 'room' ? 1.1 : 2.55, high = s.at === 'room' ? .96 : 3.2, tan = Math.tan(C.fov * Math.PI / 360), dist = Math.max(high / 2 / tan, need / 2 / tan / a) + .1;
     C.position.set(P[1].x + sway[0] * dist * .3, P[1].y + sway[1] * dist * .18, dist); C.lookAt(P[1]); sun.position.set(P[1].x - 1.6, 3.6, 4.6); if (s.at === 'site') sun.position.y = 2.6; sun.target.position.set(P[1].x, 1.2, 0);
@@ -208,7 +209,7 @@
     size(); frame(performance.now());
     (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('800 40px "Pretendard Variable"', '수신기 화재'), document.fonts.ready]) : Promise.resolve()).catch(function () { }).then(function () { texts.forEach(function (t) { t.draw(); }); frame(performance.now()); });
     window.__rx = { X: X, order: order, type: function (k) { if (k) pickType(k); return ty; }, page: function () { return page; }, pressUI: todo, state: function () { return s; }, todo: todo, step: step, left: left, spot: function (a) { var h = hits.filter(function (h) { return h.act === a && (h.parent === site || h.parent === rcs[ty]); })[0], v = new T.Vector3(); h.getWorldPosition(v); v.project(C); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };   // 점검용
-    if (still) return;
+    if (still) return; if (window.FxSmooth) FxSmooth.watch(R);
     (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
     addEventListener('pointermove', function (e) { hover = at(e); R.domElement.style.cursor = hover ? 'pointer' : ''; if (!calm && e.pointerType === 'mouse') sway = [(e.clientX / innerWidth - .35) * .5, (.5 - e.clientY / innerHeight) * .4]; });
     R.domElement.addEventListener('click', function (e) { var h = at(e); if (h) { flush(); todo(h.act); focusBack(); return; } if (!out(e)) focusBack(); });
