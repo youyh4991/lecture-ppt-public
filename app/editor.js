@@ -3051,8 +3051,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     ev.stopPropagation();
     const oldDraft = Draft.old(S.name); // [저장된 교안으로 열기] 를 골랐을 때 남겨 둔 작업본
     btnMenu(ev.currentTarget, [
+      { label: '직원과 공유 (HTML · MD)', fn: openShare }, { sep: true },
       { label: 'JSON 파일 다운로드', fn: () => download(S.name + '.json', JSON.stringify(S.deck, null, 1), 'application/json') },
-      { label: '단독 HTML (어디서나 발표)', fn: exportHtml },
+      { label: '단독 HTML (어디서나 발표)', fn: () => exportHtml() },
       { label: 'PowerPoint 파일 (.pptx)', fn: exportPptx },
       { label: 'PDF / 인쇄용 보기', fn: () => openAfterSave(`present.html?deck=${encodeURIComponent(S.name)}&print=1`) },
       { label: '노트 포함 유인물 (PDF)', fn: () => openAfterSave(`handout.html?deck=${encodeURIComponent(S.name)}`) },
@@ -3157,10 +3158,19 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   }
   $('fileImportSlides').onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await importSlides(f); };
   $('btnImportSlides').onclick = pickImportFile;
-  async function exportHtml() {
+  /* 직원과 공유: 화면 · 내용 · 코드를 함께 보는 HTML 이나 MD 문서 (app/share.js) */
+  async function openShare() {
+    if (S.editing) endEdit(); flushNudge();
+    try { if (typeof Zip === 'undefined') await loadScript('app/hwp/zip.js'); await loadScript('app/share.js'); } catch (e) { alert(e.message); return; }
+    if (document.querySelector('.share-bg')) return;
+    Share.open({ deck: S.deck, name: S.name, exportHtml, save: (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } });
+  }
+  if (qs('share')) { const u = new URL(location.href); u.searchParams.delete('share'); history.replaceState(null, '', u); setTimeout(openShare, 300); } // 교안 목록의 [직원과 공유할 파일 받기] 로 들어옴
+  /* share: 직원과 공유용(app/share.js 가 숨긴 장 · 대본을 뺀 사본을 건넴) — 없으면 발표용 단독 HTML */
+  async function exportHtml(share) {
     if (S.editing) endEdit();
     toast('HTML 만드는 중…', 5000);
-    const deck = clone(S.deck);
+    const deck = share ? share.deck : clone(S.deck);
     let lost = 0, vids = 0, vlocal = 0, vin = 0;
     const toData = async (src) => { if (!src || src.startsWith('data:')) return src; try { const rs = await fetch(API.resolveSrc(src)); if (!rs.ok) throw new Error(rs.status); const b = await rs.blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { lost++; return src; } };
     /* 효과 화면(fx/…): 화면 파일과 그 화면이 쓰는 사진을 HTML 안에 담아(srcdoc) 어디서 열어도 움직이게 함.
@@ -3214,8 +3224,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     /* 글꼴도 함께 담음: 이 파일은 인터넷이 없는 곳에서 여는 것이라, 글꼴이 없으면 맑은 고딕으로 바뀌어 줄바꿈이 달라짐 (약 2.7MB 늘어남. 못 읽으면 빼고 만듦) */
     const fontCss = await fetch('app/fonts/PretendardVariable.woff2').then(r => r.ok ? r.blob() : null).then(bl => bl ? new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(bl); }) : '').then(u => u ? `@font-face{font-family:'Pretendard Variable';font-weight:45 920;font-style:normal;font-display:swap;src:url(${String(u).replace(/^data:[^;,]*/, 'data:font/woff2')}) format('woff2')}` : '').catch(() => '');
     const json = JSON.stringify(deck).replace(/<\/script/gi, '<\\/script');
-    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
-    download(S.name + '.html', html, 'text/html');
+    const html = share ? await Share.html(deck, share.view, { fontCss, css: `${slideCss}\n${uiCss}\n${fxCss}`, commonJs, presentJs, timeJs }) : `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
+    download(S.name + (share ? ' (공유).html' : '.html'), html, 'text/html');
     const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : '';
     const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 인터넷이 있어야 재생됩니다` : '');
     const memo = deck.slides.some(s => (s.notes || '').trim()) ? ' · 강의 대본(노트)도 들어 있으니 나눠 줄 때 살펴 주세요' : '';
