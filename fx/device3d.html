@@ -12,6 +12,7 @@
 <script src="../app/vendor/three.lite.js"></script>
 <script src="../app/vendor/room-env.js"></script>
 <script src="kit3d.js"></script>
+<script src="livery.js"></script>
 <script src="device-water.js"></script>
 </head>
 <body>
@@ -103,10 +104,13 @@
     if (N.truck) {
       var fl = new T.Mesh(new T.PlaneGeometry(60, 60), M('#2A3040', .55, .1)); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; G.truck.add(fl); sun.shadow.camera.left = sun.shadow.camera.bottom = -6; sun.shadow.camera.right = sun.shadow.camera.top = 6; sun.shadow.camera.updateProjectionMatrix();
       N.art = new T.Group(); G.truck.add(N.art);
-      [1, -1].forEach(function (s) {   // 띠와 글자는 예시 (도색 기준은 확인하지 못함)
-        var chk = K.board(2.4, .26, 220, function (g, w, h) { for (var i = 0; i < 12; i++) for (var j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#F4D321' : '#B3140C'; g.fillRect(i * w / 12, j * h / 2, w / 12 + 1, h / 2 + 1); } }, -2.2, 1.14, s * 1.158, N.art, false); if (s < 0) chk.rotation.y = Math.PI; chk.renderOrder = 1;
-        var t = K.text('119', .9, .34, .3, '#FFFFFF', 2.9, 2.62, s * 1.176, N.art, 300), u = K.text('소방펌프차', 1.5, .26, .21, '#FFFFFF', .85, 2.62, s * 1.176, N.art, 300); if (s < 0) t.rotation.y = u.rotation.y = Math.PI;
+      /* 색과 무늬: 소방장비 기본규격 KFS-1-0006-2023-01 (livery.js) */
+      var LV = window.Livery; N.truck.traverse(function (m) { if (m.material && m.material.name === 'paint') { m.material.color.set('#FF7A26'); m.material.emissive.set('#FF7A26'); m.material.emissiveIntensity = .3; } });
+      [1, -1].forEach(function (s) {
+        [[2.62, -2.2, 1.3, 1.158], [1.2, .56, .84, 1.146], [.92, 3.22, .84, 1.146]].forEach(function (a) { var b = K.board(a[0], .15, 260, function (g, w, h) { LV.rhombus(g, 0, 0, w, h); }, a[1], a[2], s * a[3], N.art, false); if (s < 0) b.rotation.y = Math.PI; });
+        var t = K.board(.86, .3, 320, function (g, w, h) { LV.logo(g, w / 2, h / 2, h * .98, LV.C.green); }, 2.9, 2.62, s * 1.176, N.art, false), u = K.text('소방펌프차', 1.5, .26, .21, '#FFFFFF', .85, 2.62, s * 1.176, N.art, 300); if (s < 0) t.rotation.y = u.rotation.y = Math.PI;
       });
+      var bk = K.board(2.0, 1.36, 200, function (g, w, h) { LV.chevron(g, 0, 0, w, h, 20); g.fillStyle = '#C3C8CE'; g.fillRect(w * .28, h * .04, w * .44, h * .56); g.fillStyle = 'rgba(60,66,74,.35)'; for (var y = h * .08; y < h * .6; y += 9) g.fillRect(w * .28, y, w * .44, 2); LV.logo(g, w / 2, h * .33, h * .3, LV.C.logoRed); }, 3.765, 1.79, 0, N.art, false); bk.rotation.y = Math.PI / 2;
       N.art.children.forEach(function (b) { b.renderOrder = 1; }); P.wat = dots(G.truck, 40, '#6CC8FF', .22, true); P.bea = [.52, -.52].map(function (z) { var p = K.sprite(soft, '#FF3A2A', 1.6, true, G.truck); p.position.set(-3.1, 2.9, z); return p; }); P.hl = [.82, -.82].map(function (z) { var p = K.sprite(soft, '#FFF3CF', 1.1, true, G.truck); p.position.set(-3.8, 1.0, z); return p; });
     }
     if (N.hyd) WD.build();

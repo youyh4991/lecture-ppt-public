@@ -7,7 +7,7 @@
 <style>
   /* 거리와 건물을 진짜 3D 로 세우고, 누를 때마다 카메라가 옮겨 갑니다. (three.js 는 app/vendor/three.lite.js 에 있어 인터넷이 필요 없음)
      장면: ?scene=villa(펌프차 도착, 네 단계) · deploy(선착대 배치, 일곱 단계)   글에서 ~ 뒤는 작은 근거 줄
-     소방차 색: &color=red · orange
+     소방차 색과 무늬: 소방장비 기본규격 KFS-1-0006-2023-01 (livery.js, 소방주황). 예전 빨강은 &color=red
      주소 옵션: ?time=dusk(저녁) · day(낮) &labels=제목|글1|글2|글3|글4(단계마다 나오는 글. 줄을 바꿀 곳은 / ) &names=화점|현관|펌프차|옆 골목|건물 뒤(마지막 단계의 이름표)
      &note=작은 글 &at=2(처음 단계) &key=1(발표 리모컨으로 한 단계씩) &still=1(멈춘 한 장면, &at 과 함께)
      건물 · 차 · 길은 아래 「거리 세우기」, 카메라 자리는 CAM 표에서 고칩니다. 단위는 미터이고, 앞(도로 쪽)이 +z, 오른쪽이 +x 입니다. */
@@ -24,12 +24,13 @@
 <script src="../app/fx-smooth.js"></script>
 <script src="../app/vendor/three.lite.js"></script>
 <script src="../app/vendor/room-env.js"></script>
+<script src="livery.js"></script>
 </head>
 <body>
 <div id="shade"></div><svg id="sv"></svg><div id="ls"></div><div id="ti"></div><div id="cap"></div><div id="nt"></div>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day', DEP = q.get('scene') === 'deploy', PAINT = { red: '#D8301F', orange: '#E8591B' }[q.get('color')] || (DEP ? '#E8591B' : '#D8301F');
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); }, D = document.body, still = q.get('still') === '1', calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches, day = q.get('time') === 'day', DEP = q.get('scene') === 'deploy', LV = window.Livery, PAINT = q.get('color') === 'red' ? '#D8301F' : LV.C.lit;
   var say = function (s) { $('cap').textContent = s; $('cap').classList.add('on'); };
   if (!window.THREE) return say('3D 도구를 불러오지 못했습니다. 새로고침(F5)을 해 주세요.');
   var T = THREE, R; try { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }); } catch (e) { return say('이 컴퓨터에서는 3D 화면을 쓸 수 없습니다.'); }
@@ -133,17 +134,21 @@
   function engine(kind) {
     var truck = new T.Group(), wheels = truck.userData.w = []; S.add(truck);
     var RED = PAINT, b = new Batch(), g = new Batch(), m = new Batch(), w = 2.5;
-    b.add(prism([[-4.2, .62], [-1.55, .62], [-1.55, 3.02], [-3.75, 3.02], [-4.12, 1.75]], w), RED, 0, 0, 0, 1, 1, 1); if (kind === 'tank') { b.box(5.7, .5, w, RED, 1.35, 1, 0); b.add(WHEEL, RED, 1.35, 2.05, 0, 2.3, 5.5, 2.45, 0, 0, Math.PI / 2); [-1.42, 1.35, 4.12].forEach(function (x) { b.add(WHEEL, '#F1EFEA', x, 2.05, 0, 2.36, .12, 2.5, 0, 0, Math.PI / 2); }); [.2, 2.5].forEach(function (x) { m.add(CYL, '#D5D9E0', x, 3.22, 0, .8, .2, .8); }); } else b.box(5.7, 2.15, w, RED, 1.35, 1.86, 0); b.box(8.3, .34, 2.2, '#22252E', 0, .58, 0); b.box(.3, .42, w + .04, '#E8E6E0', -4.2, .72, 0);
-    g.add(prism([[-4.1, 1.86], [-3.96, 1.86], [-3.69, 2.8], [-3.83, 2.8]], 2.2), '#1D2738', 0, 0, 0, 1, 1, 1); [1, -1].forEach(function (s) { g.box(.95, .85, .06, '#1D2738', -3.1, 2.3, s * 1.25); g.box(.9, .85, .06, '#1D2738', -2.08, 2.3, s * 1.25); b.box(.05, 2, .04, '#9E2015', -2.58, 1.85, s * 1.26); b.box(.1, .5, .3, '#22252E', -4.15, 2.2, s * 1.45);
+    b.add(prism([[-4.2, .62], [-1.55, .62], [-1.55, 3.02], [-3.75, 3.02], [-4.12, 1.75]], w), RED, 0, 0, 0, 1, 1, 1); if (kind === 'tank') { b.box(5.7, .5, w, RED, 1.35, 1, 0); b.add(WHEEL, RED, 1.35, 2.05, 0, 2.3, 5.5, 2.45, 0, 0, Math.PI / 2); [-1.42, 1.35, 4.12].forEach(function (x) { b.add(WHEEL, '#E85A14', x, 2.05, 0, 2.36, .12, 2.5, 0, 0, Math.PI / 2); }); [.2, 2.5].forEach(function (x) { m.add(CYL, '#D5D9E0', x, 3.22, 0, .8, .2, .8); }); } else b.box(5.7, 2.15, w, RED, 1.35, 1.86, 0); b.box(8.3, .34, 2.2, '#22252E', 0, .58, 0); b.box(.3, .42, w + .04, '#E8E6E0', -4.2, .72, 0);
+    g.add(prism([[-4.1, 1.86], [-3.96, 1.86], [-3.69, 2.8], [-3.83, 2.8]], 2.2), '#1D2738', 0, 0, 0, 1, 1, 1); [1, -1].forEach(function (s) { g.box(.95, .85, .06, '#1D2738', -3.1, 2.3, s * 1.25); g.box(.9, .85, .06, '#1D2738', -2.08, 2.3, s * 1.25); b.box(.05, 2, .04, '#C44A12', -2.58, 1.85, s * 1.26); b.box(.1, .5, .3, '#22252E', -4.15, 2.2, s * 1.45);
       for (var i = 0; i < (kind === 'tank' ? 0 : 3); i++) { m.box(1.55, 1.5, .06, '#D5D9E0', -.55 + i * 1.75, 2.02, s * 1.26); for (var j = 0; j < 9; j++) m.box(1.55, .03, .08, '#9FA6B2', -.55 + i * 1.75, 1.35 + j * .165, s * 1.27); }
-      for (i = 0; i < 27; i++) b.box(.3, .13, .05, i % 2 ? '#F4D22E' : '#E9E9E4', -3.95 + i * .3, 1.06, s * 1.26), b.box(.3, .13, .05, i % 2 ? '#E9E9E4' : '#F4D22E', -3.95 + i * .3, .93, s * 1.26);
       if (kind !== 'tank') m.box(5.5, .1, .1, '#DDE1E7', 1.3, 3.35, s * .95); });
     if (kind !== 'tank') { m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, -.55); m.box(4.9, .09, .09, '#E8EBF0', 1.35, 3.42, .05); for (var i = 0; i < 13; i++) m.box(.07, .07, .6, '#E8EBF0', -1 + i * .39, 3.42, -.25); b.add(CYL, '#30343F', 2.2, 3.2, .55, .34, 2.8, .34, 0, 0, Math.PI / 2); b.box(.9, .4, .8, RED, -.7, 3.12, .5); m.box(.06, 1.5, 2, '#D5D9E0', 4.22, 1.95, 0); } b.box(.5, .1, 2.2, '#22252E', -3.2, 3.07, 0);
     b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, .85); b.box(.08, .2, .35, '#F6F2DE', -4.22, 1.2, -.85);
     b.mesh(MP, truck); g.mesh(MG, truck, false); m.mesh(std(.38, .55), truck, false);
     var bar = new Batch(); bar.box(.42, .26, .95, '#FF3B30', -3.2, 3.25, .6); bar.box(.42, .26, .95, '#FF3B30', -3.2, 3.25, -.6); bar.box(.2, .2, .3, '#FF3B30', 4.05, 3.05, 1); bar.box(.2, .2, .3, '#FF3B30', 4.05, 3.05, -1); bar.mesh(ML, truck, false);
     [[-2.75, 1], [-2.75, -1], [2.35, 1], [2.35, -1]].forEach(function (a) { var o = new T.Group(), k = new Batch(); k.add(WHEEL, '#17181E', 0, 0, 0, 1.04, .34, 1.04, 0, Math.PI / 2); k.add(WHEEL, '#C9CDD5', 0, 0, a[1] * .04, .6, .32, .6, 0, Math.PI / 2); for (var i = 0; i < 6; i++) k.box(.09, .09, .36, '#6D7380', Math.cos(i * 1.047) * .2, Math.sin(i * 1.047) * .2, a[1] * .05); k.mesh(MS, o); o.position.set(a[0], .52, a[1] * 1.08); truck.add(o); wheels.push(o); });
-    var t = paint(256, 128, function (c) { c.fillStyle = kind === 'tank' ? '#fff' : PAINT; c.font = 'italic ' + font(118); c.textAlign = 'center'; c.fillText('119', 124, 106); }), mt = new T.MeshBasicMaterial({ map: t, transparent: true, color: day ? '#fff' : '#D8CCD0' }); plane(1.9, .95, mt, 1.2, 2.05, kind === 'tank' ? 1.27 : 1.33, 0, 0, truck); plane(1.9, .95, mt, 1.2, 2.05, kind === 'tank' ? -1.27 : -1.33, 0, Math.PI, truck);
+    var dim = day ? '#fff' : '#D8CCD0', put = function (cw, ch, f, w, h, x, y, z, ry) { plane(w, h, new T.MeshBasicMaterial({ map: paint(cw, ch, f), transparent: true, color: dim }), x, y, z, 0, ry, truck); }, dark = kind === 'tank';
+    [1, -1].forEach(function (s) { var ry = s < 0 ? Math.PI : 0;
+      put(1536, 32, function (c, w, h) { LV.rhombus(c, 0, 0, w, h); }, 8.3, .2, 0, 1.0, s * 1.285, ry);   // 옆면 마름모 무늬
+      put(256, 128, function (c, w, h) { LV.logo(c, w / 2, h / 2, 112, dark ? LV.C.green : LV.C.logoRed); }, 1.9, .95, 1.2, 2.05, s * (dark ? 1.27 : 1.33), ry); });
+    [-1, 1].forEach(function (s) { put(256, 48, function (c, w, h) { LV.rhombus(c, 0, 0, w, h); }, .8, .16, -4.17, 1.52, s * .74, -Math.PI / 2); });   // 앞면
+    put(512, 384, function (c, w, h) { LV.chevron(c, 0, 0, w, h, 21); if (!dark) { c.fillStyle = '#C3C8CE'; c.fillRect(w * .28, 0, w * .44, h * .62); LV.logo(c, w / 2, h * .34, 110, LV.C.logoRed); } }, 2.4, 1.8, 4.262, 1.78, 0, Math.PI / 2);   // 뒷면 사선 무늬
       return truck;
   }
   /* 구급차 (앞이 -x) */
@@ -151,7 +156,7 @@
     var o = new T.Group(), b = new Batch(), g = new Batch(), l = new Batch(), WH = '#F4F4F2', w = 2; o.userData.w = []; S.add(o);
     b.add(prism([[-1.9, .45], [2.8, .45], [2.8, 2.5], [-1, 2.5], [-1.9, 1.35]], w), WH, 0, 0, 0, 1, 1, 1); b.add(prism([[-2.75, .45], [-1.9, .45], [-1.9, 1.35], [-2.65, 1.14]], w), WH, 0, 0, 0, 1, 1, 1); b.box(5.3, .26, 1.8, '#22252E', 0, .42, 0);
     g.add(prism([[-1.91, 1.4], [-1.83, 1.4], [-1.03, 2.38], [-1.11, 2.38]], 1.7), '#1D2738', 0, 0, 0, 1, 1, 1);
-    [1, -1].forEach(function (s) { g.box(.75, .62, .05, '#1D2738', -.72, 1.86, s * 1.01); g.box(1.3, .55, .05, '#1D2738', 1.85, 1.9, s * 1.01); b.box(5.3, .24, .04, '#E8591B', .1, 1.1, s * 1.01); b.box(5.3, .08, .04, '#F4D22E', .1, .92, s * 1.01); }); g.box(.05, .6, 1.5, '#1D2738', 2.81, 1.95, 0); b.box(.05, .2, 1.8, '#E8591B', 2.81, 1.1, 0);
+    [1, -1].forEach(function (s) { g.box(.75, .62, .05, '#1D2738', -.72, 1.86, s * 1.01); g.box(1.3, .55, .05, '#1D2738', 1.85, 1.9, s * 1.01); b.box(4.7, .62, .04, '#DAE11B', .45, .77, s * .995); b.box(4.7, .12, .04, '#D0121B', .45, 1.14, s * 1.01); }); g.box(.05, .6, 1.5, '#1D2738', 2.81, 1.95, 0); plane(1.8, .72, new T.MeshBasicMaterial({ map: paint(320, 128, function (c, w, h) { LV.chevron(c, 0, 0, w, h, 17.8); }), color: day ? '#fff' : '#D8CCD0' }), 2.83, .95, 0, 0, Math.PI / 2, o);
     [[-1.75, 1], [-1.75, -1], [1.75, 1], [1.75, -1]].forEach(function (a) { b.add(WHEEL, '#17181E', a[0], .38, a[1] * .9, .76, .24, .76, 0, Math.PI / 2); b.add(WHEEL, '#C9CDD5', a[0], .38, a[1] * .93, .42, .22, .42, 0, Math.PI / 2); });
     b.mesh(MP, o); g.mesh(MG, o, false); l.box(.34, .2, 1.5, '#FF3B30', -.75, 2.62, 0); l.mesh(ML, o, false);
     var t = paint(256, 96, function (c) { c.fillStyle = '#D8301F'; c.font = font(70); c.textAlign = 'center'; c.fillText('119 구급', 128, 72, 250); }), mt = new T.MeshBasicMaterial({ map: t, transparent: true, color: day ? '#fff' : '#D8CCD0' }); plane(1.5, .56, mt, .4, 1.55, 1.05, 0, 0, o); plane(1.5, .56, mt, .4, 1.55, -1.05, 0, Math.PI, o); return o;
