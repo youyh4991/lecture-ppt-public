@@ -47,6 +47,9 @@
   select:focus-visible, summary:focus-visible { outline: 3px solid #3B7BFF; outline-offset: 2px; }
   details { margin-top: 10px; } summary { cursor: pointer; font-size: 15px; font-weight: 700; padding: 8px 0; } details .out { min-height: 0; font-size: 15px; }
   .cap { font-size: 16px; margin: 16px 0 0; }
+  .chk { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 16px 14px; margin: 0 0 14px; } .chk summary { font-size: 16.5px; padding: 10px 0; }
+  .chk table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; } .chk th, .chk td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); } .chk thead th { font-size: 14px; color: var(--mut); border-top: 0; padding-top: 2px; } .chk tbody th { width: 30%; font-weight: 700; } .chk th .small { font-weight: 400; } .chk td:last-child { width: 25%; font-size: 14px; color: var(--mut); padding-right: 0; }
+  @media (max-width: 640px) { .chk thead { display: none; } .chk tr { display: block; border-top: 1px solid var(--line); padding: 9px 0; } .chk tbody th, .chk td, .chk td:last-child { display: block; width: auto; border: 0; padding: 1px 0; } }
   .back { margin-top: 14px; } .back textarea, .back .out { min-height: 150px; }
 </style>
 </head>
@@ -54,6 +57,17 @@
 <div class="bar"><a class="btn" href="index.html">← 처음</a><b>🙈 개인정보 가리기</b></div>
 <div class="wrap">
   <p class="lead">AI 에 글을 넣기 전에 이름 · 연락처 · 주소 같은 개인정보를 [이름1] 처럼 바꿉니다. 넣은 글은 <b>이 기기 밖으로 나가지 않고</b>, 화면을 닫으면 사라집니다.</p>
+  <details class="chk" id="chk"><summary>넣기 전 확인: 어떤 자료인가요?</summary>
+    <table><thead><tr><th scope="col">자료</th><th scope="col">할 일</th><th scope="col">자료를 나눈 근거</th></tr></thead><tbody>
+<tr><th scope="row">공개된 자료<br><span class="small">법령, 보도자료, 공개 통계</span></th><td>그대로 넣을 수 있습니다. 사람 이름이나 연락처가 섞여 있으면 가립니다.</td><td></td></tr>
+<tr><th scope="row">사람을 알아볼 수 있는 글<br><span class="small">이름, 연락처, 주소, 얼굴이 나온 사진</span></th><td>이 화면에서 가린 뒤 넣습니다. 이름을 가려도 드문 직책, 날짜, 장소가 모이면 누구인지 드러나니 함께 지웁니다. 사진은 이 화면에서 가릴 수 없습니다.</td><td>개인정보 보호법 제2조제1호</td></tr>
+<tr><th scope="row">신분 확인에 쓰는 번호<br><span class="small">주민등록번호, 여권번호, 운전면허번호, 외국인등록번호</span></th><td>넣지 않습니다. 가린 글에 남은 번호가 없는지 한 번 더 봅니다.</td><td>개인정보 보호법 제24조, 시행령 제19조</td></tr>
+<tr><th scope="row">건강 상태가 든 글<br><span class="small">구급활동일지, 환자 상태와 처치 기록</span></th><td>이름만 가려서 넣지 않습니다. 개인정보 보호 담당자에게 먼저 묻습니다.</td><td>개인정보 보호법 제23조</td></tr>
+<tr><th scope="row">아직 공개하지 않은 업무 자료<br><span class="small">결재 전 문서, 감사 · 시험 · 입찰 · 인사 자료</span></th><td>개인정보를 가려도 넣지 않습니다. 담당 부서와 정보보안 담당자에게 먼저 확인합니다.</td><td>공공기관의 정보공개에 관한 법률 제9조제1항제5호</td></tr>
+<tr><th scope="row">비밀 · 대외비 표시가 있는 자료</th><td>넣지 않습니다.</td><td>비밀의 구분: 보안업무규정 제4조</td></tr>
+</tbody></table>
+    <p class="small">근거 조문은 자료의 종류를 나눈 기준입니다. AI 에 넣어도 되는지는 소속 기관의 보안 지침이 먼저이니, 헷갈리면 담당자에게 물어보세요. (법령은 2026. 12. 30. 확인)</p>
+  </details>
   <div id="warn" role="status" aria-live="polite"></div>
   <div class="steps">
     <section class="drop" id="drop"><h2>1. 원래 글 넣기</h2>
