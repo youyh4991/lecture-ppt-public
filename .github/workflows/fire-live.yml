@@ -1,0 +1,30 @@
+# 첫 화면의 「소방활동 현황 · 주요 출동 · 주요 발표」 자료를 모아 live 가지에 fire.json 하나로 둠.
+# 원본은 lecture-ppt-maker 의 tools/live/fire-live.yml 과 tools/fire_live.py (공개 묶음을 만들 때 같이 들어감)
+name: 소방활동 현황 모으기
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fire-live.yml', 'live-tools/**']
+permissions:
+  contents: write
+concurrency:
+  group: fire-live
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: 모으기
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; git fetch -q --depth 1 origin live && git show FETCH_HEAD:fire.json > "$RUNNER_TEMP/out/fire.json" || true
+          python3 live-tools/fire_live.py "$RUNNER_TEMP/out/fire.json"
+      - name: live 가지에 올리기 (기록을 쌓지 않고 늘 한 판만)
+        run: |
+          cd "$RUNNER_TEMP/out"; git init -q -b live; git config user.name fire-live; git config user.email fire-live@users.noreply.github.com
+          git add fire.json; git commit -qm "소방활동 현황"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live

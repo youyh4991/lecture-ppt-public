@@ -17,7 +17,7 @@
   html { height: 100%; background: #0B0E16; } body { min-height: 100%; margin: 0; box-sizing: border-box; }
   body { background: #0B0E16 center / cover no-repeat fixed; color: #fff; --line: rgba(255, 255, 255, .14); --pane: rgba(14, 18, 29, .72); --dim: #B4BDCD; --or: #FF9A5C; }
   body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .8), rgba(11, 14, 22, .56) 45%, rgba(11, 14, 22, .86)); }
-  .gate { position: relative; box-sizing: border-box; width: min(1500px, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 22px 34px 20px; display: grid; grid-template: auto 1fr auto / minmax(270px, 340px) minmax(0, 1fr) minmax(310px, 380px); gap: 14px 26px; }
+  .gate { position: relative; box-sizing: border-box; width: min(1500px, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 22px 34px 20px; display: grid; grid-template: auto 1fr auto auto / minmax(270px, 340px) minmax(0, 1fr) minmax(310px, 380px); gap: 14px 26px; }
   .gate[hidden] { display: none; }
   .gate-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
   .gate-brand { display: inline-flex; align-items: center; gap: 11px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; }
@@ -55,15 +55,32 @@
   .gate-bot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14.5px; color: var(--dim); }
   .gate-bot button { all: unset; cursor: pointer; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--pane); } .gate-bot button:hover, .gate-bot button:focus-visible { border-color: var(--or); } .gate-bot em { margin-left: auto; font-style: normal; }
   .gate-bot .me { background: var(--or); border-color: var(--or); color: #1B120C; margin-right: 10px; } .gate-bot .me:hover, .gate-bot .me:focus-visible { background: #FFB386; }
-  body:has(.tool) .stage iframe { display: none; }   /* 창이 떠 있는 동안 뒤의 3D 는 쉼 */
+  body:has(.tool, .fd) .stage iframe { display: none; }   /* 창이 떠 있는 동안 뒤의 3D 는 쉼 */
   .tool { position: fixed; inset: 0; z-index: 50; background: #0B0E16; display: flex; flex-direction: column; } .tool div { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; font-size: 18px; font-weight: 700; } .tool button { all: unset; cursor: pointer; font-size: 16px; padding: 9px 18px; border-radius: 10px; background: #F0603F; color: #fff; } .tool button:focus-visible { outline: 3px solid #fff; } .tool iframe { flex: 1; border: 0; width: 100%; }
+  /* 소방활동 현황과 소식 (app/fire-now.js) */
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fire .wx-h b { font-size: 16px; color: #fff; } .fire table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; } .fire thead th { font-size: 14px; font-weight: 600; color: var(--dim); text-align: right; padding: 3px 0; } .fire tbody th { text-align: left; font-weight: 400; white-space: nowrap; padding: 4px 0; line-height: 1.3; } .fire tbody th b { font-size: 16px; } .fire tbody th small { display: block; font-size: 12.5px; color: var(--dim); }
+  .fire td { text-align: right; font-size: 22px; font-weight: 700; letter-spacing: -.02em; } .fire tbody tr + tr > * { border-top: 1px solid var(--line); } .fire i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 2px; } .c1 { background: #FF7A45; } .c2 { background: #FFC24A; } .c3 { background: #6FB8FF; }
+  .fire thead th:first-child { width: 28%; } .fire .wx-src { margin-top: 4px; } .fire button, .news button { all: unset; flex: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #FFD0B0; border: 1px solid rgba(255, 154, 92, .45); border-radius: 10px; padding: 7px 12px; } .fire button:hover, .fire button:focus-visible, .news button:hover, .news button:focus-visible { background: rgba(255, 154, 92, .18); outline: none; border-color: var(--or); } .fire .wx-msg a { color: #FFD0B0; }
+  .news-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
+  .news { display: flex; align-items: center; gap: 14px; min-width: 0; background: var(--pane); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 10px 14px; } .news em { flex: none; font-style: normal; font-size: 14px; font-weight: 700; color: #1B120C; background: var(--or); border-radius: 8px; padding: 6px 10px; } .news.blue em { background: #8CC4FF; color: #0B1524; }
+  .news p { flex: 1; min-width: 0; margin: 0; } .news p b { display: block; font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .news p small { display: block; font-size: 13px; color: var(--dim); min-height: 1.3em; } .news p.in { animation: newsIn .35s ease-out; } @keyframes newsIn { from { opacity: 0; transform: translateY(8px); } }
+  .fd { position: fixed; inset: 0; z-index: 60; background: rgba(5, 8, 14, .74); display: grid; place-items: center; padding: 20px; } .fd-box { width: min(920px, 100%); max-height: calc(100dvh - 40px); box-sizing: border-box; display: flex; flex-direction: column; background: #121826; border: 1px solid rgba(255, 255, 255, .18); border-radius: 20px; overflow: hidden; }
+  .fd header { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid var(--line); } .fd h2 { margin: 0; font-size: 21px; } .fd-x { all: unset; cursor: pointer; font-size: 16px; padding: 9px 18px; border-radius: 10px; background: #F0603F; } .fd-x:focus-visible { outline: 3px solid #fff; } .fd-body { overflow: auto; padding: 18px 22px 20px; }
+  .fd a { color: #FFD0B0; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid rgba(255, 154, 92, .45); border-radius: 10px; padding: 7px 12px; display: inline-block; } .fd a:hover, .fd a:focus-visible { background: rgba(255, 154, 92, .18); outline: none; border-color: var(--or); }
+  .fd-num { display: grid; grid-template-columns: 3fr 4fr; gap: 14px; } .fd-num section { background: rgba(255, 255, 255, .05); border-radius: 14px; padding: 14px 16px; } .fd-num h3 { margin: 0; font-size: 18px; } .fd-num h3 small { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 9px; } .fd-num dl { display: flex; gap: 8px; margin: 10px 0 14px; } .fd-num dl div { flex: 1; } .fd-num dt { font-size: 14px; color: var(--dim); } .fd-num dd { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; } .fd-num dd i { font-style: normal; font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 2px; }
+  .fd-tabs { display: flex; gap: 8px; margin: 18px 0 4px; } .fd-tabs button { all: unset; cursor: pointer; font-size: 16px; font-weight: 600; padding: 9px 16px; border-radius: 10px; color: var(--dim); background: rgba(255, 255, 255, .06); } .fd-tabs button[aria-pressed=true] { background: var(--or); color: #1B120C; } .fd-tabs button:focus-visible { outline: 2px solid #fff; }
+  .fd-list { list-style: none; margin: 0; padding: 0; } .fd-list li { padding: 15px 2px; border-bottom: 1px solid var(--line); } .fd-list h4 { margin: 0; font-size: 18px; line-height: 1.45; word-break: keep-all; } .fd-list p { margin: 5px 0 0; font-size: 15.5px; line-height: 1.55; color: #D3DAE6; word-break: keep-all; } .fd-list div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .fd-list span { font-size: 14.5px; color: var(--dim); margin-right: auto; } .fd-none { color: var(--dim); } .fd-src { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--dim); word-break: keep-all; }
+  @media (max-width: 700px) { .fd { padding: 0; } .fd-box { height: 100dvh; max-height: none; border: 0; border-radius: 0; } .fd-body { padding: 14px 16px 24px; } .fd-num { grid-template-columns: 1fr; } .fd-num dd { font-size: 24px; } }
   @container (max-width: 430px) { .stage iframe { height: calc(100% - 128px); } .say { flex-wrap: wrap; gap: 8px; padding: 12px 14px; } .say p { flex: 1 0 100%; } }   /* 좁은 칸: 단추를 글 아래로 */
   @media (max-width: 1080px) {   /* 태블릿 세로 */
-    .gate { grid-template: auto auto auto auto / 1fr 1fr; padding: 18px 24px; } .stage { grid-column: 1 / -1; grid-row: 2; min-height: min(46vh, 520px); } .hud { align-self: start; }  .gate-choices { align-self: start; } .gate-choice { min-height: 160px; } }
+    .gate { grid-template: auto auto auto auto auto / 1fr 1fr; padding: 18px 24px; } .news-row { grid-template-columns: 1fr; } .stage { grid-column: 1 / -1; grid-row: 2; min-height: min(46vh, 520px); } .hud { align-self: start; }  .gate-choices { align-self: start; } .gate-choice { min-height: 160px; } }
   @media (max-width: 700px) {   /* 휴대폰: 문이 먼저 보이게 */
     .gate { display: flex; flex-direction: column; padding: 14px 16px 24px; gap: 14px; } .hud { display: contents; } .gate-top { order: 0; } .clock { order: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; } .clock b { font-size: 50px; } .clock span { margin: 0 0 4px; font-size: 16px; text-align: right; } .clock b small { display: none; }
-    .stage { order: 2; min-height: 400px; } .gate-choices { order: 3; gap: 12px; align-self: auto; } .gate-choice { min-height: 128px; } .wx { order: 4; } .gate-bot { order: 5; } .gate-bot em { margin: 4px 0 0; } .say p { font-size: 16.5px; } .gate-net { font-size: 13.5px; } }
-  @media (min-width: 701px) and (max-width: 1080px) and (orientation: landscape) { .gate { grid-template: auto 1fr auto / 250px minmax(0, 1fr) 290px; gap: 12px 16px; } .stage { grid-column: auto; grid-row: auto; min-height: 380px; } .hud, .gate-choices { align-self: center; } .gate-choice { min-height: 128px; } }
+    .stage { order: 2; min-height: 400px; } .gate-choices { order: 3; gap: 12px; align-self: auto; } .gate-choice { min-height: 128px; } .wx { order: 5; } .wx.fire { order: 4; } .news-row { order: 3; grid-template-columns: 1fr; gap: 10px; } .news { flex-wrap: wrap; gap: 8px 10px; } .news p { order: 3; flex: 1 0 100%; } .news p b { white-space: normal; line-height: 1.4; } .news button { margin-left: auto; } .gate-bot { order: 6; } .gate-bot em { margin: 4px 0 0; } .say p { font-size: 16.5px; } .gate-net { font-size: 13.5px; } }
+  @media (min-width: 701px) and (max-width: 1080px) and (orientation: landscape) { .gate { grid-template: auto 1fr auto auto / 250px minmax(0, 1fr) 290px; gap: 12px 16px; } .stage { grid-column: auto; grid-row: auto; min-height: 380px; } .hud, .gate-choices { align-self: center; } .gate-choice { min-height: 128px; } }
+  @media (max-height: 960px) and (min-width: 1081px) { .gate { padding: 16px 34px 14px; gap: 12px 26px; } .hud { gap: 12px; } .clock b { font-size: 72px; } .clock span { margin-top: 6px; font-size: 17px; } .wx { padding: 11px 18px; } .wx-hr { margin-top: 10px; padding-top: 9px; } .wx-src { margin-top: 7px; } }
+  @media (max-height: 800px) and (min-width: 1081px) { .wx-hr { display: none; } .clock b { font-size: 58px; } }
   @media (max-height: 760px) and (min-width: 1081px) { .gate { padding: 14px 30px 12px; gap: 8px 24px; } .gate-choice { min-height: 112px; } .gate-choice.ws { min-height: 92px; } .gate-choice.box .txt { padding: 10px 14px; } .gate-choices { gap: 9px; } .hud { gap: 12px; } .wx { padding: 12px 16px; } .stage { min-height: 380px; } }
   @media (prefers-reduced-motion: reduce) { .stage iframe, .gate-choice, .gate-choice .shot { transition: none; } }
 </style>
@@ -78,6 +95,11 @@
       <div id="gNow"><p class="wx-msg">날씨를 받아오고 있습니다.</p></div>
       <div class="wx-hr" id="gHours"></div>
       <p class="wx-src">날씨 예보 자료: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> <span id="gAt"></span></p>
+    </div>
+    <div class="wx fire" aria-label="소방활동 현황">
+      <div class="wx-h"><b>소방활동 현황</b><button type="button" data-fire="calls">상세보기</button></div>
+      <div id="fNum"><p class="wx-msg">현황을 받아오고 있습니다.</p></div>
+      <p class="wx-src">자료: 인천소방본부 · 소방청 <span id="fAt"></span></p>
     </div>
   </section>
   <section class="stage" id="gStage" aria-label="안내 대원">
@@ -105,18 +127,22 @@
       <img alt="" src="assets/gate/card-mask.webp"><div class="txt"><b>개인정보<br>가리기</b><span>AI 에 넣기 전</span></div>
     </button>
   </div>
+  <section class="news-row" aria-label="소방 소식">
+    <div class="news"><em>주요 출동</em><p id="fCalls"><b>소식을 받아오고 있습니다.</b></p><button type="button" data-fire="calls">상세보기</button></div>
+    <div class="news blue"><em>주요 발표</em><p id="fPress"><b>소식을 받아오고 있습니다.</b></p><button type="button" data-fire="press">상세보기</button></div>
+  </section>
   <footer class="gate-bot"><button type="button" data-tool="intro.html" class="me">강사 소개</button><span>바로 쓰는 수업 도구</span><button type="button" data-tool="fx/timer.html">타이머</button><button type="button" data-tool="fx/picker.html">번호 뽑기</button><button type="button" data-tool="fx/cpr-metronome.html">가슴압박 박자</button><em>들어간 뒤에도 왼쪽 위 모드 표식을 눌러 바꿀 수 있습니다.</em></footer>
 </main>
 <script src="app/common.js"></script>
 <script src="app/access.js"></script>
 <script src="app/ryu-safe.js"></script>
-<script src="app/gate-hud.js"></script>
+<script src="app/fire-now.js"></script><script src="app/gate-hud.js"></script>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), go = function () { try { sessionStorage.setItem('ryu:gate', '1'); } catch (e) { } var n = q.get('next') || ''; location.replace(/^(gyoan|editor|notes|hangul|video|videos)\.html([?#]|$)/.test(n) ? n : 'gyoan.html'); };
   /* 켤 때마다 이 화면에서 고른다 (start 는 이 화면을 연다). 교안 목록(gyoan.html)을 즐겨찾기로 열면 건너뛴다.
      [관리자 모드] 는 누를 때마다 접속코드를 묻는다. 이 화면에 오면 전에 들어가 있던 관리자 상태는 풀린다. */
-  document.getElementById('gate').hidden = false; GateHud.start();
+  document.getElementById('gate').hidden = false; GateHud.start(); FireNow.start();
   /* 그림은 다 받아진 뒤에만 보인다 (없으면 글만 있는 카드) */
   Array.prototype.forEach.call(document.querySelectorAll('.gate-choice .shot'), function (im) { im.onload = function () { im.parentNode.classList.add('pic'); }; im.src = im.dataset.src; });
   var bg = new Image(); bg.onload = function () { document.body.style.backgroundImage = 'url(assets/gate/gate-bg.webp)'; }; bg.src = 'assets/gate/gate-bg.webp';
