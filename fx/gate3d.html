@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫 화면 안내 대원</title>
+<!-- 첫 화면(index.html) 가운데의 3D 안내 대원과 날씨 구슬. 바탕은 비어 있어(투명) 뒤의 화면이 비칩니다.
+     대원: 강사님 고정 캐릭터(위로 넘긴 검은 머리, 곧은 눈썹)를 작은 인형으로 새로 만든 것. 얼굴 사진은 쓰지 않음. 차림은 119 활동복.
+     밖에서 부르는 것: window.gateScene.weather('sun|part|cloud|fog|rain|snow|storm', 밤인지) · wave() · look(-1~1, -1~1)
+     주소: still=1 멈춘 모습 · w=날씨 · night=1 -->
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; } canvas { display: block; width: 100%; height: 100%; }</style>
+</head>
+<body>
+<script src="../app/fx-smooth.js"></script>
+<script src="../app/vendor/three.lite.js"></script>
+<script src="../app/vendor/room-env.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = THREE, P = new URLSearchParams(location.search), still = P.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches, R;
+  try { R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: still }); } catch (e) { return; }   /* 3D 를 못 쓰면 비워 둠: 첫 화면은 그대로 쓸 수 있음 */
+  document.body.appendChild(R.domElement); R.setClearColor(0, 0); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+  var S = new T.Scene(), C = new T.PerspectiveCamera(28, 1, .1, 60);
+  S.environment = RoomEnv(T, R); S.environmentIntensity = .32;
+  S.add(new T.HemisphereLight('#CFE0FF', '#4A3226', .55));
+  var key = new T.DirectionalLight('#FFEBD8', 1.75); key.position.set(2.5, 4, 5); S.add(key);
+  var rim = new T.DirectionalLight('#FF7A3C', 2.6); rim.position.set(-3, 3, -4); S.add(rim);
+  var rim2 = new T.DirectionalLight('#6FB4FF', 1.6); rim2.position.set(4, 2, -3); S.add(rim2);
+
+  function std(c, r, o) { return new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r === undefined ? .8 : r }, o || {})); }
+  function add(g, m, x, y, z, to, sx, sy, sz) { var o = new T.Mesh(g, m); o.position.set(x, y, z); if (sx) o.scale.set(sx, sy || sx, sz || sx); (to || S).add(o); return o; }
+  function group(x, y, z, to) { var g = new T.Group(); g.position.set(x, y, z); (to || S).add(g); return g; }
+  function canvas(w, h, f) { var c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
+  function glow(map, o) { return new T.MeshBasicMaterial(Object.assign({ map: map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }, o || {})); }
+  var ball = new T.SphereGeometry(1, 28, 20), small = new T.SphereGeometry(1, 14, 10);
+
+  /* ---------- 홀로그램 고리 ---------- */
+  function ringTex(kind) {
+    return canvas(1024, 1024, function (x) {
+      x.translate(512, 512); x.lineCap = 'butt';
+      function arc(r, w, a, b, c) { x.beginPath(); x.arc(0, 0, r, a, b); x.lineWidth = w; x.strokeStyle = c; x.stroke(); }
+      function ticks(n, r0, r1, w, c, skip) { x.strokeStyle = c; x.lineWidth = w; for (var i = 0; i < n; i++) { if (skip && i % skip === 0) continue; var a = i / n * Math.PI * 2; x.beginPath(); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); x.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); x.stroke(); } }
+      var O = '#FF9A52', B = '#8CC4FF';
+      if (kind === 0) { arc(494, 3, 0, 7, 'rgba(255,154,82,.55)'); ticks(120, 462, 484, 3, 'rgba(255,170,110,.75)'); ticks(24, 448, 484, 5, O); }
+      if (kind === 1) { arc(440, 16, .2, 1.5, O); arc(440, 16, 2.3, 3.3, 'rgba(255,154,82,.6)'); arc(440, 16, 4.1, 5.7, O); arc(416, 2, 0, 7, 'rgba(255,190,140,.5)'); }
+      if (kind === 2) { arc(480, 4, .4, 2.6, B); arc(480, 4, 3.5, 5.8, B); ticks(72, 440, 456, 3, 'rgba(140,196,255,.6)', 6); arc(420, 2, 0, 7, 'rgba(140,196,255,.35)'); }
+      if (kind === 3) { var g = x.createRadialGradient(0, 0, 0, 0, 0, 500); g.addColorStop(0, 'rgba(255,150,80,.75)'); g.addColorStop(.35, 'rgba(255,120,50,.28)'); g.addColorStop(1, 'rgba(255,110,40,0)'); x.fillStyle = g; x.fillRect(-512, -512, 1024, 1024); }
+    });
+  }
+  var rt = [0, 1, 2, 3].map(ringTex), quad = new T.PlaneGeometry(1, 1);
+  var back = group(0, 1.55, -1.1), rings = [];
+  add(quad, glow(rt[3], { opacity: .5 }), 0, 0, -.2, back, 4.6);
+  [[2, 3.9, .05], [1, 3.3, -.09], [0, 2.9, .035]].forEach(function (a, i) { var o = add(quad, glow(rt[a[0]], { opacity: i === 1 ? .42 : .6 }), 0, 0, i * .05, back, a[1]); o.userData.v = a[2]; rings.push(o); });
+  var floor = group(0, .02, 0); floor.rotation.x = -Math.PI / 2;
+  add(quad, glow(rt[3], { opacity: .9 }), 0, 0, 0, floor, 2.9);
+  [[1, 2.1, .3], [0, 2.7, -.12]].forEach(function (a) { var o = add(quad, glow(rt[a[0]]), 0, 0, .01, floor, a[1]); o.userData.v = a[2]; rings.push(o); });
+  add(new T.CylinderGeometry(.92, 1.02, .1, 64), std('#1B2130', .35, { metalness: .6 }), 0, -.05, 0);
+  add(new T.TorusGeometry(.93, .014, 8, 90), new T.MeshBasicMaterial({ color: '#FFA25E', toneMapped: false }), 0, .005, 0).rotation.x = Math.PI / 2;
+
+  /* 떠다니는 빛 알갱이 */
+  var dotT = canvas(64, 64, function (x) { var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,190,130,.8)'); g.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  var dots = []; for (var i = 0; i < 22; i++) { var d = new T.Sprite(new T.SpriteMaterial({ map: dotT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .7 })), a = i * 2.4, r = 1.05 + (i * 37 % 50) / 55; d.userData = { a: a, r: r, y: (i * 53 % 100) / 100 * 3, v: .05 + (i % 5) * .018 }; d.scale.setScalar(.03 + (i % 4) * .012); S.add(d); dots.push(d); }
+
+  /* ---------- 안내 대원 ---------- */
+  var OR = std('#EE4F0C', .78), BK = std('#17181C', .85), PT = std('#3B3E45', .9), SK = std('#EDB18A', .62), HR = std('#15130F', .5), WH = new T.MeshBasicMaterial({ color: '#FFFFFF' }), EY = std('#241711', .2);
+  var man = group(0, 0, 0), body = group(0, .74, 0, man), head = group(0, .98, 0, body);
+  [-1, 1].forEach(function (s) {   /* 다리와 신발 */
+    add(new T.CapsuleGeometry(.155, .34, 6, 18), PT, s * .185, .42, 0, man);
+    add(ball, BK, s * .19, .11, .07, man, .17, .115, .26);
+  });
+  /* 몸통: 배 둘레가 조금 넓은 활동복 */
+  var tp = [[0, -.13], [.33, -.13], [.365, -.06], [.375, .12], [.365, .34], [.33, .5], [.25, .6], [.15, .65], [0, .66]].map(function (a) { return { x: a[0], y: a[1] }; });
+  add(new T.LatheGeometry(tp, 40), OR, 0, 0, 0, body, 1, 1, .8);
+  [-1, 1].forEach(function (s) { add(ball, BK, s * .325, .16, 0, body, .066, .29, .16); });   /* 옆구리 검은 판 */
+  add(new T.CylinderGeometry(.165, .2, .15, 28), OR, 0, .68, 0, body); add(new T.TorusGeometry(.163, .02, 8, 36), BK, 0, .755, 0, body).rotation.x = Math.PI / 2;
+  add(new T.BoxGeometry(.016, .32, .02), BK, 0, .5, .262, body).rotation.x = -.24;   /* 짧은 지퍼 */
+  add(new T.BoxGeometry(.15, .048, .012), BK, -.165, .4, .272, body).rotation.set(-.1, -.35, 0);   /* 오른가슴 빈 이름표 */
+  var YL = std('#F2C230', .7);   /* 왼가슴 새매: 날개를 편 작은 자수 */
+  var hawk = group(.165, .42, .279, body); hawk.rotation.set(-.1, .35, 0);
+  add(small, YL, 0, 0, 0, hawk, .016, .024, .008); [-1, 1].forEach(function (s) { add(small, YL, s * .033, .012, 0, hawk, .035, .011, .007).rotation.z = s * .35; });
+  /* 팔: 어깨에서 돎 */
+  function patch(tex) { return new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: .8 }); }
+  function arm(s) {
+    var g = group(s * .345, .5, 0, body), e;
+    add(ball, OR, 0, 0, 0, g, .125); add(new T.CapsuleGeometry(.105, .2, 6, 18), OR, 0, -.15, 0, g);
+    e = group(0, -.29, 0, g); add(new T.CapsuleGeometry(.096, .18, 6, 18), OR, 0, -.1, 0, e);
+    add(new T.CylinderGeometry(.1, .1, .055, 24), BK, 0, -.215, 0, e); add(ball, SK, 0, -.31, 0, e, .098, .105, .098); add(small, SK, -s * .07, -.28, .05, e, .036, .055, .036);
+    return { g: g, e: e };
+  }
+  var aR = arm(-1), aL = arm(1);
+  function onArm(a, s, tex, w, h) { var o = add(quad, patch(tex), s * .121, -.09, .012, a.g, w, h, 1); o.rotation.y = s * Math.PI / 2 * .86; }
+  onArm(aR, -1, canvas(300, 240, function (x) {   /* 오른팔 태극기 표장 (모양은 ref3d.html 과 같음) */
+    x.scale(.5, .5); x.fillStyle = '#1D3F8F'; x.fillRect(0, 0, 600, 480); x.fillStyle = '#fff'; x.fillRect(22, 22, 556, 300); x.save(); x.translate(300, 172); x.rotate(Math.atan2(2, 3));
+    [['#CD2E3A', 0, 62, Math.PI, 0], ['#0047A0', 0, 62, 0, Math.PI], ['#CD2E3A', -31, 31, 0, 7], ['#0047A0', 31, 31, 0, 7]].forEach(function (a) { x.fillStyle = a[0]; x.beginPath(); x.arc(a[1], 0, a[2], a[3], a[4]); x.fill(); }); x.restore();
+    [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [0, 1, 0]], [-1, 1, [1, 0, 1]]].forEach(function (a) { x.save(); x.translate(300 + a[0] * 128, 172 + a[1] * 86); x.rotate(Math.atan2(a[1] * 2, a[0] * 3) + Math.PI / 2); x.fillStyle = '#111'; a[2].forEach(function (f, i) { var y = -30 + i * 22; if (f) x.fillRect(-36, y, 72, 14); else { x.fillRect(-36, y, 31, 14); x.fillRect(5, y, 31, 14); } }); x.restore(); });
+    x.fillStyle = '#fff'; x.font = '800 92px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('KOREA', 300, 400);
+  }), .13, .105);
+  var mk = new Image(); mk.onload = function () { onArm(aL, 1, canvas(256, 288, function (x) { var k = Math.min(256 / mk.width, 288 / mk.height), w = mk.width * k, h = mk.height * k; x.drawImage(mk, (256 - w) / 2, (288 - h) / 2, w, h); }), .135, .152); if (still) draw(0); }; mk.src = '../assets/ui/fire-mark.webp';   /* 왼팔 소방 표장 */
+
+  /* 머리 */
+  add(new T.CylinderGeometry(.1, .115, .16, 20), SK, 0, -.24, 0, head);
+  add(ball, SK, 0, .13, 0, head, .4, .415, .385);
+  [-1, 1].forEach(function (s) { add(ball, SK, s * .395, .12, -.01, head, .058, .088, .05); });
+  /* 머리카락: 옆 · 뒤는 짧게 붙고, 위는 옆 가르마에서 뒤로 넘긴 볼륨 */
+  add(new T.SphereGeometry(1, 36, 20, 0, Math.PI * 2, 0, 1.2), HR, 0, .19, -.035, head, .412, .415, .4);
+  add(ball, HR, 0, .15, -.13, head, .4, .35, .32);
+  [-1, 1].forEach(function (s) { add(ball, HR, s * .352, .24, .04, head, .06, .15, .17); });
+  var top = group(0, .5, .06, head);
+  /* [가로, 높이, 앞뒤, 폭, 두께, 길이, 기울기]: 왼쪽 가르마에서 큰 덩어리를 옆 · 뒤로 넘김 */
+  [[.09, .0, .02, .31, .165, .34, -.1], [.2, -.055, .03, .2, .15, .31, -.55], [-.02, .015, .06, .2, .14, .28, .12], [-.24, -.085, .02, .16, .13, .3, .75], [0, -.02, -.14, .34, .16, .28, 0]].forEach(function (a) { var o = add(ball, HR, a[0], a[1], a[2], top, a[3], a[4], a[5]); o.rotation.z = a[6]; o.rotation.x = -.16; });
+  /* 얼굴 */
+  var eyes = [], brows = [];
+  [-1, 1].forEach(function (s) {
+    var e = group(s * .145, .135, .352, head); e.rotation.y = s * .3; add(ball, EY, 0, 0, 0, e, .043, .056, .024); add(small, WH, .014, .02, .022, e, .013); eyes.push(e);
+    var b = add(new T.CapsuleGeometry(.0135, .1, 4, 10), HR, s * .15, .248, .355, head); b.rotation.set(0, s * .33, Math.PI / 2 + s * -.05); brows.push(b);
+    add(ball, new T.MeshStandardMaterial({ color: '#F0A48C', transparent: true, opacity: .4, roughness: 1 }), s * .225, .04, .3, head, .05, .03, .02);
+  });
+  add(ball, SK, 0, .075, .385, head, .03, .032, .03);
+  var mouth = add(new T.TorusGeometry(.062, .0095, 8, 20, Math.PI * .72), std('#A4483E', .6), 0, .025, .355, head); mouth.rotation.set(.12, 0, Math.PI + Math.PI * .14);
+
+  /* ---------- 날씨 구슬: 뼈대만 있는 이십면체 안에 지금 날씨 ---------- */
+  var orb = group(1.28, 2.2, .1), wire = group(0, 0, 0, orb), inside = group(0, 0, 0, orb), G = (1 + Math.sqrt(5)) / 2, V = [];
+  [[-1, G, 0], [1, G, 0], [-1, -G, 0], [1, -G, 0], [0, -1, G], [0, 1, G], [0, -1, -G], [0, 1, -G], [G, 0, -1], [G, 0, 1], [-G, 0, -1], [-G, 0, 1]].forEach(function (a) { var l = Math.hypot(a[0], a[1], a[2]); V.push(new T.Vector3(a[0], a[1], a[2]).multiplyScalar(.5 / l)); });
+  var wm = new T.MeshBasicMaterial({ color: '#8CC4FF', transparent: true, opacity: .75, toneMapped: false }), stick = new T.CylinderGeometry(.0055, .0055, 1, 6), up = new T.Vector3(0, 1, 0);
+  V.forEach(function (p, i) { add(small, wm, p.x, p.y, p.z, wire, .016); for (var j = i + 1; j < 12; j++) { var q = V[j], L = p.distanceTo(q); if (L < .54) { var o = add(stick, wm, (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2, wire, 1, L, 1); o.quaternion.setFromUnitVectors(up, q.clone().sub(p).normalize()); } } });
+  add(quad, glow(rt[3], { opacity: .35 }), 0, 0, -.3, orb, 1.5);
+  var CL = std('#E9EEF7', .95), DK = std('#8A94A8', .95), DROP = new T.MeshBasicMaterial({ color: '#8FC7FF', toneMapped: false }), SNOW = std('#FFFFFF', .7), falls = [];
+  function weather(k, night) {
+    while (inside.children.length) inside.remove(inside.children[0]); falls = [];
+    function sun(x, y, s) { if (night) { var c = add(ball, std('#FFE9A8', .6, { emissive: '#C79A3A', emissiveIntensity: .7 }), x, y, -.02, inside, s); add(small, std('#B98F3C', .9), x + s * .35, y + s * .3, s * .7, inside, s * .16); add(small, std('#B98F3C', .9), x - s * .3, y - s * .25, s * .75, inside, s * .22); return c; }
+      var g = group(x, y, -.02, inside); add(ball, std('#FFC24A', .5, { emissive: '#FF8A1E', emissiveIntensity: .9 }), 0, 0, 0, g, s); for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, o = add(new T.CapsuleGeometry(.014, .045, 4, 8), DROP.clone(), Math.cos(a) * s * 1.5, Math.sin(a) * s * 1.5, 0, g); o.material.color.set('#FFB347'); o.rotation.z = a + Math.PI / 2; } g.userData.spin = .35; return g; }
+    function cloud(m, x, y, s) { var g = group(x, y, .04, inside); [[0, 0, 0, .15], [-.14, -.03, 0, .1], [.15, -.03, 0, .11], [.06, .07, -.02, .12], [-.06, .05, .03, .1]].forEach(function (a) { add(ball, m, a[0] * s, a[1] * s, a[2], g, a[3] * s, a[3] * s * .82, a[3] * s); }); return g; }
+    if (k === 'sun') sun(0, 0, .17);
+    else if (k === 'part') { sun(.09, .08, .13); cloud(CL, -.04, -.06, 1); }
+    else if (k === 'cloud') { cloud(DK, .09, .08, .9); cloud(CL, -.04, -.04, 1.05); }
+    else if (k === 'fog') { [.12, .03, -.06, -.15].forEach(function (y, i) { var o = add(new T.CapsuleGeometry(.022, .34 - (i % 2) * .1, 4, 10), CL, i % 2 ? .04 : -.03, y, 0, inside); o.rotation.z = Math.PI / 2; }); }
+    else {
+      cloud(k === 'snow' ? CL : DK, 0, .1, 1.05);
+      if (k === 'storm') { var bolt = group(.02, -.12, .06, inside), bm = new T.MeshBasicMaterial({ color: '#FFD84A', toneMapped: false }); add(new T.BoxGeometry(.04, .13, .02), bm, .015, .05, 0, bolt).rotation.z = -.4; add(new T.BoxGeometry(.04, .13, .02), bm, -.01, -.04, 0, bolt).rotation.z = -.4; }
+      for (var i = 0; i < (k === 'storm' ? 5 : 9); i++) { var o = k === 'snow' ? add(small, SNOW, 0, 0, 0, inside, .02) : add(new T.CapsuleGeometry(.0095, .05, 4, 8), DROP, 0, 0, 0, inside); o.position.x = -.17 + (i * 5 % 9) * .043; o.position.z = -.05 + (i % 3) * .06; o.userData.p = i / 9; o.userData.v = k === 'snow' ? .22 : .9; falls.push(o); }
+    }
+    if (still) draw(0);
+  }
+
+  /* ---------- 움직임 ---------- */
+  var look = [0, 0], cur = [0, 0], waveAt = -9, t0 = 0, last = 0;
+  function ease(x) { return x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); }
+  function draw(t) {
+    var dt = Math.min(.1, t - last); last = t;
+    rings.forEach(function (o) { o.rotation.z += o.userData.v * dt * 2; });
+    var b = Math.sin(t * 1.9); body.position.y = .74 + b * .008; body.scale.set(1, 1 + b * .006, 1); man.rotation.y = -.1 + Math.sin(t * .45) * .05;
+    var k = 1 - Math.pow(.02, dt); cur[0] += (look[0] - cur[0]) * k; cur[1] += (look[1] - cur[1]) * k;
+    head.rotation.set(cur[1] * .24 + Math.sin(t * .8) * .015, cur[0] * .55 - man.rotation.y * .5, Math.sin(t * .6) * .025);
+    var bl = t % 4.3, s = bl > 4.12 ? Math.abs(Math.cos((bl - 4.12) / .18 * Math.PI)) : 1; eyes.forEach(function (e) { e.scale.y = Math.max(.08, s); });
+    /* 왼팔은 날씨 구슬을 받치고, 오른팔은 내려 있다가 인사 */
+    aL.g.rotation.set(-.35, 0, 1.0 + Math.sin(t * 1.3) * .03); aL.e.rotation.set(-.35, 0, 1.05 + Math.sin(t * 1.3) * .05);
+    var w = t - waveAt, on = ease(w / .45) * (1 - ease((w - 2.3) / .5)); if (!(w >= 0 && w < 3)) on = 0;
+    aR.g.rotation.set(.05 * (1 - on), 0, -.2 - on * 2.05); aR.e.rotation.set(-.25 * (1 - on), 0, on * (-.55 + Math.sin(w * 11) * .34));
+    brows.forEach(function (o) { o.position.y = .248 + on * .018; });
+    orb.position.y = 2.2 + Math.sin(t * 1.3) * .045; wire.rotation.set(t * .16, t * .23, 0); inside.rotation.y = Math.sin(t * .5) * .3;
+    inside.children.forEach(function (o) { if (o.userData.spin) o.rotation.z = t * o.userData.spin; });
+    falls.forEach(function (o) { var p = (o.userData.p + t * o.userData.v) % 1; o.position.y = .03 - p * .36; o.scale.setScalar((o.geometry === small ? .02 : 1) * Math.min(1, (1 - p) * 5, p * 8 + .01)); });
+    dots.forEach(function (o) { var u = o.userData, y = (u.y + t * u.v) % 3, a = u.a + t * .06; o.position.set(Math.cos(a) * u.r, y + .1, Math.sin(a) * u.r * .6 - .2); o.material.opacity = .75 * Math.min(1, y * 2, (3 - y) * 2); });
+    R.render(S, C);
+  }
+  function size() { var w = innerWidth || 1, h = innerHeight || 1; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); C.aspect = w / h; var need = Math.max(3.55, 4.05 / C.aspect); C.position.set(.12, 1.75, need / 2 / Math.tan(C.fov * Math.PI / 360)); C.lookAt(new T.Vector3(.12, 1.42, 0)); C.updateProjectionMatrix(); if (still) draw(0); }
+  addEventListener('resize', size); weather(P.get('w') || 'part', P.get('night') === '1'); size();
+  addEventListener('pointermove', function (e) { look = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; });
+  addEventListener('click', function () { try { parent.postMessage({ gate3d: 'click' }, location.origin); } catch (e) { } });
+  window.gateScene = { weather: weather, wave: function () { waveAt = last; }, look: function (x, y) { look = [Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))]; } };
+  if (still) draw(0); else { waveAt = .7; requestAnimationFrame(function f(n) { if (!t0) t0 = n; draw((n - t0) / 1000); requestAnimationFrame(f); }); }
+  try { parent.postMessage({ gate3d: 'ready' }, location.origin); } catch (e) { }
+})();
+</script>
+</body>
+</html>

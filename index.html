@@ -12,97 +12,104 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="app/icons/icon-192.png">
 <style>
-  /* 들어가는 문: 게스트(보기 전용) 또는 관리자(접속코드)를 고른다.
-     켤 때마다 이 화면에서 고른다. 교안 목록 주소(gyoan.html)를 바로 열면 건너뛴다. */
-  html { height: 100%; } body { min-height: 100%; margin: 0; box-sizing: border-box; }
-  body { display: flex; background: #F4F5F7; color: #121826; }
-  :root[data-theme=dark] body { background: #0B0E16; color: #FFFFFF; }
-  .gate { width: min(880px, 92vw); text-align: center; margin: auto; padding: 24px 0; }  /* margin:auto = 화면보다 길어도 위가 잘리지 않는 가운데 맞춤 */
-  .gate-brand { display: inline-flex; align-items: center; gap: 14px; font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
-  .gate-brand i { width: 64px; height: 64px; border-radius: 18px; background: #121826; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 34px; }
-  :root[data-theme=dark] .gate-brand i { background: #F0603F; }
-  .gate-sub { margin: 14px 0 38px; font-size: 19px; color: #566070; }
-  :root[data-theme=dark] .gate-sub { color: #9AA4BA; }
-  .gate-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; text-align: left; padding: 30px 30px 28px; border-radius: 22px; background: #fff; border: 2px solid #DDE2E9; transition: transform .15s, border-color .15s, box-shadow .15s; display: flex; flex-direction: column; gap: 10px; min-height: 210px; }
-  :root[data-theme=dark] .gate-choice { background: #151A26; border-color: #2A3245; }
-  .gate-choice:hover, .gate-choice:focus-visible { transform: translateY(-3px); border-color: #C4321A; box-shadow: 0 14px 34px rgba(18, 24, 38, .12); }
-  .gate-choice .ico { font-size: 40px; line-height: 1.25; height: 52px; }
-  /* 그림 (assets/gate/). 그림이 없으면(공개 사이트 등) 예전처럼 그림 문자만 보인다. */
-  .gate-choice.pic { padding: 0; overflow: hidden; gap: 0; }
-  .gate-choice.pic .ico { display: none; }
-  .gate-choice .shot { display: none; }
-  .gate-choice.pic .shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 78% 22%; transition: transform .35s; }
-  .gate-choice.pic:hover .shot, .gate-choice.pic:focus-visible .shot { transform: scale(1.04); }
-  .gate-choice .txt { display: flex; flex-direction: column; gap: 10px; }
-  .gate-choice.pic .txt { padding: 22px 28px 26px; }
-  body.has-bg { background: #0B0E16 center / cover no-repeat fixed; color: #fff; }
-  body.has-bg::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .72), rgba(11, 14, 22, .5) 45%, rgba(11, 14, 22, .78)); }
-  body.has-bg .gate { position: relative; }
-  body.has-bg .gate-choice { color: #121826; }
-  :root[data-theme=dark] body.has-bg .gate-choice { color: #fff; }
-  body.has-bg .gate-brand i { background: #F0603F; }
-  :root body.has-bg .gate-sub { color: #E4E8F0; }
-  :root body.has-bg .gate-foot { color: #C9D0DC; }
-  body.has-bg .gate-choice { border-color: transparent; box-shadow: 0 18px 44px rgba(0, 0, 0, .38); }
-  body.has-bg .gate-choice:hover, body.has-bg .gate-choice:focus-visible { border-color: #F0603F; }
-  .gate-choice b { font-size: 28px; font-weight: 800; }
-  .gate-choice span { font-size: 17px; line-height: 1.55; color: #566070; }
-  :root[data-theme=dark] .gate-choice span { color: #9AA4BA; }
-  .gate-choice.admin b { color: #C4321A; }
-  :root[data-theme=dark] .gate-choice.admin b { color: #FF8E73; }
-  /* Fire box — 관리자만 보이는 가로 카드 (공개 사이트 · 설치한 앱에도 보임). 문서·사진·영상 주고받기 */
-  .gate-choice.box { min-height: 0; flex-direction: row; align-items: center; gap: 0; padding: 20px 22px; }
-  .gate-choice.box .ico { height: auto; font-size: 34px; flex: none; width: 48px; margin-right: 14px; }
-  .gate-choice.box .txt { gap: 4px; }
-  .gate-choice.box b { color: #9c4512; }
-  :root[data-theme=dark] .gate-choice.box b { color: #FFB38E; }
-  .gate-foot { margin-top: 26px; font-size: 14.5px; color: #7A8494; }
-  @media (max-width: 640px) { .gate-choices { grid-template-columns: 1fr; } .gate-brand { font-size: 36px; } .gate-choice { min-height: 0; padding: 22px; } .gate-choice b { font-size: 24px; } }
+  /* 들어가는 문: 게스트(보기 전용) 또는 관리자(접속코드)를 고른다. 켤 때마다 이 화면에서 고른다. 교안 목록 주소(gyoan.html)를 바로 열면 건너뛴다.
+     2026-12-29: 가운데 3D 안내 대원(fx/gate3d.html), 왼쪽 시계와 날씨(app/gate-hud.js), 오른쪽 들어가는 문. 화면은 늘 어두운 바탕. */
+  html { height: 100%; background: #0B0E16; } body { min-height: 100%; margin: 0; box-sizing: border-box; }
+  body { background: #0B0E16 center / cover no-repeat fixed; color: #fff; --line: rgba(255, 255, 255, .14); --pane: rgba(14, 18, 29, .72); --dim: #B4BDCD; --or: #FF9A5C; }
+  body::before { content: ''; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, .84), rgba(11, 14, 22, .74) 50%, rgba(11, 14, 22, .92)); }
+  .gate { position: relative; box-sizing: border-box; width: min(1500px, 100%); min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 22px 34px 20px; display: grid; grid-template: auto 1fr auto / minmax(270px, 340px) minmax(0, 1fr) minmax(310px, 380px); gap: 14px 26px; }
+  .gate[hidden] { display: none; }
+  .gate-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  .gate-brand { display: inline-flex; align-items: center; gap: 11px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; }
+  .gate-brand i { width: 38px; height: 38px; border-radius: 11px; background: #F0603F; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 21px; }
+  .gate-net { margin-left: auto; font-size: 14.5px; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+  .gate-net::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #58D68D; } .gate-net.off::before { background: #FF7A5C; }
+  .hud { align-self: center; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .clock b { display: block; font-size: clamp(64px, 6.6vw, 98px); line-height: 1; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+  .clock b small { font-size: .3em; font-weight: 600; letter-spacing: 0; color: var(--or); margin-left: .28em; }
+  .clock span { display: block; margin-top: 10px; font-size: 19px; color: #E4E8F0; }
+  .wx { background: var(--pane); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px 15px; }
+  .wx-h { display: flex; align-items: center; justify-content: space-between; font-size: 15px; color: var(--dim); }
+  .wx select { all: unset; box-sizing: border-box; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; padding: 6px 26px 6px 2px; background: no-repeat right 6px center / 11px url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23B4BDCD' stroke-width='2'/></svg>"); }
+  .wx select:focus-visible { outline: 2px solid var(--or); border-radius: 6px; } .wx option { color: #121826; background: #fff; }
+  .wx-now { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; } .wx-now b { font-size: 46px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; } .wx-now span { font-size: 17px; line-height: 1.35; color: #E4E8F0; word-break: keep-all; }
+  .wx dl { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; margin: 0; font-size: 15.5px; } .wx dl div { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; } .wx dt { color: var(--dim); } .wx dd { margin: 0; font-weight: 600; } .wx dd.bad { color: #FF9D85; }
+  .wx-hr { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; font-size: 13.5px; color: var(--dim); line-height: 1.45; } .wx-hr b { display: block; font-size: 16.5px; color: #fff; } .wx-hr i { font-style: normal; color: #9FCBFF; }
+  .wx-hr:empty { display: none; }
+  .wx-msg { margin: 8px 0 2px; font-size: 15px; line-height: 1.55; color: var(--dim); word-break: keep-all; } .wx-src { margin: 10px 0 0; font-size: 12.5px; color: #8E99AD; } .wx-src a { color: inherit; }
+  .stage { container-type: inline-size; position: relative; min-height: 430px; min-width: 0; }
+  .stage iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 74px); border: 0; opacity: 0; transition: opacity .8s; background: transparent; color-scheme: normal; } .stage.on iframe { opacity: 1; }
+  .say { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 96%); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(14, 18, 29, .88); border: 1px solid rgba(255, 154, 92, .5); border-radius: 16px; padding: 13px 14px 13px 20px; }
+  .say p { margin: 0; flex: 1; font-size: 18px; line-height: 1.5; min-height: 3em; display: flex; align-items: center; word-break: keep-all; }
+  .say button { all: unset; flex: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #FFD0B0; border: 1px solid rgba(255, 154, 92, .45); border-radius: 10px; padding: 8px 11px; } .say button:hover, .say button:focus-visible { background: rgba(255, 154, 92, .18); } .say button[aria-pressed=true] { background: var(--or); color: #1B120C; }
+  .gate-choices { align-self: center; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
+  .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; grid-column: 1 / -1; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--pane); min-height: 172px; display: flex; align-items: flex-end; transition: transform .16s, border-color .16s; }
+  .gate-choice:hover, .gate-choice:focus-visible { transform: translateY(-2px); border-color: var(--or); }
+  .gate-choice .shot { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 22%; transition: transform .35s; } .gate-choice.pic .shot { display: block; } .gate-choice.pic:hover .shot { transform: scale(1.04); }
+  .gate-choice.pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, 0) 12%, rgba(11, 14, 22, .93) 74%); }
+  .gate-choice .txt { position: relative; z-index: 1; padding: 15px 20px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .gate-choice b { font-size: 23px; font-weight: 800; } .gate-choice.admin b { color: #FFB08A; } .gate-choice span { font-size: 15.5px; line-height: 1.5; color: #DCE1EA; word-break: keep-all; }
+  .gate-choice.box { grid-column: auto; min-height: 0; align-items: flex-start; } .gate-choice.box .txt { padding: 15px 16px; } .gate-choice.box b { font-size: 18px; color: #fff; } .gate-choice.box span { font-size: 14px; color: var(--dim); }
+  .gate-bot { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14.5px; color: var(--dim); }
+  .gate-bot button { all: unset; cursor: pointer; color: #fff; font-size: 15px; font-weight: 600; padding: 9px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--pane); } .gate-bot button:hover, .gate-bot button:focus-visible { border-color: var(--or); } .gate-bot em { margin-left: auto; font-style: normal; }
+  .tool { position: fixed; inset: 0; z-index: 50; background: #0B0E16; display: flex; flex-direction: column; } .tool div { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; font-size: 18px; font-weight: 700; } .tool button { all: unset; cursor: pointer; font-size: 16px; padding: 9px 18px; border-radius: 10px; background: #F0603F; color: #fff; } .tool button:focus-visible { outline: 3px solid #fff; } .tool iframe { flex: 1; border: 0; width: 100%; }
+  @container (max-width: 430px) { .stage iframe { height: calc(100% - 128px); } .say { flex-wrap: wrap; gap: 8px; padding: 12px 14px; } .say p { flex: 1 0 100%; } }   /* 좁은 칸: 단추를 글 아래로 */
+  @media (max-width: 1080px) {   /* 태블릿 세로 */
+    .gate { grid-template: auto auto auto auto / 1fr 1fr; padding: 18px 24px; } .stage { grid-column: 1 / -1; grid-row: 2; min-height: min(46vh, 520px); } .hud { align-self: start; }  .gate-choices { align-self: start; } .gate-choice { min-height: 160px; } }
+  @media (max-width: 700px) {   /* 휴대폰: 문이 먼저 보이게 */
+    .gate { display: flex; flex-direction: column; padding: 14px 16px 24px; gap: 14px; } .hud { display: contents; } .gate-top { order: 0; } .clock { order: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; } .clock b { font-size: 50px; } .clock span { margin: 0 0 4px; font-size: 16px; text-align: right; } .clock b small { display: none; }
+    .stage { order: 2; min-height: 400px; } .gate-choices { order: 3; gap: 12px; align-self: auto; } .gate-choice { min-height: 128px; } .wx { order: 4; } .gate-bot { order: 5; } .gate-bot em { margin: 4px 0 0; } .say p { font-size: 16.5px; } .gate-net { font-size: 13.5px; } }
+  @media (min-width: 701px) and (max-width: 1080px) and (orientation: landscape) { .gate { grid-template: auto 1fr auto / 250px minmax(0, 1fr) 290px; gap: 12px 16px; } .stage { grid-column: auto; grid-row: auto; min-height: 380px; } .hud, .gate-choices { align-self: center; } .gate-choice { min-height: 128px; } }
+  @media (max-height: 760px) and (min-width: 1081px) { .gate { padding: 14px 30px 12px; gap: 8px 24px; } .gate-choice { min-height: 134px; } .gate-choices { gap: 10px; } .hud { gap: 12px; } .wx { padding: 12px 16px; } .stage { min-height: 380px; } }
+  @media (prefers-reduced-motion: reduce) { .stage iframe, .gate-choice, .gate-choice .shot { transition: none; } }
 </style>
 </head>
 <body>
 <main class="gate" id="gate" hidden>
-  <div class="gate-brand"><i>R</i>RyuPT</div>
-  <p class="gate-sub">어떻게 들어갈지 골라 주세요</p>
+  <header class="gate-top"><h1 class="gate-brand" style="margin:0"><i aria-hidden="true">R</i>RyuPT</h1><span class="gate-net" id="gNet">인터넷 연결됨</span></header>
+  <section class="hud" aria-label="시계와 날씨">
+    <div class="clock"><b id="gTime">--:--</b><span id="gDate"></span></div>
+    <div class="wx" id="gWx">
+      <div class="wx-h"><select id="gCity" aria-label="날씨를 볼 지역"></select><span id="gHilo"></span></div>
+      <div id="gNow"><p class="wx-msg">날씨를 받아오고 있습니다.</p></div>
+      <div class="wx-hr" id="gHours"></div>
+      <p class="wx-src">날씨 예보 자료: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> <span id="gAt"></span></p>
+    </div>
+  </section>
+  <section class="stage" id="gStage" aria-label="안내 대원">
+    <div class="say"><p id="gSay" aria-live="polite"></p><button type="button" id="gNext">다음</button><button type="button" id="gVoice" aria-pressed="false">소리 켜기</button></div>
+  </section>
   <div class="gate-choices">
     <button class="gate-choice" id="asGuest" type="button">
       <img class="shot" alt="" data-src="assets/gate/gate-guest.webp">
-      <div class="txt"><div class="ico" aria-hidden="true">👀</div>
-      <b>게스트 모드</b>
-      <span>공개된 교안을 보고 발표할 수 있습니다.<br>고치거나 저장하지는 않습니다.</span></div>
+      <div class="txt"><b>게스트 모드</b><span>공개된 교안을 보고 발표합니다.</span></div>
     </button>
     <button class="gate-choice admin" id="asAdmin" type="button">
       <img class="shot" alt="" data-src="assets/gate/gate-admin.webp">
-      <div class="txt"><div class="ico" aria-hidden="true">🔑</div>
-      <b>관리자 모드</b>
-      <span>접속코드를 넣고 들어갑니다.<br>교안을 만들고 고치고 저장할 수 있습니다.</span></div>
+      <div class="txt"><b>관리자 모드</b><span>접속코드를 넣고 교안을 만들고 고칩니다.</span></div>
     </button>
     <button class="gate-choice box" id="asBox" type="button">
-      <div class="ico" aria-hidden="true">📦</div>
-      <div class="txt"><b>Fire box</b>
-      <span>문서·사진·영상을 집·휴대폰과 주고받는 내 파일 상자입니다. (관리자)</span></div>
+      <div class="txt"><b>Fire box</b><span>집 · 휴대폰과 주고받는 내 파일 상자 (관리자)</span></div>
     </button>
     <button class="gate-choice box" id="asMask" type="button">
-      <div class="ico" aria-hidden="true">🙈</div>
-      <div class="txt"><b>개인정보 가리기</b>
-      <span>AI 에 글을 넣기 전에 이름·연락처·주소를 내 기기 안에서 가립니다.</span></div>
+      <div class="txt"><b>개인정보 가리기</b><span>AI 에 글을 넣기 전에 이름과 연락처를 가립니다</span></div>
     </button>
   </div>
-  <p class="gate-foot" id="gateFoot">들어간 뒤에도 교안 목록 왼쪽 위의 모드 표식을 눌러 바꿀 수 있습니다.</p>
+  <footer class="gate-bot"><span>바로 쓰는 수업 도구</span><button type="button" data-tool="fx/timer.html">타이머</button><button type="button" data-tool="fx/picker.html">번호 뽑기</button><button type="button" data-tool="fx/cpr-metronome.html">가슴압박 박자</button><em>들어간 뒤에도 왼쪽 위 모드 표식을 눌러 바꿀 수 있습니다.</em></footer>
 </main>
 <script src="app/common.js"></script>
 <script src="app/access.js"></script>
 <script src="app/ryu-safe.js"></script>
+<script src="app/gate-hud.js"></script>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), go = function () { try { sessionStorage.setItem('ryu:gate', '1'); } catch (e) { } var n = q.get('next') || ''; location.replace(/^(gyoan|editor|notes|hangul|video|videos)\.html([?#]|$)/.test(n) ? n : 'gyoan.html'); };
   /* 켤 때마다 이 화면에서 고른다 (start 는 이 화면을 연다). 교안 목록(gyoan.html)을 즐겨찾기로 열면 건너뛴다.
      [관리자 모드] 는 누를 때마다 접속코드를 묻는다. 이 화면에 오면 전에 들어가 있던 관리자 상태는 풀린다. */
-  document.getElementById('gate').hidden = false;
-  /* 그림은 다 받아진 뒤에만 보인다 (없으면 그림 문자 카드 그대로) */
+  document.getElementById('gate').hidden = false; GateHud.start();
+  /* 그림은 다 받아진 뒤에만 보인다 (없으면 글만 있는 카드) */
   Array.prototype.forEach.call(document.querySelectorAll('.gate-choice .shot'), function (im) { im.onload = function () { im.parentNode.classList.add('pic'); }; im.src = im.dataset.src; });
-  var bg = new Image(); bg.onload = function () { document.body.style.backgroundImage = 'url(assets/gate/gate-bg.webp)'; document.body.classList.add('has-bg'); }; bg.src = 'assets/gate/gate-bg.webp';
+  var bg = new Image(); bg.onload = function () { document.body.style.backgroundImage = 'url(assets/gate/gate-bg.webp)'; }; bg.src = 'assets/gate/gate-bg.webp';
   if (Access.isAdmin) Access.leave();
   document.getElementById('asGuest').onclick = function () { Access.enterGuest(); try { sessionStorage.setItem('ryu:askGuestPw', '1'); } catch (e) { } go(); }; // 공개 사이트: 교안 목록에서 게스트 비밀번호 창을 바로 띄움 (app/guest-pass.js)
   document.getElementById('asAdmin').onclick = async function () { if (await Access.prompt({ desc: '접속코드 6자리를 입력하세요. 켤 때마다 다시 넣어야 합니다.' })) go(); }; // 어느 기기든 매번 접속코드를 넣어야 들어감
