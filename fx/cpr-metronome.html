@@ -6,23 +6,24 @@
 <title>가슴압박 박자 연습</title>
 <style>
   /* 교안에 넣어 쓰는 가슴압박 박자 연습 화면: 분당 110회로 30회 압박, 인공호흡 2회, 반복 */
+  :root { --u: min(1vw, 1.04vh); }   /* 가로 · 세로 가운데 짧은 쪽에 맞춤: 옆으로 넓은 창에서도 글자가 원 밖으로 나가지 않게 */
   html, body { margin: 0; height: 100%; }
   body { background: #FDEDE9; color: #121826; font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; cursor: pointer; user-select: none;
-    box-sizing: border-box; border: 0.5vw solid #C4321A; border-radius: 2vw; overflow: hidden; }
-  .label { font-size: 5.2vw; font-weight: 700; color: #C4321A; }
-  .ring { width: 46vw; height: 46vw; max-height: 46vh; max-width: 46vh; border-radius: 50%; background: #fff; border: 1.2vw solid #C4321A;
+    box-sizing: border-box; border: calc(.5 * var(--u)) solid #C4321A; border-radius: calc(2 * var(--u)); text-align: center; word-break: keep-all; overflow: hidden; }
+  .label { font-size: calc(5.2 * var(--u)); font-weight: 700; color: #C4321A; }
+  .ring { flex: none; width: calc(46 * var(--u)); height: calc(46 * var(--u)); border-radius: 50%; background: #fff; border: calc(1.2 * var(--u)) solid #C4321A;
     display: flex; align-items: center; justify-content: center; transition: transform .09s ease-out, background .09s; }
   .ring.hit { transform: scale(1.12); background: #C4321A; }
   .ring.hit .num { color: #fff; }
   .ring.breath { border-color: #0E7C70; }
   .ring.breath.hit { background: #0E7C70; }
-  .num { font-size: 17vw; font-weight: 800; line-height: 1; color: #C4321A; font-variant-numeric: tabular-nums; }
-  .ring.breath .num { font-size: 7vw; color: #0E7C70; }
+  .num { font-size: calc(17 * var(--u)); font-weight: 800; line-height: 1; color: #C4321A; font-variant-numeric: tabular-nums; }
+  .ring.breath .num { font-size: calc(7 * var(--u)); color: #0E7C70; }
   .ring.breath.hit .num { color: #fff; }
-  .phase { font-size: 5.6vw; font-weight: 700; min-height: 1.3em; }
-  .hint { font-size: 4vw; color: #566070; }
-  button { font: inherit; font-size: 4.6vw; font-weight: 700; padding: 1.6vw 6vw; border-radius: 99vw; border: 0; background: #121826; color: #fff; cursor: pointer; }
+  .phase { font-size: calc(5.6 * var(--u)); font-weight: 700; min-height: 1.3em; }
+  .hint { font-size: calc(4 * var(--u)); color: #566070; }
+  button { font: inherit; font-size: calc(4.6 * var(--u)); font-weight: 700; padding: calc(1.6 * var(--u)) calc(6 * var(--u)); border-radius: 99vw; border: 0; background: #121826; color: #fff; cursor: pointer; }
 </style>
 </head>
 <body>
