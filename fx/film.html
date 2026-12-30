@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니어처 영상</title>
+<style>
+  /* 미니어처 그림 여러 장을 차례로 이어 붙여 영상처럼 보여 줍니다. 장면마다 카메라가 천천히 다가가고, 차 같은 조각이 길을 따라 움직입니다.
+     주소 옵션: ?s=ems(영상 이름) &key=1(발표 화면: 누르면 다음 장으로) &auto=0(저절로 넘기지 않고 누를 때마다 한 단계) &still=1&from=3(그 단계의 멈춘 그림) &img=그림|그림…(FILMS 표의 순서대로, 적지 않으면 표의 그림)
+     새 영상은 아래 FILMS 표에 하나를 더 적습니다. 자리는 모두 그 장면의 size(가로, 세로) 기준입니다. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101828; cursor: pointer; user-select: none; -webkit-user-select: none; font-family: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif; }
+  .sh { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .7s; } .sh.on { opacity: 1; } .calm .sh { transition: none; }
+  .cm { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; } .cm > * { position: absolute; left: 0; top: 0; } .cm img { display: block; }
+  .lamp { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 60, 50, .9), rgba(255, 40, 30, 0)); animation: lp .9s steps(2) infinite; } @keyframes lp { from { opacity: 1; } to { opacity: .1; } } .calm .lamp { animation: none; }
+  #bar { position: absolute; left: 2.6vw; right: 2.6vw; top: 2.4vw; display: flex; gap: .7vw; pointer-events: none; }
+  #bar i { flex: 1; height: .55vw; border-radius: 1vw; background: rgba(255, 255, 255, .34); overflow: hidden; box-shadow: 0 0 0 1px rgba(16, 24, 40, .25); } #bar i b { display: block; height: 100%; width: 0; background: #FF5A1F; }
+  #cp { position: absolute; left: 2.6vw; bottom: 3vw; max-width: 90vw; padding: .8vw 1.6vw .8vw 1.3vw; border-left: .5vw solid #FF5A1F; border-radius: .7vw; background: rgba(16, 24, 40, .92); color: #fff; font-weight: 700; font-size: 2.7vw; line-height: 1.3; letter-spacing: -.01em; pointer-events: none; transition: opacity .4s; }
+  #cp b { color: #FF8A4C; margin-right: .9vw; } #cp em { font-style: normal; color: #FFB48F; margin-right: .8vw; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="bar"></div><div id="cp"></div>
+<script>
+(function () {
+  var A = 'assets/jobs/film/';
+  /* 영상 표
+     shots: step 몇째 단계인지(같은 단계에 장면을 둘 넣을 수 있음) · img 그림 번호 · size 그 그림을 놓는 크기 · from → to 카메라가 비추는 곳(왼쪽, 위, 너비) · ms 길이 · cap 「이름|설명」
+     actors: 길(path)을 따라 가는 조각. ease 'in' 천천히 떠남 / 'out' 와서 멈춤 · lamps 경광등 자리(조각 안) */
+  var FILMS = {
+    ems: {
+      img: ['1-call.jpg', '2-road.jpg', '3-care.jpg', '4-load.jpg', '5-hospital.jpg', '6-back.jpg', 'amb.webp'].map(function (x) { return A + x; }),
+      shots: [
+        { step: 1, img: 0, size: [1640, 952], from: [0, 0, 1600], to: [330, 250, 1050], ms: 5200, cap: '신고 접수|119종합상황실이 신고를 받고 출동 지령을 내립니다' },
+        { step: 2, img: 1, size: [780, 464], from: [40, 0, 740], to: [150, 60, 520], ms: 5600, cap: '출동|가는 길에 환자 정보를 확인합니다',
+          actors: [{ img: 6, w: 104, h: 73, ms: 5000, ease: 'out', path: 'M860,128 C760,150 660,172 590,184 S450,214 390,228 S330,246 312,252', lamps: [[40, 12], [64, 9]] }] },
+        { step: 3, img: 2, size: [1440, 1164], from: [40, 120, 1380], to: [130, 230, 1180], ms: 5600, cap: '현장 평가 · 처치|병원 밖에서 환자를 가장 먼저 마주합니다' },
+        { step: 4, img: 3, size: [1974, 870], from: [380, 30, 1260], to: [450, 110, 1060], ms: 4400, cap: '이송 중 처치|환자를 구급차에 태웁니다' },
+        { step: 4, img: 1, size: [780, 464], from: [150, 60, 520], to: [0, 30, 720], ms: 5000, cap: '이송 중 처치|가는 동안 처치하고, 병원을 정해 연락합니다',
+          actors: [{ img: 6, w: 104, h: 73, ms: 4600, ease: 'in', path: 'M312,252 C250,272 180,296 120,318 S-20,366 -90,392', lamps: [[40, 12], [64, 9]] }] },
+        { step: 5, img: 4, size: [900, 755], from: [0, 110, 900], to: [150, 300, 640], ms: 5200, cap: '병원 인계|응급실 의료진에게 환자를 인계합니다' },
+        { step: 6, img: 5, size: [1107, 927], from: [90, 200, 920], to: [0, 130, 1107], ms: 5200, cap: '복귀 · 기록|소독하고 기록한 뒤 다음 출동을 준비합니다' }
+      ]
+    }
+  };
+  var q = new URLSearchParams(location.search), D = document, F = FILMS[q.get('s')] || FILMS.ems, S = F.shots, still = q.get('still') === '1', auto = q.get('auto') !== '0' && !still, key = q.get('key') === '1';
+  var calm = still || matchMedia('(prefers-reduced-motion: reduce)').matches; if (calm) D.documentElement.classList.add('calm');
+  var own = (q.get('img') || '').split('|').filter(Boolean), url = function (s) { return /^(blob:|data:|https?:)/i.test(s) ? s : new URL('../' + s, location.href).href; }, src = function (i) { return url(own[i] || F.img[i]); };
+  var N = S[S.length - 1].step, bar = D.getElementById('bar'), cp = D.getElementById('cp'), NS = 'http://www.w3.org/2000/svg', cur = -1, t0 = 0, done = false;
+  for (var i = 0; i < N; i++) bar.appendChild(D.createElement('i')).appendChild(D.createElement('b'));
+  S.forEach(function (s) {
+    s.el = D.body.insertBefore(D.createElement('div'), bar); s.el.className = 'sh'; s.cm = s.el.appendChild(D.createElement('div')); s.cm.className = 'cm';
+    var im = s.cm.appendChild(D.createElement('img')); im.alt = ''; im.width = s.size[0]; im.src = src(s.img);
+    (s.actors || []).forEach(function (a) {
+      a.p = D.createElementNS(NS, 'path'); a.p.setAttribute('d', a.path); a.len = a.p.getTotalLength();
+      a.e = s.cm.appendChild(D.createElement('div')); a.e.style.width = a.w + 'px'; var p = a.e.appendChild(D.createElement('img')); p.alt = ''; p.width = a.w; p.src = src(a.img);
+      (a.lamps || []).forEach(function (l) { var e = a.e.appendChild(D.createElement('div')); e.className = 'lamp'; e.style.cssText = 'left:' + (l[0] - 13) + 'px;top:' + (l[1] - 13) + 'px;width:26px;height:26px'; });
+    });
+  });
+  function ez(u) { return u * u * (3 - 2 * u); }
+  /* 한 장면을 u(0 ~ 1) 자리에 그림 */
+  function draw(s, u) {
+    var e = ez(Math.max(0, Math.min(1, u))), c = [0, 1, 2].map(function (k) { return s.from[k] + (s.to[k] - s.from[k]) * e; }), k = innerWidth / c[2], vh = innerHeight / k;
+    var y = Math.max(0, Math.min(s.size[1] - vh, c[1])); if (vh > s.size[1]) y = (s.size[1] - vh) / 2;
+    s.cm.style.transform = 'scale(' + k + ') translate(' + -c[0] + 'px,' + -y + 'px)';
+    (s.actors || []).forEach(function (a) { var w = Math.max(0, Math.min(1, u * s.ms / a.ms)), v = a.ease === 'in' ? Math.pow(w, 2.2) : 1 - Math.pow(1 - w, 2.2), p = a.p.getPointAtLength(a.len * v); a.e.style.transform = 'translate(' + (p.x - a.w / 2) + 'px,' + (p.y - a.h / 2) + 'px)'; });
+  }
+  function show(i, u) {
+    cur = i; var s = S[i]; S.forEach(function (x, j) { x.el.classList.toggle('on', j === i); });
+    var c = s.cap.split('|'); cp.innerHTML = '<em></em><b></b><span></span>'; cp.children[0].textContent = ('0' + s.step).slice(-2); cp.children[1].textContent = c[0]; cp.children[2].textContent = c[1] || '';
+    for (var j = 0; j < N; j++) bar.children[j].firstChild.style.width = j + 1 < s.step ? '100%' : j + 1 > s.step ? '0' : '';
+    draw(s, u == null ? 0 : u);
+  }
+  function prog(s, u) { var same = S.filter(function (x) { return x.step === s.step; }), all = same.reduce(function (t, x) { return t + x.ms; }, 0), before = 0; for (var j = 0; same[j] !== s; j++) before += same[j].ms; bar.children[s.step - 1].firstChild.style.width = Math.min(100, (before + u * s.ms) / all * 100) + '%'; }
+  function first(step) { for (var j = 0; j < S.length; j++) if (S[j].step >= step) return j; return S.length - 1; }
+  function last(step) { for (var j = S.length - 1; j >= 0; j--) if (S[j].step <= step) return j; return 0; }
+  function start(i) { done = false; show(i, 0); t0 = performance.now(); }
+  window.fxDebug = function (i, u) { still = true; show(i, u); prog(S[i], u); };   // 점검용: i 번째 장면의 u 자리
+  addEventListener('resize', function () { if (cur >= 0) draw(S[cur], done || still ? 1 : 0); });
+  if (still) { var f = last(Math.max(1, Math.min(N, +q.get('from') || 3))); show(f, 1); prog(S[f], 1); bar.style.display = q.get('ui') === '0' ? 'none' : ''; return; }
+  start(0);
+  (function loop(now) {
+    if (still) return; requestAnimationFrame(loop); if (done) return;
+    var s = S[cur], u = (now - t0) / s.ms; draw(s, u); prog(s, Math.min(1, u));
+    if (u < 1) return;
+    if (!auto) { if (cur + 1 < S.length && S[cur + 1].step === s.step) start(cur + 1); else done = true; return; }
+    if (cur + 1 < S.length) start(cur + 1); else done = true;
+  })(performance.now());
+  function focusBack() { try { if (parent !== window) parent.focus(); } catch (e) { } }
+  function out(e) { try { if (key && parent !== window && parent.fxNext) { parent.fxNext(e, window); return true; } } catch (x) { } return false; }
+  /* 발표 화면에서: 저절로 넘어가는 영상이면 남은 단계가 없다고 알려 「다음」이 바로 다음 장으로 가게 하고, auto=0 이면 한 단계씩 */
+  window.fxLeft = function () { return key && !auto ? N - S[Math.max(0, cur)].step : 0; };
+  window.fxStep = function (d) { if (!key || auto) return false; var st = S[cur].step; if (d > 0) { if (st >= N) return false; start(first(st + 1)); return true; } if (st <= 1) return false; start(first(st - 1)); return true; };
+  addEventListener('click', function (e) { if (out(e)) return focusBack(); if (auto) start(done ? 0 : Math.min(S.length - 1, cur + 1)); else if (S[cur].step >= N) start(0); else start(first(S[cur].step + 1)); focusBack(); });
+  try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
+})();
+</script>
+</body>
+</html>

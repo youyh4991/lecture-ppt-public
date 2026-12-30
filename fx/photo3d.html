@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실사 입체 모형</title>
+<style>
+  /* 실사 그림 한 장을 깊이만큼 앞뒤로 구부린 판으로 만들어 좌우로 조금씩 돌립니다(첫 화면의 구급차 · 펌프차와 같은 방식, 한 바퀴 돌지는 않음).
+     주소 옵션: ?m=amb(구급차) | heli(소방헬기) &zoom=1.1(크기) &deep=0.8(두께) &sway=0.3(돌리는 폭, 라디안) &bg=ffffff(바탕색, 안 적으면 투명) &still=1(멈춘 그림)
+     새 모형은 MODELS 표에 파일을 더 적습니다. 파일은 tools/make_float_photos.py · make_float_heli.py 가 만듭니다. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<script src="../app/fx-smooth.js"></script>
+<script src="../app/vendor/three.lite.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var MODELS = { amb: ['assets/gate/float-amb.json', .8, 0], heli: ['assets/jobs/fx/float-heli.json', .5, .25] };   /* 파일, 두께, 위로 띄우는 흔들림 */
+  var q = new URLSearchParams(location.search), M = MODELS[q.get('m')] || MODELS.amb, STILL = q.get('still') === '1', T = THREE;
+  var zoom = Math.min(2, Math.max(.4, parseFloat(q.get('zoom')) || 1)), deep = parseFloat(q.get('deep')) || M[1], sway = parseFloat(q.get('sway')) || .3;
+  if (q.get('bg')) document.body.style.background = '#' + q.get('bg').replace(/[^0-9a-f]/gi, '');
+  var R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: STILL }), scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .1, 50), o = null, d = null;
+  cam.position.set(0, 0, 5.2);
+  function resize() { var w = innerWidth, h = innerHeight; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); }
+  /* 그림이 칸에 꽉 차게: 보이는 높이 · 너비에 맞춰 크기를 정함 */
+  function fit() { if (!o) return; var vh = 2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.z, vw = vh * cam.aspect, s = Math.min(vw / (2 * d.w), vh / (2 * d.h)) * .84 * zoom; o.scale.setScalar(s); }
+  function bytes(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  fetch(new URL('../' + M[0], location.href).href).then(function (r) { return r.json(); }).then(function (j) {
+    d = j; var g = new T.PlaneGeometry(2 * d.w, 2 * d.h, d.gw, d.gh), p = g.attributes.position, Z = bytes(d.z), im = new Image();
+    for (var i = 0; i < Z.length; i++) p.setZ(i, (Z[i] / 255 - .5) * deep);
+    im.onload = function () {
+      var cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); var t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+      o = new T.Mesh(g, new T.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .04, toneMapped: false })); scene.add(o); fit();
+      if (STILL) { o.rotation.y = -.16; R.render(scene, cam); window.__ready = true; return; }
+      if (window.FxSmooth) FxSmooth.watch(R);
+      (function loop(now) { requestAnimationFrame(loop); var s = now / 1000; o.rotation.set(Math.sin(s * .47) * .04, Math.sin(s * .5) * sway, Math.sin(s * .55) * .02); o.position.y = Math.sin(s * .9) * (.012 + .05 * M[2]); R.render(scene, cam); })(performance.now());
+      try { if (parent !== window && parent.fxReady) parent.fxReady(); } catch (x) { }
+    };
+    im.src = d.img;
+  }).catch(function () { });
+  addEventListener('resize', resize); resize();
+})();
+</script>
+</body>
+</html>
