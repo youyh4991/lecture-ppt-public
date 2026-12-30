@@ -51,6 +51,8 @@
   .fitem button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 12px; min-height: 40px; border-radius: 9px; border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; cursor: pointer; flex: none; }
   .fitem button.get { background: #121826; color: #fff; border-color: #121826; }
   .fitem button.del { color: #C4321A; }
+  .fitem .fn > span { cursor: pointer; }
+  @media (max-width: 640px) { .fitem { flex-wrap: wrap; gap: 8px; } .fitem .fn { flex: 1 0 100%; } .fitem .fn > span { white-space: normal; overflow-wrap: anywhere; } .fitem button { flex: 1; min-height: 44px; } }
   .empty { font-size: 14px; color: #7A8494; padding: 6px 2px; }
   .spin { display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(0,0,0,.2); border-top-color: #C4321A; border-radius: 50%; animation: fbspin 1s linear infinite; }
   @keyframes fbspin { to { transform: rotate(360deg); } }
@@ -89,6 +91,7 @@
 
 <script src="app/common.js"></script>
 <script src="app/access.js"></script>
+<script src="app/box-view.js"></script>
 <script>
 'use strict';
 /* ── file-box 전용 GitHub 클라이언트 (교안 저장용 GH 와 별개, 토큰도 따로 저장) ───────── */
@@ -247,22 +250,26 @@ function render() {
     files.forEach(f => {
       const row = document.createElement('div'); row.className = 'fitem'; row.dataset.t = f.t;
       row.innerHTML = `<span class="fn"><span title="${esc(f.n)}">${esc(f.n)}</span><small><i class="lf">${left(f.t)}</i> · ${fmtSize(f.s)}</small></span>`;
+      const see = document.createElement('button'); see.className = 'see'; see.textContent = '미리보기';
+      see.onclick = row.querySelector('.fn > span').onclick = () => BoxView.open({ name: f.n, type: f.y, take: () => FireBox.take(f), save: b => saveAs(b, f.n) });
       const get = document.createElement('button'); get.className = 'get'; get.textContent = '받기';
       get.onclick = () => download(f, get);
       const del = document.createElement('button'); del.className = 'del'; del.textContent = '지움';
       del.onclick = () => removeFile(f);
-      row.appendChild(get); row.appendChild(del); fl.appendChild(row);
+      row.append(see, get, del); fl.appendChild(row);
     });
     g.appendChild(fl); box.appendChild(g);
   }
 }
 
+function saveAs(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 8000);
+}
 async function download(x, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = '받는 중…';
   try {
-    const u = URL.createObjectURL(await FireBox.take(x));
-    const a = document.createElement('a'); a.href = u; a.download = x.n; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 8000);
+    saveAs(await FireBox.take(x), x.n);
   } catch (e) { uiAlert('받지 못했습니다', e.message); }
   btn.disabled = false; btn.textContent = old;
 }
