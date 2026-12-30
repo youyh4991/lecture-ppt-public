@@ -66,20 +66,26 @@
   else if (tool === 'roster') { // 이름 뽑기 · 조 편성
     var KEY = 'ryu:roster' + (q.get('class') ? ':' + q.get('class') : ''), names = []; /* class=반 이름 을 붙이면 반마다 따로 보관 */
     try { names = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { }
-    var used = [];
+    /* 뽑은 사람은 차례 번호로 센다(이름이 같은 두 사람을 한 사람으로 보지 않게). 다른 장에 갔다 와도 그날은 이어짐 */
+    var UK = KEY.replace('ryu:roster', 'ryu:picked'), day = new Date().toDateString(), used = [], spin = 0;
+    try { var u0 = JSON.parse(localStorage.getItem(UK) || 'null'); if (u0 && u0.day === day && u0.names === names.join('\n')) used = u0.used; } catch (e) { }
+    var keep = function () { try { localStorage.setItem(UK, JSON.stringify({ day: day, names: names.join('\n'), used: used })); } catch (e) { } };
     var paint = function (edit) {
+      clearInterval(spin); spin = 0;
       if (edit || !names.length) {
         w.innerHTML = '<h1>명단 넣기</h1><div class="sub">한 줄에 한 명. 이 기기에만 보관되고 교안 파일에는 들어가지 않습니다.</div><textarea id="ta" rows="9" style="width:min(100%,22em)">' + esc(names.join('\n')) + '</textarea><div class="row"><button class="acc" id="ok">저장</button></div>';
-        document.getElementById('ok').onclick = function () { names = document.getElementById('ta').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); try { localStorage.setItem(KEY, JSON.stringify(names)); } catch (e) { } used = []; paint(); };
+        document.getElementById('ok').onclick = function () { names = document.getElementById('ta').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); try { localStorage.setItem(KEY, JSON.stringify(names)); } catch (e) { } used = []; keep(); paint(); };
         return;
       }
-      w.innerHTML = '<div class="sub">' + (q.get('class') ? esc(q.get('class')) + ' · ' : '') + names.length + '명 · 남은 사람 <span id="rem"></span>명</div><div class="big" id="who" style="font-size:3.6em">?</div><div class="row"><button class="acc" id="pick">이름 뽑기</button><button id="grp">조 편성</button><input id="gn" type="number" min="2" max="20" value="4" style="width:3.4em" aria-label="한 조 인원">명씩<button class="ghost" id="ed">명단 고치기</button></div><div class="cards" id="out"></div>';
+      w.innerHTML = '<div class="sub">' + (q.get('class') ? esc(q.get('class')) + ' · ' : '') + names.length + '명 · 남은 사람 <span id="rem"></span>명</div><div class="big" id="who" style="font-size:3.6em">?</div><div class="row"><button class="acc" id="pick">이름 뽑기</button><button id="grp">조 편성</button><input id="gn" type="number" min="2" max="20" value="4" style="width:3.4em" aria-label="한 조 인원">명씩<span style="display:inline-flex;gap:.5em"><button class="ghost" id="nw">처음부터 뽑기</button><button class="ghost" id="ed">명단 고치기</button></span></div><div class="cards" id="out"></div>';
       var rem = function () { document.getElementById('rem').textContent = names.length - used.length; }; rem();
       document.getElementById('pick').onclick = function () {
+        if (spin) return; // 이름이 돌아가는 동안 또 누르면 두 사람이 뽑히던 것
         if (used.length >= names.length) used = [];
-        var pool = names.filter(function (n) { return used.indexOf(n) < 0; }), who = document.getElementById('who'), k = 0;
-        var iv = setInterval(function () { who.textContent = pool[Math.floor(Math.random() * pool.length)]; if (++k > 14) { clearInterval(iv); var n = pool[Math.floor(Math.random() * pool.length)]; who.textContent = n; used.push(n); rem(); beep(880, 200); } }, 70);
+        var pool = names.map(function (n, i) { return i; }).filter(function (i) { return used.indexOf(i) < 0; }), who = document.getElementById('who'), k = 0, any = function () { return pool[Math.floor(Math.random() * pool.length)]; };
+        spin = setInterval(function () { var i = any(); who.textContent = names[i]; if (++k > 14) { clearInterval(spin); spin = 0; used.push(i); keep(); rem(); beep(880, 200); } }, 70);
       };
+      document.getElementById('nw').onclick = function () { used = []; keep(); paint(); };
       document.getElementById('grp').onclick = function () {
         var n = Math.max(2, +document.getElementById('gn').value || 4), s = shuffle(names), g = []; for (var i = 0; i < s.length; i += n) g.push(s.slice(i, i + n));
         if (g.length > 1 && g[g.length - 1].length === 1) g[g.length - 2].push(g.pop()[0]); // 혼자 남는 조가 없게
@@ -104,17 +110,17 @@
   }
 
   else if (tool === 'switch') { // 압박자 교대 타이머
-    var SEC = Math.max(10, Math.min(600, +q.get('sec') || 120)), left = SEC, run = false, rounds = 0, iv2 = null;
+    var SEC = Math.max(10, Math.min(600, +q.get('sec') || 120)), left = SEC, run = false, rounds = 0, iv2 = null, end = 0;
     w.innerHTML = '<div class="sub">교대까지</div><div class="big" id="t"></div><div class="sub" id="r">교대 0번</div><div class="row"><button class="acc" id="go">시작</button><button class="ghost" id="re">처음으로</button></div>';
     var show = function () { document.getElementById('t').textContent = Math.floor(left / 60) + ':' + p2(left % 60); document.getElementById('r').textContent = '교대 ' + rounds + '번'; };
     show();
     document.getElementById('go').onclick = function () {
       run = !run; this.textContent = run ? '멈춤' : '계속'; beep(660, 80);
-      clearInterval(iv2); if (run) iv2 = setInterval(function () {
-        left--; if (left <= 5 && left > 0) beep(660, 90);
-        if (left <= 0) { rounds++; left = SEC; beep(990, 700); document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); }
+      clearInterval(iv2); end = Date.now() + left * 1000; if (run) iv2 = setInterval(function () { /* 시계로 잼: 1초씩 빼면 화면이 바쁠 때 늦어짐 */
+        var now = Math.ceil((end - Date.now()) / 1000); if (now === left) return; left = now; if (left <= 5 && left > 0) beep(660, 90);
+        if (left <= 0) { var n = Math.floor(-left / SEC) + 1; rounds += n; end += n * SEC * 1000; left += n * SEC; beep(990, 700); document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); }
         show();
-      }, 1000);
+      }, 200);
     };
     document.getElementById('re').onclick = function () { clearInterval(iv2); run = false; left = SEC; rounds = 0; document.getElementById('go').textContent = '시작'; show(); };
   }

@@ -833,7 +833,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     strip.addEventListener('click', (ev) => ev.stopPropagation());
     let lastIdx = -1, slideAt = Date.now();
     /* 노트 띠 왼쪽: 이 장에 머문 시간 / 노트에 적은 목표 시간(⏱ 2분). 목표를 넘으면 빨갛게 */
-    setInterval(() => { const t = $('pfNt'); if (!t || strip.hidden) return; const sec = Math.floor((Date.now() - slideAt) / 1000), m = /(\d+(?:\.\d+)?)\s*(분|초)/.exec(String((deck.slides[st.idx] || {}).notes || '').slice(0, 30)), goal = m ? Math.round(+m[1] * (m[2] === '초' ? 1 : 60)) : 0; t.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + (goal ? ' / ' + m[1] + m[2] : ''); t.style.color = goal && sec > goal ? '#FF7A59' : ''; }, 1000);
+    setInterval(() => { const t = $('pfNt'); if (!t || strip.hidden) return; const sec = Math.floor((Date.now() - slideAt) / 1000), goal = Math.round((noteMin((deck.slides[st.idx] || {}).notes) || 0) * 60); t.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + (goal ? ' / ' + (goal >= 60 ? Math.floor(goal / 60) + '분' + (goal % 60 ? ' ' : '') : '') + (goal % 60 ? goal % 60 + '초' : '') : ''); t.style.color = goal && sec > goal ? '#FF7A59' : ''; }, 1000);
     /* 눌러 쓰는 화면(타이머 · 수업 도구 등)이 장을 넓게 덮으면 그 위에서는 장이 넘어가지 않으므로, 양옆에 작은 넘김 단추를 띄움 */
     const nav = document.createElement('div'); nav.className = 'pf-nav'; nav.hidden = true; nav.innerHTML = '<button data-v="-1" aria-label="이전 장">◀</button><button data-v="1" aria-label="다음 장">▶</button>'; document.body.appendChild(nav);
     nav.addEventListener('click', (ev) => { ev.stopPropagation(); const b = ev.target.closest('[data-v]'); if (!b) return; tapBlock = Date.now(); if (b.dataset.v === '1') next(); else prev(); });

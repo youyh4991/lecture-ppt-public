@@ -1373,6 +1373,11 @@ const VIDFIT = {
 function embedPoster(e) { return e.poster && e.posterOf === e.url ? e.poster : ''; }
 /* 효과 화면(fx/…)의 이름 · 제목 · 바탕 사진: 편집 화면 · 작은 그림 · 인쇄 · PowerPoint 에서 주소 대신 보여 줌 */
 const FX_NAMES = { timer: '타이머', picker: '번호 뽑기', 'cpr-metronome': '가슴압박 박자 연습', class: '수업 도구', compare: '사진 비교 밀기', focus: '사진 집중', bento: '사진 모음판', timeline: '사고 경과 띠', cinema: '영화 같은 움직임', lens: '비춰 보기', route: '동선 그리기', predict: '멈추고 예측하기', smoke: '조건 바꿔 보기', model3d: '3D 보기', receiver: '수신기 3D 실습', device3d: '장비 속 보기 (3D)', alarmflow: '건물 속 자동화재탐지설비 (3D)', waterflow: '건물 속 소화전 · 스프링클러 (3D)', note: '손글씨 표시', pano: '360도 사진', quad: '네 화면 동시 진행', diorama: '미니어처 움직임', city3d: '3D 현장', view: '시점 바꾸기', people: '숫자를 사람으로', scale: '실제 크기 비교', spin: '장비 돌려 보기', realtime: '체감 시계', evac: '대피 모의', clip: '영상 멈춤 지점', 'ecg-monitor': '심전도', 'particle-tree': '빛 알갱이', 'particle-image': '빛 알갱이 그림', 'photo-fx': '살아 있는 사진', scene3d: '3D 배경', 'eval-flow': '평가 흐름', 'eval-flow2': '평가 흐름' };
+/* 노트 첫머리에 적은 이 장의 시간을 분으로. 「⏱ 1분 30초」 「[45초]」 「2.5분」. 없으면 null */
+function noteMin(t) {
+  const m = /(\d+(?:\.\d+)?)[ \t]*분(?:[ \t]*(\d+)[ \t]*초)?|(\d+(?:\.\d+)?)[ \t]*초/.exec(String(t || '').slice(0, 30));
+  return !m ? null : m[3] ? +m[3] / 60 : +m[1] + (+m[2] || 0) / 60;
+}
 const FX_TOOLS = { standby: '시작 전 대기 화면', roster: '이름 뽑기 · 조 편성', poll: '손들기 집계', score: '조별 점수판', switch: '2분 교대 타이머', aed: '순서 맞추기', check: '실습 평가표', case: '상황 훈련' };
 function fxInfo(url) {
   const m = /^fx\/([\w-]+)\.html(?:\?(.*))?$/.exec(String(url || '').trim()); if (!m) return null;
