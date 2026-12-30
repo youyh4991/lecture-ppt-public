@@ -11,7 +11,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #101828; cursor: pointer; user-select: none; -webkit-user-select: none; font-family: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif; }
   .sh { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity .7s; } .sh.on { opacity: 1; } .calm .sh { transition: none; }
   .cm { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; } .cm > * { position: absolute; left: 0; top: 0; } .cm img { display: block; }
-  .lamp { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 60, 50, .9), rgba(255, 40, 30, 0)); animation: lp .9s steps(2) infinite; } @keyframes lp { from { opacity: 1; } to { opacity: .1; } } .calm .lamp { animation: none; }
+  .lamp { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 70, 50, .95), rgba(255, 40, 30, 0)); mix-blend-mode: screen; }
+  .ring { position: absolute; border-radius: 50%; border: 5px solid #FF5A1F; box-shadow: 0 0 18px rgba(255, 90, 31, .7); opacity: 0; }
+  .wk { position: absolute; left: 0; top: 0; } .wk > i { position: absolute; inset: 0; background-repeat: no-repeat; } .wk > u { position: absolute; left: 8%; right: 8%; bottom: -3%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(16, 24, 40, .42), rgba(16, 24, 40, 0)); }
   #bar { position: absolute; left: 2.6vw; right: 2.6vw; top: 2.4vw; display: flex; gap: .7vw; pointer-events: none; }
   #bar i { flex: 1; height: .55vw; border-radius: 1vw; background: rgba(255, 255, 255, .34); overflow: hidden; box-shadow: 0 0 0 1px rgba(16, 24, 40, .25); } #bar i b { display: block; height: 100%; width: 0; background: #FF5A1F; }
   #cp { position: absolute; left: 2.6vw; bottom: 3vw; max-width: 90vw; padding: .8vw 1.6vw .8vw 1.3vw; border-left: .5vw solid #FF5A1F; border-radius: .7vw; background: rgba(16, 24, 40, .92); color: #fff; font-weight: 700; font-size: 2.7vw; line-height: 1.3; letter-spacing: -.01em; pointer-events: none; transition: opacity .4s; }
@@ -25,20 +27,28 @@
   var A = 'assets/jobs/film/';
   /* 영상 표
      shots: step 몇째 단계인지(같은 단계에 장면을 둘 넣을 수 있음) · img 그림 번호 · size 그 그림을 놓는 크기 · from → to 카메라가 비추는 곳(왼쪽, 위, 너비) · ms 길이 · cap 「이름|설명」
-     actors: 길(path)을 따라 가는 조각. ease 'in' 천천히 떠남 / 'out' 와서 멈춤 · lamps 경광등 자리(조각 안) */
+     actors: 길(path)을 따라 가는 조각. ease 'in' 천천히 떠남 / 'out' 와서 멈춤 · lamps 경광등 자리(조각 안)
+       walk: 1 이면 걷는 사람. 선 자세 그림 한 장을 몸 · 왼 종아리 · 오른 종아리로 나눠 다리를 번갈아 들고 몸이 오르내립니다(「입체 미니어처 그림체」 43장의 방식).
+         h 키 · fw, fh 그림 크기 · cut [가운데 x, 왼 무릎 y, 오른 무릎 y](그림 기준) · stride 두 걸음에 나아가는 길이 · wait 기다렸다 출발 · path 의 점이 발 자리
+     lamps: 그림 속 경광등 자리 [x, y, 반지름] · rings: 퍼지는 고리 [x, y, 반지름, 시작 ms] · props: 서 있는 조각 { img, w, h, at: [가운데 x, y], lamps } */
   var FILMS = {
     ems: {
-      img: ['1-call.jpg', '2-road.jpg', '3-care.jpg', '4-load.jpg', '5-hospital.jpg', '6-back.jpg', 'amb.webp'].map(function (x) { return A + x; }),
+      img: ['1-call.jpg', '2-road.jpg', '3-care.jpg', '4-load.jpg', '5-hospital.jpg', '6-back.jpg', 'amb.webp', 'medic.webp'].map(function (x) { return A + x; }),
       shots: [
-        { step: 1, img: 0, size: [1640, 952], from: [0, 0, 1600], to: [330, 250, 1050], ms: 5200, cap: '신고 접수|119종합상황실이 신고를 받고 출동 지령을 내립니다' },
+        { step: 1, img: 0, size: [1640, 952], from: [0, 0, 1600], to: [330, 250, 1050], ms: 5200, cap: '신고 접수|119종합상황실이 신고를 받고 출동 지령을 내립니다', rings: [[815, 470, 74, 300], [548, 402, 50, 2700]] },
         { step: 2, img: 1, size: [780, 464], from: [40, 0, 740], to: [150, 60, 520], ms: 5600, cap: '출동|가는 길에 환자 정보를 확인합니다',
           actors: [{ img: 6, w: 104, h: 73, ms: 5000, ease: 'out', path: 'M860,128 C760,150 660,172 590,184 S450,214 390,228 S330,246 312,252', lamps: [[40, 12], [64, 9]] }] },
-        { step: 3, img: 2, size: [1672, 941], from: [0, 0, 1672], to: [240, 180, 1200], ms: 5600, cap: '현장 평가 · 처치|병원 밖에서 환자를 가장 먼저 마주합니다' },
-        { step: 4, img: 3, size: [1672, 941], from: [0, 0, 1672], to: [200, 150, 1400], ms: 4400, cap: '이송 중 처치|환자를 주들것으로 구급차에 태웁니다' },
+        { step: 3, img: 1, size: [780, 464], from: [150, 60, 520], to: [296, 122, 262], ms: 5200, cap: '현장 평가 · 처치|구급차에서 내려 환자에게 갑니다',
+          props: [{ img: 6, w: 104, h: 73, at: [312, 252], lamps: [[40, 12], [64, 9]] }],
+          actors: [{ walk: 1, img: 7, h: 33, fw: 376, fh: 874, cut: [232, 668, 600], stride: 26, pace: 900, wait: 500, path: 'M366,262 C392,258 418,246 440,232 S470,206 482,196' },
+                   { walk: 1, img: 7, h: 33, fw: 376, fh: 874, cut: [232, 668, 600], stride: 26, pace: 900, wait: 1300, path: 'M372,270 C398,266 424,254 446,240 S468,222 474,212' }] },
+        { step: 3, img: 2, size: [1672, 941], from: [0, 0, 1672], to: [240, 180, 1200], ms: 5000, cap: '현장 평가 · 처치|병원 밖에서 환자를 가장 먼저 마주합니다', lamps: [[1196, 80, 30], [1246, 93, 30], [1292, 106, 30], [1476, 66, 30]] },
+        { step: 4, img: 3, size: [1672, 941], from: [0, 0, 1672], to: [200, 150, 1400], ms: 4400, cap: '이송 중 처치|환자를 주들것으로 구급차에 태웁니다', lamps: [[1002, 98, 34], [1072, 110, 34], [1150, 122, 34], [1372, 66, 34]] },
         { step: 4, img: 1, size: [780, 464], from: [150, 60, 520], to: [0, 30, 720], ms: 5000, cap: '이송 중 처치|가는 동안 처치하고, 병원을 정해 연락합니다',
           actors: [{ img: 6, w: 104, h: 73, ms: 4600, ease: 'in', path: 'M312,252 C250,272 180,296 120,318 S-20,366 -90,392', lamps: [[40, 12], [64, 9]] }] },
-        { step: 5, img: 4, size: [900, 755], from: [0, 110, 900], to: [150, 300, 640], ms: 5200, cap: '병원 인계|응급실 의료진에게 환자를 인계합니다' },
-        { step: 6, img: 5, size: [1107, 927], from: [90, 200, 920], to: [0, 130, 1107], ms: 5200, cap: '복귀 · 기록|소독하고 기록한 뒤 다음 출동을 준비합니다' }
+        { step: 5, img: 4, size: [900, 755], from: [0, 110, 900], to: [150, 300, 640], ms: 5200, cap: '병원 인계|응급실 의료진에게 환자를 인계합니다', lamps: [[694, 387, 16], [740, 399, 16], [836, 378, 16]] },
+        { step: 6, img: 5, size: [1107, 927], from: [150, 330, 900], to: [0, 255, 1107], ms: 5200, cap: '복귀 · 기록|소독하고 기록한 뒤 다음 출동을 준비합니다',
+          actors: [{ walk: 1, img: 7, h: 350, fw: 376, fh: 874, cut: [232, 668, 600], stride: 270, pace: 1050, wait: 700, path: 'M500,782 L780,834 L962,768' }] }
       ]
     }
   };
@@ -50,10 +60,26 @@
   S.forEach(function (s) {
     s.el = D.body.insertBefore(D.createElement('div'), bar); s.el.className = 'sh'; s.cm = s.el.appendChild(D.createElement('div')); s.cm.className = 'cm';
     var im = s.cm.appendChild(D.createElement('img')); im.alt = ''; im.width = s.size[0]; im.src = src(s.img);
+    function lamp(box, l, r) { var e = box.appendChild(D.createElement('div')); e.className = 'lamp'; e.style.cssText = 'left:' + (l[0] - r) + 'px;top:' + (l[1] - r) + 'px;width:' + r * 2 + 'px;height:' + r * 2 + 'px'; return e; }
+    s.lp = (s.lamps || []).map(function (l) { return lamp(s.cm, l, l[2] || 13); });
+    s.rg = (s.rings || []).map(function (r) { var e = s.cm.appendChild(D.createElement('div')); e.className = 'ring'; e.style.cssText = 'left:' + (r[0] - r[2]) + 'px;top:' + (r[1] - r[2]) + 'px;width:' + r[2] * 2 + 'px;height:' + r[2] * 2 + 'px'; return e; });
+    (s.props || []).forEach(function (a) {
+      var e = s.cm.appendChild(D.createElement('div')); e.style.cssText = 'width:' + a.w + 'px;transform:translate(' + (a.at[0] - a.w / 2) + 'px,' + (a.at[1] - a.h / 2) + 'px)'; var p = e.appendChild(D.createElement('img')); p.alt = ''; p.width = a.w; p.src = src(a.img);
+      (a.lamps || []).forEach(function (l) { s.lp.push(lamp(e, l, 13)); });
+    });
     (s.actors || []).forEach(function (a) {
       a.p = D.createElementNS(NS, 'path'); a.p.setAttribute('d', a.path); a.len = a.p.getTotalLength();
+      if (a.walk) {
+        a.w = a.h * a.fw / a.fh; a.ms = a.len / a.stride * a.pace; var k = a.h / a.fh, W = a.w, H = a.h, sx = a.cut[0] * k, kl = a.cut[1] * k, kr = a.cut[2] * k, o = Math.max(.4, k);
+        a.e = s.cm.appendChild(D.createElement('div')); a.e.className = 'wk'; a.e.style.cssText = 'width:' + W + 'px;height:' + H + 'px'; a.e.appendChild(D.createElement('u'));
+        a.part = [[[0, 0], [W, 0], [W, kr], [sx, kr], [sx, kl], [0, kl]], [[0, kl - o], [sx, kl - o], [sx, H], [0, H]], [[sx, kr - o], [W, kr - o], [W, H], [sx, H]]].map(function (pt, n) {
+          var e = a.e.appendChild(D.createElement('i')); e.style.backgroundImage = 'url("' + src(a.img) + '")'; e.style.backgroundSize = W + 'px ' + H + 'px';
+          e.style.clipPath = 'polygon(' + pt.map(function (q) { return q[0] + 'px ' + q[1] + 'px'; }).join(',') + ')'; e.style.transformOrigin = '50% ' + (n === 1 ? kl : n === 2 ? kr : H) + 'px'; return e;
+        });
+        return;
+      }
       a.e = s.cm.appendChild(D.createElement('div')); a.e.style.width = a.w + 'px'; var p = a.e.appendChild(D.createElement('img')); p.alt = ''; p.width = a.w; p.src = src(a.img);
-      (a.lamps || []).forEach(function (l) { var e = a.e.appendChild(D.createElement('div')); e.className = 'lamp'; e.style.cssText = 'left:' + (l[0] - 13) + 'px;top:' + (l[1] - 13) + 'px;width:26px;height:26px'; });
+      (a.lamps || []).forEach(function (l) { s.lp.push(lamp(a.e, l, 13)); });
     });
   });
   function ez(u) { return u * u * (3 - 2 * u); }
@@ -62,7 +88,19 @@
     var e = ez(Math.max(0, Math.min(1, u))), c = [0, 1, 2].map(function (k) { return s.from[k] + (s.to[k] - s.from[k]) * e; }), k = innerWidth / c[2], vh = innerHeight / k;
     var y = Math.max(0, Math.min(s.size[1] - vh, c[1])); if (vh > s.size[1]) y = (s.size[1] - vh) / 2;
     s.cm.style.transform = 'scale(' + k + ') translate(' + -c[0] + 'px,' + -y + 'px)';
-    (s.actors || []).forEach(function (a) { var w = Math.max(0, Math.min(1, u * s.ms / a.ms)), v = a.ease === 'in' ? Math.pow(w, 2.2) : 1 - Math.pow(1 - w, 2.2), p = a.p.getPointAtLength(a.len * v); a.e.style.transform = 'translate(' + (p.x - a.w / 2) + 'px,' + (p.y - a.h / 2) + 'px)'; });
+    var t = Math.max(0, u) * s.ms;
+    s.lp.forEach(function (e, n) { e.style.opacity = calm ? .55 : (Math.floor(t / 300) + n) % 2 ? 1 : .08; });
+    s.rg.forEach(function (e, n) { var f = (t - s.rings[n][3]) / 1500; f = f < 0 || calm ? -1 : f % 1; e.style.opacity = f < 0 ? 0 : 1 - f; e.style.transform = 'scale(' + (.35 + 1.1 * Math.max(0, f)) + ')'; });
+    (s.actors || []).forEach(function (a) {
+      if (!a.walk) return;
+      var w = Math.max(0, Math.min(1, (t - a.wait) / a.ms)), d = a.len * w, p = a.p.getPointAtLength(d), ph = w > 0 && w < 1 ? d / a.stride * 2 * Math.PI : 0, sn = Math.sin(ph);
+      a.e.style.opacity = Math.max(0, Math.min(1, (t - a.wait + 250) / 250));
+      a.e.style.transform = 'translate(' + (p.x - a.w / 2) + 'px,' + (p.y - a.h * .985) + 'px)';
+      a.part[0].style.transform = 'translateY(' + (-a.h * .016 * Math.abs(sn)) + 'px) rotate(' + sn * 1.3 + 'deg)';
+      a.part[1].style.transform = 'translateY(' + (-a.h * .016 * Math.abs(sn)) + 'px) scaleY(' + (1 - .26 * Math.max(0, sn)) + ')';
+      a.part[2].style.transform = 'translateY(' + (-a.h * .016 * Math.abs(sn)) + 'px) scaleY(' + (1 - .19 * Math.max(0, -sn)) + ')';
+    });
+    (s.actors || []).forEach(function (a) { if (a.walk) return; var w = Math.max(0, Math.min(1, u * s.ms / a.ms)), v = a.ease === 'in' ? Math.pow(w, 2.2) : 1 - Math.pow(1 - w, 2.2), p = a.p.getPointAtLength(a.len * v); a.e.style.transform = 'translate(' + (p.x - a.w / 2) + 'px,' + (p.y - a.h / 2) + 'px)'; });
   }
   function show(i, u) {
     cur = i; var s = S[i]; S.forEach(function (x, j) { x.el.classList.toggle('on', j === i); });
