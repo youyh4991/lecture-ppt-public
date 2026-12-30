@@ -117,7 +117,10 @@ const GateFind = (() => {
   }
   /* 류피티 안의 다른 화면으로 갈 때: 관리자 메뉴는 접속코드를 물은 뒤, 고르는 화면을 거친 것으로 적고 이동 */
   async function leave(e, a) {
-    e.preventDefault(); if (a.hasAttribute('data-adm') && !Access.isAdmin && !(await Access.prompt({ desc: '관리자 접속코드 6자리를 넣으면 바로 열립니다.' }))) return;
+    e.preventDefault(); const to = a.getAttribute('href');
+    /* 돌아오는 단추가 없는 화면(수업 도구 · 3D · 강사 소개)은 [닫기] 가 있는 창으로: 설치한 앱에는 브라우저의 뒤로 단추가 없음 */
+    if (/^(fx\/|intro\.html)/.test(to) && typeof GateHud !== 'undefined') { const b = a.querySelector('b'), f = from; close(); GateHud.tool(f, (b || a).textContent, to); return; }
+    if (a.hasAttribute('data-adm') && !Access.isAdmin && !(await Access.prompt({ desc: '관리자 접속코드 6자리를 넣으면 바로 열립니다.' }))) return;
     if (!Access.isAdmin && /^present\.html/.test(a.getAttribute('href'))) Access.enterGuest();
     if (Access.isAdmin) try { sessionStorage.setItem('ryu:gate', '1'); } catch (x) { } location.href = a.getAttribute('href');
   }

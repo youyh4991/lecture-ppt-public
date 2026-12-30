@@ -84,10 +84,11 @@ const GateHud = (() => {
   function scene() { try { frame.contentWindow.gateScene.weather(W ? sky(W.c)[1] : 'part', night()); } catch (e) { } }
 
   /* ---------- 수업 도구 창 ---------- */
-  function tool(b) {
-    const bg = document.createElement('div'); bg.className = 'tool'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-label', b.textContent);
-    bg.innerHTML = `<div><span>${b.textContent}</span><button type="button">닫기</button></div><iframe title="${b.textContent}" src="${b.dataset.tool}" allow="fullscreen; autoplay"></iframe>`;
-    const close = () => { bg.remove(); removeEventListener('keydown', key); $('gStage').style.visibility = ''; b.focus(); }, key = (e) => { if (e.key === 'Escape') close(); };
+  function tool(b, name, src) {   // 이름과 주소를 따로 주면 그 화면을 엶 (첫 화면의 찾기)
+    name = name || b.textContent; src = src || b.dataset.tool;
+    const bg = document.createElement('div'); bg.className = 'tool'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-label', name);
+    bg.innerHTML = `<div><span>${name}</span><button type="button">닫기</button></div><iframe title="${name}" src="${src}" allow="fullscreen; autoplay"></iframe>`;
+    const close = () => { bg.remove(); removeEventListener('keydown', key); $('gStage').style.visibility = ''; if (b) b.focus(); }, key = (e) => { if (e.key === 'Escape') close(); };
     bg.querySelector('button').onclick = close; addEventListener('keydown', key); document.body.appendChild(bg); bg.querySelector('button').focus(); $('gStage').style.visibility = 'hidden';
   }
 
@@ -108,5 +109,5 @@ const GateHud = (() => {
     if (document.readyState === 'complete') load(); else addEventListener('load', load);
     addEventListener('pointermove', (e) => { try { const r = $('gStage').getBoundingClientRect(); frame.contentWindow.gateScene.look((e.clientX - r.left - r.width / 2) / innerWidth * 2, (e.clientY - r.top - r.height * .35) / innerHeight * 2); } catch (x) { } }, { passive: true });
   }
-  return { start };
+  return { start, tool };
 })();
