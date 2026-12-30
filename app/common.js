@@ -170,6 +170,7 @@ function stripHtml(html) { const d = document.createElement('div'); d.innerHTML 
    24×24 칸에 선으로만 그린 그림 (글자 색을 따라감). icon('save') 는 SVG 문자열,
    HTML 의 <i data-ic="save"></i> 는 fillIcons() 가 채운다 */
 const ICONS = {
+  home: '<path d="m3 11 9-8 9 8"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M10 21v-6h4v6"/>',
   back: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
@@ -319,8 +320,8 @@ const HubCompact = {
       const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'btn icon ghost fold-btn'; fb.id = o.btnId || 'btnFold';
       const navs = [...rail.querySelectorAll('nav[id]:not(.app-nav)')].map(n => n.id).join(' '); if (navs) fb.setAttribute('aria-controls', navs);
       const brand = rail.querySelector('.brand'); if (brand) brand.after(fb); else rail.prepend(fb);
-      /* 접으면 메뉴 줄의 [첫 화면으로] 도 숨으므로, 접은 동안만 이름 앞에 같은 단추를 보임 (ui.css .fold-home) */
-      if (brand && rail.querySelector('a.rail-item[href="index.html"]')) { const h = document.createElement('a'); h.className = 'btn icon ghost fold-home'; h.href = 'index.html'; h.title = '첫 화면으로'; h.setAttribute('aria-label', '첫 화면으로'); h.innerHTML = icon('back'); brand.before(h); }
+      /* 좁은 화면에서는 이름 앞에 집 모양 단추로 늘 보임(넓은 화면은 메뉴 맨 위의 [첫 화면]) (ui.css .fold-home) */
+      if (brand && rail.querySelector('a.rail-item[href="index.html"]')) { const h = document.createElement('a'); h.className = 'btn icon ghost fold-home'; h.href = 'index.html'; h.title = '첫 화면으로'; h.setAttribute('aria-label', '첫 화면으로'); h.innerHTML = icon('home'); brand.before(h); }
       const KEY = o.key || 'hub:fold';
       const set = (on, save) => { shell.classList.toggle('top-folded', on); fb.setAttribute('aria-expanded', on ? 'false' : 'true'); const t = on ? '위 메뉴 펴기' : '위 메뉴 접기'; fb.title = t; fb.setAttribute('aria-label', t); fb.innerHTML = icon(on ? 'chevronDown' : 'chevronUp'); if (save) try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { } };
       let on0 = false; try { on0 = localStorage.getItem(KEY) === '1'; } catch (e) { }

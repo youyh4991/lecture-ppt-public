@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" translate="no">
 <head>
 <meta charset="utf-8">
 <!-- 이 화면은 어디로도 보내지 못하게 브라우저에 못 박아 둔다: connect-src 'none' (넣은 글이 기기 밖으로 나가지 않음). 다른 주소의 글꼴 · 스크립트도 쓰지 않는다. -->
@@ -50,11 +50,38 @@
   .chk { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 16px 14px; margin: 0 0 14px; } .chk summary { font-size: 16.5px; padding: 10px 0; }
   .chk table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; } .chk th, .chk td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); } .chk thead th { font-size: 14px; color: var(--mut); border-top: 0; padding-top: 2px; } .chk tbody th { width: 30%; font-weight: 700; } .chk th .small { font-weight: 400; } .chk td:last-child { width: 25%; font-size: 14px; color: var(--mut); padding-right: 0; }
   @media (max-width: 640px) { .chk thead { display: none; } .chk tr { display: block; border-top: 1px solid var(--line); padding: 9px 0; } .chk tbody th, .chk td, .chk td:last-child { display: block; width: auto; border: 0; padding: 1px 0; } }
+  dialog { width: min(720px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); box-sizing: border-box; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: inherit; word-break: keep-all; overflow-wrap: anywhere; }
+  dialog::backdrop { background: rgba(10, 14, 24, .62); }
+  .info { padding: 20px 22px 4px; } .info h2 { font-size: 21px; margin: 0 0 12px; outline: none; } .info h3 { font-size: 17px; margin: 16px 0 6px; } .info ul { margin: 0; padding-left: 20px; } .info li { font-size: 16px; line-height: 1.6; margin: 5px 0; }
+  .info .safe { border: 2px solid #1E7A4E; border-radius: 12px; padding: 11px 14px; font-size: 16px; line-height: 1.6; margin: 0; } .info h3.risk { color: #C4321A; } :root[data-theme=dark] .info h3.risk { color: #FF9A7E; }
+  .foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 22px 16px; background: var(--card); border-top: 1px solid var(--line); margin-top: 14px; } .foot label { font-size: 15px; display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; } .foot input { width: 20px; height: 20px; }
   .back { margin-top: 14px; } .back textarea, .back .out { min-height: 150px; }
 </style>
 </head>
 <body>
-<div class="bar"><a class="btn" href="index.html">← 처음</a><b>🙈 개인정보 가리기</b></div>
+<div class="bar"><a class="btn" href="index.html">← 처음</a><b>🙈 개인정보 가리기</b><button class="btn" id="infoOpen" type="button">설명 · 주의</button></div>
+<dialog id="info" aria-labelledby="infoT">
+  <div class="info">
+    <h2 id="infoT" tabindex="-1">쓰기 전에 읽어 주세요</h2>
+    <p class="safe"><b>넣은 글과 파일은 GitHub 에 올라가지 않습니다.</b> 지금 쓰는 기기의 화면 안에서만 읽고, 따로 저장하지 않습니다. 원래 파일도 바뀌지 않습니다. GitHub 로 올리는 기능은 Fire box 입니다.</p>
+    <h3>하는 일</h3>
+    <ul>
+      <li>이름, 전화번호, 주소, 주민등록번호 같은 말을 [이름1] 처럼 바꿉니다.</li>
+      <li>AI 가 써 준 답을 넣으면 [이름1] 을 원래 이름으로 되돌립니다. 화면을 닫으면 되돌릴 수 없습니다.</li>
+    </ul>
+    <h3 class="risk">조심할 점</h3>
+    <ul>
+      <li><b>빠뜨리는 것이 있습니다.</b> 모든 이름을 찾지는 못합니다. 복사하기 전에 가린 글을 처음부터 끝까지 읽어 보세요.</li>
+      <li><b>그림 속 글자와 사진 속 얼굴은 가리지 못합니다.</b></li>
+      <li><b>이름을 가려도 누구인지 드러날 수 있습니다.</b> 드문 직책, 날짜, 장소가 함께 있으면 그 말도 가려 주세요.</li>
+      <li><b>AI 에 붙여 넣으면 그 글은 AI 회사로 전송됩니다.</b> 그 뒤에는 이 화면에서 지울 수 없습니다.</li>
+      <li><b>복사한 글은 컴퓨터의 복사 기록에 남을 수 있습니다.</b> 여럿이 쓰는 컴퓨터에서는 쓰지 않는 것이 안전합니다.</li>
+      <li><b>브라우저에 더한 번역 · 맞춤법 프로그램은 화면의 글을 읽을 수 있습니다.</b> 쓰고 있다면 먼저 꺼 주세요.</li>
+      <li><b>비밀 · 대외비, 결재 전 문서, 환자 기록은 가려도 AI 에 넣지 마세요.</b> 헷갈리면 소속 기관의 개인정보 보호 담당자에게 물어보세요.</li>
+    </ul>
+  </div>
+  <div class="foot"><label><input type="checkbox" id="infoSkip"> 이 기기에서는 다시 띄우지 않기</label><button class="main" id="infoOk" type="button">읽었습니다</button></div>
+</dialog>
 <div class="wrap">
   <p class="lead">AI 에 글을 넣기 전에 이름 · 연락처 · 주소 같은 개인정보를 [이름1] 처럼 바꿉니다. 넣은 글은 <b>이 기기 밖으로 나가지 않고</b>, 화면을 닫으면 사라집니다.</p>
   <details class="chk" id="chk"><summary>넣기 전 확인: 어떤 자료인가요?</summary>
@@ -71,7 +98,7 @@
   <div id="warn" role="status" aria-live="polite"></div>
   <div class="steps">
     <section class="drop" id="drop"><h2>1. 원래 글 넣기</h2>
-      <textarea id="src" placeholder="여기에 글이나 엑셀 표를 붙여 넣으세요." aria-label="원래 글" spellcheck="false"></textarea>
+      <textarea id="src" autocomplete="off" placeholder="여기에 글이나 엑셀 표를 붙여 넣으세요." aria-label="원래 글" spellcheck="false"></textarea>
       <div class="row"><button id="pick" type="button">파일 열기</button><button id="clear" type="button">모두 지우기</button><input id="file" type="file" accept=".txt,.csv,.tsv,.md,.xlsx,.hwpx,.docx" hidden></div>
       <p class="small">파일은 글자만 읽습니다(xlsx · hwpx · docx · csv · txt). 그림 속 글자와 hwp 는 읽지 못하니 한글에서 전체를 복사해 붙여 넣으세요.</p>
     </section>
@@ -89,7 +116,7 @@
   </div>
   <section class="back"><h2>3. AI 답변에 원래 말 되돌리기</h2>
     <div class="steps">
-      <div><textarea id="ans" placeholder="AI 가 써 준 글을 붙여 넣으면 [이름1] 이 원래 이름으로 돌아옵니다." aria-label="AI 답변" spellcheck="false"></textarea></div>
+      <div><textarea id="ans" autocomplete="off" placeholder="AI 가 써 준 글을 붙여 넣으면 [이름1] 이 원래 이름으로 돌아옵니다." aria-label="AI 답변" spellcheck="false"></textarea></div>
       <div><div class="out" id="res" tabindex="0" data-empty="되돌린 글이 여기에 나옵니다."></div>
       <div class="row"><button id="copy2" type="button" disabled>되돌린 글 복사</button><span class="small" id="left" style="margin:0"></span></div></div>
     </div>
@@ -100,13 +127,24 @@
   <section class="back" id="cmp"><h2>4. 고친 글 확인하기</h2>
     <p class="small" style="margin:0 0 10px">AI 가 고친 글에서 숫자 · 날짜 · 조문 · 기관 이름이 바뀌었는지, 「해야 한다」가 「할 수 있다」로 바뀌었는지 찾습니다. 다른 글을 견주려면 두 칸에 바로 붙여 넣으세요.</p>
     <div class="steps">
-      <textarea id="was" placeholder="고치기 전 글" aria-label="고치기 전 글" spellcheck="false"></textarea>
-      <textarea id="now" placeholder="고친 글" aria-label="고친 글" spellcheck="false"></textarea>
+      <textarea id="was" autocomplete="off" placeholder="고치기 전 글" aria-label="고치기 전 글" spellcheck="false"></textarea>
+      <textarea id="now" autocomplete="off" placeholder="고친 글" aria-label="고친 글" spellcheck="false"></textarea>
     </div>
     <div class="row"><button id="fill" type="button">위의 1번 글과 3번 글 가져오기</button><span class="small" id="diffN" style="margin:0" role="status" aria-live="polite"></span></div>
     <div id="diff"></div>
   </section>
 </div>
+<script>
+/* 쓰기 전 설명창: 기억하는 것은 「다시 띄우지 않기」 표시 하나뿐 (넣은 글은 저장하지 않음) */
+(function () {
+  var d = document.getElementById('info'), skip = document.getElementById('infoSkip'), KEY = 'mask:info', seen = false;
+  function open() { d.showModal(); d.scrollTop = 0; document.getElementById('infoT').focus({ preventScroll: true }); }
+  try { seen = localStorage.getItem(KEY) === '1'; } catch (e) { }
+  skip.checked = seen; if (!seen) open();
+  document.getElementById('infoOpen').onclick = open;
+  document.getElementById('infoOk').onclick = function () { try { if (skip.checked) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) { } d.close(); document.getElementById('src').focus(); };
+})();
+</script>
 <script src="app/hwp/zip.js"></script>
 <script src="app/file-text.js"></script>
 <script src="app/mask-core.js"></script>

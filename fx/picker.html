@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>번호 뽑기</title>
 <style>
-  /* 교안에 넣어 쓰는 번호 뽑기: 발표자 · 답할 사람을 겹치지 않게 뽑음. 주소 옵션 ?n=30 (인원) &label=누가 답해 볼까요 &dark=1 */
+  /* 교안에 넣어 쓰는 번호 뽑기: 발표자 · 답할 사람을 겹치지 않게 뽑음. 번호의 처음과 끝은 화면 아래 칸에서 바꿈. 주소 옵션 ?n=30 (끝 번호) &from=1 (처음 번호) &label=누가 답해 볼까요 &dark=1 */
   html, body { margin: 0; height: 100%; }
   body { --bg: #F4F5F7; --fg: #121826; --mut: #566070; --acc: #C4321A; --line: #DDE2E9; background: var(--bg); color: var(--fg);
     font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; user-select: none; overflow: hidden; cursor: pointer; }
@@ -13,9 +13,17 @@
   .label { font-size: 5.2vmin; font-weight: 700; color: var(--mut); }
   .num { font-size: 40vmin; font-weight: 800; line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; min-height: 40vmin; display: flex; align-items: center; }
   .num.roll { color: var(--mut); }
-  .hist { display: flex; flex-wrap: wrap; gap: 1vmin; justify-content: center; max-width: 86vw; min-height: 6vmin; }
+  .hist { display: flex; flex-wrap: wrap; gap: 1vmin; justify-content: center; max-width: 86vw; min-height: 6vmin; max-height: 20vh; overflow-y: auto; }
   .hist span { font-size: 3vmin; font-weight: 700; padding: .6vmin 1.8vmin; border-radius: 99vmin; border: 2px solid var(--line); color: var(--mut); }
-  .hint { font-size: 3vmin; color: var(--mut); }
+  .hint { font-size: max(14px, 3vmin); color: var(--mut); }
+  .range { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; cursor: default; font-size: max(16px, 2.8vmin); font-weight: 700; color: var(--mut); }
+  .range div { display: flex; align-items: center; gap: 6px; }
+  .range button, .range input { font: inherit; box-sizing: border-box; height: max(44px, 6vmin); border-radius: 10px; border: 2px solid var(--line); background: transparent; color: var(--fg); }
+  .range button { min-width: max(44px, 6vmin); padding: 0 .6em; cursor: pointer; }
+  .range button:hover { border-color: var(--acc); }
+  .range input { width: 3.6em; text-align: center; font-weight: 800; user-select: text; -moz-appearance: textfield; }
+  .range input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .range :focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -23,28 +31,58 @@
   <div class="num" id="num">?</div>
   <div class="hist" id="hist"></div>
   <div class="hint" id="hint"></div>
+  <div class="range" id="range">
+    <div><button type="button" data-k="A" data-d="-1" aria-label="처음 번호 하나 줄이기">−</button><input id="inA" type="number" inputmode="numeric" min="1" max="999" aria-label="처음 번호"><button type="button" data-k="A" data-d="1" aria-label="처음 번호 하나 늘리기">+</button><span>번부터</span></div>
+    <div><button type="button" data-k="B" data-d="-1" aria-label="끝 번호 하나 줄이기">−</button><input id="inB" type="number" inputmode="numeric" min="1" max="999" aria-label="끝 번호"><button type="button" data-k="B" data-d="1" aria-label="끝 번호 하나 늘리기">+</button><span>번까지</span></div>
+    <button type="button" id="again">처음부터</button>
+  </div>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), N = Math.max(2, Math.min(999, Math.round(+q.get('n') || 30)));
+  var q = new URLSearchParams(location.search), KEY = 'picker:range';
+  function lim(v, d) { v = Math.round(+v); return v ? Math.max(1, Math.min(999, v)) : d; }
+  var A = lim(q.get('from'), 1), B = lim(q.get('n'), 30);
+  /* 주소에 번호가 없으면(첫 화면에서 열었을 때) 지난번에 정한 번호로 */
+  if (!q.get('n')) try { var m = JSON.parse(localStorage.getItem(KEY)); if (m) { A = lim(m[0], A); B = lim(m[1], B); } } catch (e) { }
+  if (B < A) B = A;
   if (q.get('dark') === '1') document.body.classList.add('dark');
-  var $ = function (id) { return document.getElementById(id); }, pool = [], drawn = [], busy = false;
+  var $ = function (id) { return document.getElementById(id); }, pool = [], drawn = [], busy = false, now = 0;
   $('label').textContent = q.get('label') || '누가 답해 볼까요';
-  function reset() { pool = []; for (var i = 1; i <= N; i++) pool.push(i); drawn = []; $('hist').innerHTML = ''; $('num').textContent = '?'; hint(); }
-  function hint() { $('hint').textContent = pool.length ? '화면을 누르면 뽑습니다 (1 ~ ' + N + '번, 남은 ' + pool.length + '명)' : '모두 뽑았습니다. 누르면 처음부터'; }
+  /* 뽑는 도중에 번호를 바꿔도 이미 뽑은 번호는 다시 나오지 않음 */
+  function fill() {
+    drawn = drawn.filter(function (v) { return v >= A && v <= B; }); pool = [];
+    for (var i = A; i <= B; i++) if (drawn.indexOf(i) < 0 && i !== now) pool.push(i);
+    $('hist').innerHTML = ''; drawn.forEach(chip); $('inA').value = A; $('inB').value = B; hint();
+  }
+  function chip(v) { var s = document.createElement('span'); s.textContent = v; $('hist').appendChild(s); $('hist').scrollTop = 1e6; }
+  function reset() { drawn = []; fill(); if (!busy) $('num').textContent = '?'; }
+  function hint() { $('hint').textContent = pool.length ? '화면을 누르면 뽑습니다 (' + A + ' ~ ' + B + '번, 남은 ' + pool.length + '명)' : '모두 뽑았습니다. 누르면 처음부터'; }
+  function range(k, v, typed) { /* 끝 번호를 처음 번호보다 작게 적으면 1번부터로 */
+    if (k === 'A') { A = lim(v, A); if (B < A) B = A; } else { B = lim(v, B); if (A > B) A = typed ? 1 : B; }
+    fill(); if (!q.get('n')) try { localStorage.setItem(KEY, JSON.stringify([A, B])); } catch (e) { }
+  }
   function draw() {
     if (busy) return;
     if (!pool.length) { reset(); back(); return; }
     busy = true; $('num').classList.add('roll');
-    var t0 = Date.now(), pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    var t0 = Date.now(), pick = now = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     (function spin() {
-      if (Date.now() - t0 < 900) { $('num').textContent = Math.floor(Math.random() * N) + 1; setTimeout(spin, 60); return; }
-      $('num').classList.remove('roll'); $('num').textContent = pick; drawn.push(pick);
-      var s = document.createElement('span'); s.textContent = pick; $('hist').appendChild(s); hint(); busy = false;
+      if (Date.now() - t0 < 900) { $('num').textContent = A + Math.floor(Math.random() * (B - A + 1)); setTimeout(spin, 60); return; }
+      $('num').classList.remove('roll'); $('num').textContent = pick; drawn.push(pick); chip(pick); busy = false; now = 0; hint();
     })();
     back();
   }
   function back() { try { if (window.parent && window.parent !== window) window.parent.focus(); } catch (e) { } }
   document.body.addEventListener('click', draw);
+  $('range').addEventListener('click', function (e) {
+    e.stopPropagation(); var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'again') reset(); else range(b.dataset.k, (b.dataset.k === 'A' ? A : B) + +b.dataset.d || 1);
+    back();
+  });
+  ['A', 'B'].forEach(function (k) {
+    var i = $('in' + k); i.addEventListener('focus', function () { i.select(); });
+    i.addEventListener('change', function () { range(k, i.value, true); });
+    i.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { i.blur(); back(); } });
+  });
   reset();
 })();
 </script>
