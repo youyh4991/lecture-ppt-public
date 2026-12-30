@@ -1,12 +1,14 @@
-"""첫 화면의 「소방활동 현황 · 주요 출동 · 주요 발표」 자료를 모아 json 한 파일로 만듦.  python3 fire_live.py <낼 파일>
-기관 사이트는 다른 사이트의 화면에서 바로 읽지 못하게 막혀 있어, 이 프로그램이 대신 받아 둠(공개 저장소의 .github/workflows/fire-live.yml 이 30분쯤마다 돌림).
+"""첫 화면의 「소방활동 현황 · 주요 출동 · 주요 발표」 자료를 모아 json 한 파일로 만듦.
+  python3 fire_live.py <낼 파일>                한 번만 모음(시험용)
+  python3 fire_live.py --watch <live 가지 폴더>  자동 작업이 쓰는 방식. 어제 실적이 아직 없으면 아침에는 들어올 때까지 간격을 두고 다시 봄
+기관 사이트는 다른 사이트의 화면에서 바로 읽지 못하게 막혀 있어, 이 프로그램이 대신 받아 둠(공개 저장소의 .github/workflows/fire-live.yml 이 돌림. 예약 시각은 그 파일에).
  - 인천: 인천소방본부 「일일소방활동상황」 게시판에 날마다 올라오는 소방종합상황일보(pdf · hwpx · hwp)의 첫 표에서 「일 계」 줄의 화재 · 구조 · 구급 건수(전일 24시 기준)
    (첫 화면의 「인천 재난현황」은 화재 · 구조 · 구급 **출동** 건수라 소방청 숫자와 기준이 다름. 일보를 못 읽어도 이것으로 대신하지 않음)
  - 전국: 소방청 첫 화면의 「일일소방활동」 일계. 등록일만 적혀 있어 그 전날을 실적 날짜로 봄
  - 주요 발표: 소방청 보도자료, 인천소방본부 보도자료(최근 30일)
  - 주요 출동: 언론사 RSS(뉴시스 · 경향신문)에서 화재 · 구조 · 사고 제목만 고름. 기사 본문과 사진은 옮기지 않고 제목 · 언론사 · 시각 · 주소만 둠
 못 받은 것은 앞서 받아 둔 값을 그대로 두고(받은 시각도 그대로), 지어내지 않음."""
-import concurrent.futures as cf, datetime as dt, email.utils, html, io, json, re, struct, sys, time, urllib.parse, urllib.request, zipfile, zlib
+import concurrent.futures as cf, datetime as dt, email.utils, html, io, json, os, re, struct, subprocess, sys, time, urllib.parse, urllib.request, zipfile, zlib
 import xml.etree.ElementTree as ET
 KST = dt.timezone(dt.timedelta(hours=9)); NOW = dt.datetime.now(KST); NFA = 'https://www.nfa.go.kr'; IC = 'https://www.incheon.go.kr'
 
@@ -14,8 +16,8 @@ KST = dt.timezone(dt.timedelta(hours=9)); NOW = dt.datetime.now(KST); NFA = 'htt
 BASIS = '전일 24시'   # 이 표시가 있는 숫자만 화면에 나옴 (app/fire-now.js). 예전 출동 건수 자료가 섞이지 않게 함
 
 
-def get(url, ok, data=None, n=9, wait=11, raw=False):
-    """기관 사이트가 자주 끊겨서 여러 번 받아 봄. ok(글) 이 참이어야 받은 것으로 침"""
+def get(url, ok, data=None, n=4, wait=11, raw=False):
+    """기관 사이트가 자주 끊겨서 5 · 15 · 45초 쉬어 가며 네 번까지 받아 봄. ok(글) 이 참이어야 받은 것으로 침"""
     err = None
     for i in range(n):
         try:
@@ -25,7 +27,7 @@ def get(url, ok, data=None, n=9, wait=11, raw=False):
             if ok(s): return s
             err = '내용이 다름'
         except Exception as e: err = str(e)
-        time.sleep(1)
+        if i < n - 1: time.sleep(5 * 3 ** i)
     raise RuntimeError(f'{url} {err}')
 
 
@@ -125,7 +127,7 @@ def read_report(b):
 
 def incheon(old=None):
     """게시판의 가장 새 일보를 읽음. 앞서 읽은 글이면 다시 받지 않음"""
-    s = get(IC + '/119/NE030201', lambda s: 'NE030201/' in s, n=6)
+    s = get(IC + '/119/NE030201', lambda s: 'NE030201/' in s)
     P = re.findall(r'(?s)<a href="/119/NE030201/(\d+)[^"]*">(.*?)</a>.{0,900}?(20\d\d-\d\d-\d\d)', s)
     P = sorted(((int(i), text(t), dt.date.fromisoformat(d)) for i, t, d in P if '일보' in t), reverse=True)
     if not P: raise RuntimeError('일보 목록을 못 찾음')
@@ -168,7 +170,7 @@ def press_nfa():
 
 
 def press_ic():
-    s = get(IC + '/119/NE030401', lambda s: 'NE030401/' in s, n=6); out = []
+    s = get(IC + '/119/NE030401', lambda s: 'NE030401/' in s); out = []
     for m in re.finditer(r'(?s)<a[^>]+href="[^"]*?/119/NE030401/(\d+)[^"]*"[^>]*>(.*?)</a>(.{0,1500}?)(20\d\d-\d\d-\d\d)', s):
         t = re.sub(r'\s*(새글|첨부파일.*)$', '', text(m[2]))
         if len(t) > 6 and (NOW.date() - dt.date.fromisoformat(m[4])).days <= 30: out.append({'t': t[:120], 'd': m[4], 's': '인천소방본부', 'n': [], 'u': f'{IC}/119/NE030401/{m[1]}'})
@@ -228,22 +230,111 @@ def safe(f):
     except Exception as e: print('못 받음:', e, file=sys.stderr); return None
 
 
-def main(path):
-    try: old = json.load(open(path, encoding='utf8'))
-    except Exception: old = {}
-    with cf.ThreadPoolExecutor(5) as ex: a, b, p, q, n = ex.map(safe, [lambda: incheon(old.get('incheon')), nation, press_nfa, press_ic, incidents])
+PAIR = ('incheon', 'nation')   # 날마다 한 번 올라오는 두 숫자
+
+
+def day(d, k):
+    """그 숫자의 실적 날짜. 기준 표시가 없는 옛 자료는 없는 것으로 침"""
+    x = d.get(k) or {}
+    return (x.get('date' if k == 'incheon' else 'day') or '') if x.get('basis') == BASIS else ''
+
+
+def missing(d, now): return [k for k in PAIR if day(d, k) < str(now.date() - dt.timedelta(1))]
+
+
+def newer(d, old):
+    """앞선 날짜의 숫자가 새 숫자를 덮지 못하게, 둘 가운데 날짜가 늦은 쪽을 둠"""
+    return {**d, **{k: old[k] for k in PAIR if day(old, k) > day(d, k)}}
+
+
+def values(x):
+    """받은 시각(at)을 뺀 내용. 이것이 같으면 바뀐 것이 없는 것"""
+    if isinstance(x, dict): return {k: values(v) for k, v in x.items() if k != 'at'}
+    return [values(v) for v in x] if isinstance(x, list) else x
+
+
+def collect(old, need=PAIR):
+    """한 번 모음. need 에 없는 숫자는 기관 사이트에 묻지 않고 앞의 값을 둠.  → (자료, 하나라도 받았는지)"""
+    jobs = [(lambda: incheon(old.get('incheon'))) if 'incheon' in need else None, nation if 'nation' in need else None, press_nfa, press_ic, incidents]
+    with cf.ThreadPoolExecutor(5) as ex: a, b, p, q, n = ex.map(lambda f: f and safe(f), jobs)
     at = NOW.strftime('%Y-%m-%dT%H:%M:%S+09:00'); cut = (NOW - dt.timedelta(hours=40)).strftime('%Y-%m-%d %H:%M'); d = {'at': at}
     n0 = old.get('nation')
     if n0 and not n0.get('basis') and n0.get('date'): n0.update(day=str(dt.date.fromisoformat(n0['date']) - dt.timedelta(1)), basis=BASIS)   # 전국 숫자는 예전 자료도 같은 일계라 날짜만 맞춤
     keep = lambda k: old.get(k) if (old.get(k) or {}).get('basis') == BASIS else None   # 기준이 다른 옛 숫자는 이어 쓰지 않음
-    d['incheon'] = {'at': at, **a} if a else keep('incheon'); d['nation'] = {**b, 'at': at} if b else keep('nation')
+    d['incheon'] = {'at': at, **a} if a else keep('incheon'); d['nation'] = {**b, 'at': at} if b else keep('nation'); d = newer(d, old)
     if p: d['press'] = sorted(p + (q or [x for x in old.get('press', []) if x['s'] != '소방청']), key=lambda x: x['d'], reverse=True)[:10]
     else: d['press'] = old.get('press', [])
     kept = {x['u']: x for x in old.get('calls', []) if x['d'] >= cut}   # RSS 는 100건만 주므로, 앞서 고른 큰 사건은 40시간 동안 이어서 둠
     if n is not None: d['calls'] = pick(list(({**kept, **{x['u']: x for x in n}}).values()))
     else: d['calls'] = list(kept.values())
-    json.dump(d, open(path, 'w', encoding='utf8'), ensure_ascii=False, indent=1); print('인천', bool(a), '전국', bool(b), '발표', len(d['press']), '출동', len(d['calls']))
-    return 0 if any([a, b, p, n]) else 1
+    print(at[5:16], '인천', day(d, 'incheon') or '없음', '전국', day(d, 'nation') or '없음', '발표', len(d['press']), '출동', len(d['calls']), flush=True)
+    return d, any([a, b, p, n])
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1]))
+def dump(d, path): json.dump(d, open(path, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+
+
+def main(path):
+    try: old = json.load(open(path, encoding='utf8'))
+    except Exception: old = {}
+    d, ok = collect(old); dump(d, path)
+    return 0 if ok else 1
+
+
+# ---------- 자동 작업: live 가지에 두기, 아침에 기다리기 ----------
+class Live:
+    """live 가지를 받아 둔 폴더. 억지로 덮어 올리지(force) 않고 앞의 기록 위에 쌓음"""
+    def __init__(self, folder): self.dir = folder; self.path = os.path.join(folder, 'fire.json')
+
+    def git(self, *a):
+        try: return subprocess.run(['git', '-C', self.dir, *a], capture_output=True, text=True, timeout=90).returncode == 0
+        except subprocess.TimeoutExpired: return False
+
+    def load(self, n=3):
+        for i in range(n):
+            if self.git('fetch', '-q', '--depth', '1', 'origin', 'live'): self.git('reset', '-q', '--hard', 'FETCH_HEAD'); break
+            if i < n - 1: time.sleep(3)
+        try: return json.load(open(self.path, encoding='utf8'))
+        except Exception: return {}
+
+    def save(self, d, sleep=time.sleep):
+        """올림. 그사이 다른 것이 올라와 있으면 그것과 견주어 늦은 날짜를 남기고 다시 올림"""
+        for i in range(4):
+            dump(d, self.path); self.git('add', 'fire.json')
+            self.git('commit', '-qm', f"소방활동 현황 (인천 {day(d, 'incheon') or '없음'} · 전국 {day(d, 'nation') or '없음'})")
+            if self.git('push', '-q', 'origin', 'HEAD:refs/heads/live'): return True
+            sleep(10); old = self.load(); d = newer(d, old)
+            if values(d) == values(old): return True
+        raise RuntimeError('live 가지에 올리지 못함')
+
+
+hm = lambda h, m=0: dt.time(h, m)
+WAIT, OPEN, CLOSE = hm(1), hm(6, 10), hm(11)   # 01시부터는 기다리고, 06:10 부터 자주 보고, 11시에는 그만둠(그 뒤는 예약 시각마다 한 번씩)
+SLOW, FAST, LIMIT = 30, 12, 300                # 06:10 전 간격, 뒤 간격, 한 작업이 도는 시간(분). GitHub 의 한 작업은 6시간까지
+
+
+def watch(live, now=lambda: dt.datetime.now(KST), sleep=time.sleep):
+    """어제 실적 두 숫자가 다 들어오면 끝. → 'done' 다 들어옴 / 'later' 아침이 아니라 한 번만 봄 / 'more' 시간이 다 되어 다음 작업이 이어야 함 / 'fail' 아무것도 못 받음"""
+    global NOW
+    begin = now(); some = False
+    while True:
+        NOW = now(); old = live.load(); d, ok = collect(old, missing(old, NOW)); some = some or ok
+        up = True
+        if values(d) == values(old): print('  바뀐 것이 없어 올리지 않음', flush=True)
+        else:
+            try: live.save(d, sleep); print('  올림', flush=True)
+            except RuntimeError as e: up = False; print(' ', e, flush=True)
+        t = now(); left = missing(d, t)
+        if up and not left: return 'done'
+        if not WAIT <= t.time() < CLOSE: return 'later' if some and up else 'fail'
+        wait = FAST
+        if t.time() < OPEN: wait = max(10, min(SLOW, (dt.datetime.combine(t.date(), OPEN, KST) - t).total_seconds() / 60))
+        print(f"  아직 없음: {' · '.join({'incheon': '인천', 'nation': '전국'}[k] for k in left) or '올리지 못한 것'}. {wait:.0f}분 뒤에 다시 봄", flush=True); sleep(wait * 60)
+        if (now() - begin).total_seconds() >= LIMIT * 60: return 'more'
+
+
+if __name__ == '__main__':
+    if sys.argv[1] != '--watch': sys.exit(main(sys.argv[1]))
+    r = watch(Live(sys.argv[2])); print('끝:', r)
+    if os.environ.get('GITHUB_OUTPUT'): open(os.environ['GITHUB_OUTPUT'], 'a').write(f'result={r}\n')
+    sys.exit(r == 'fail')
