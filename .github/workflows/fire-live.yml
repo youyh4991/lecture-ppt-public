@@ -22,6 +22,7 @@ jobs:
       - name: 모으기
         run: |
           mkdir -p "$RUNNER_TEMP/out"; git fetch -q --depth 1 origin live && git show FETCH_HEAD:fire.json > "$RUNNER_TEMP/out/fire.json" || true
+          pip install -q pypdf==6.21.4 olefile==0.47 || true   # 일보(pdf · hwp)를 읽는 데 씀. 못 받아도 나머지는 모음
           python3 live-tools/fire_live.py "$RUNNER_TEMP/out/fire.json"
       - name: live 가지에 올리기 (기록을 쌓지 않고 늘 한 판만)
         run: |

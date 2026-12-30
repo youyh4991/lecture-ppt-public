@@ -1,20 +1,27 @@
 """첫 화면의 「소방활동 현황 · 주요 출동 · 주요 발표」 자료를 모아 json 한 파일로 만듦.  python3 fire_live.py <낼 파일>
 기관 사이트는 다른 사이트의 화면에서 바로 읽지 못하게 막혀 있어, 이 프로그램이 대신 받아 둠(공개 저장소의 .github/workflows/fire-live.yml 이 30분쯤마다 돌림).
- - 인천: 인천소방본부 첫 화면의 「인천 재난현황」 일계 / 전국: 소방청 첫 화면의 「일일소방활동」
+ - 인천: 인천소방본부 「일일소방활동상황」 게시판에 날마다 올라오는 소방종합상황일보(pdf · hwpx · hwp)의 첫 표에서 「일 계」 줄의 화재 · 구조 · 구급 건수(전일 24시 기준)
+   (첫 화면의 「인천 재난현황」은 화재 · 구조 · 구급 **출동** 건수라 소방청 숫자와 기준이 다름. 일보를 못 읽어도 이것으로 대신하지 않음)
+ - 전국: 소방청 첫 화면의 「일일소방활동」 일계. 등록일만 적혀 있어 그 전날을 실적 날짜로 봄
  - 주요 발표: 소방청 보도자료, 인천소방본부 보도자료(최근 30일)
  - 주요 출동: 언론사 RSS(뉴시스 · 경향신문)에서 화재 · 구조 · 사고 제목만 고름. 기사 본문과 사진은 옮기지 않고 제목 · 언론사 · 시각 · 주소만 둠
 못 받은 것은 앞서 받아 둔 값을 그대로 두고(받은 시각도 그대로), 지어내지 않음."""
-import concurrent.futures as cf, datetime as dt, email.utils, html, json, re, sys, time, urllib.parse, urllib.request
+import concurrent.futures as cf, datetime as dt, email.utils, html, io, json, re, struct, sys, time, urllib.parse, urllib.request, zipfile, zlib
+import xml.etree.ElementTree as ET
 KST = dt.timezone(dt.timedelta(hours=9)); NOW = dt.datetime.now(KST); NFA = 'https://www.nfa.go.kr'; IC = 'https://www.incheon.go.kr'
 
 
-def get(url, ok, data=None, n=9, wait=11):
+BASIS = '전일 24시'   # 이 표시가 있는 숫자만 화면에 나옴 (app/fire-now.js). 예전 출동 건수 자료가 섞이지 않게 함
+
+
+def get(url, ok, data=None, n=9, wait=11, raw=False):
     """기관 사이트가 자주 끊겨서 여러 번 받아 봄. ok(글) 이 참이어야 받은 것으로 침"""
     err = None
     for i in range(n):
         try:
             r = urllib.request.Request(url, data=data, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ko'})
-            s = urllib.request.urlopen(r, timeout=wait).read().decode('utf8', 'replace')
+            s = urllib.request.urlopen(r, timeout=wait).read()
+            if not raw: s = s.decode('utf8', 'replace')
             if ok(s): return s
             err = '내용이 다름'
         except Exception as e: err = str(e)
@@ -25,11 +32,115 @@ def get(url, ok, data=None, n=9, wait=11):
 def text(s): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', s))).replace('\ufeff', '').strip()
 
 
-def incheon():
-    d = json.loads(get(IC + '/di/DIFrsttAct/getFrsttActDataStats', lambda s: 'totFireCount' in s, b'frsttClCode='))
-    f, r, e, day = d['totFireCount'], d['totStrctCount'], d['totRelifCount'], str(d['jobDte'])
-    if not all(isinstance(x, int) and 0 <= x < 20000 for x in (f, r, e)) or f + r + e == 0 or not re.fullmatch(r'20\d{6}', day): raise RuntimeError(f'값이 이상함 {d}')
-    return {'date': f'{day[:4]}-{day[4:6]}-{day[6:]}', 'fire': f, 'rescue': r, 'ems': e, 'url': IC + '/119/index'}
+# ---------- 인천: 소방종합상황일보 읽기 ----------
+def sq(s): return re.sub(r'\s+', '', s or '')
+
+
+def num(s):
+    """'-' 는 0건. 숫자가 아니면(빈칸 · 「조사중」) 읽지 못한 것으로 침"""
+    s = sq(s)
+    if s == '-': return 0
+    if not re.fullmatch(r'\d{1,3}(,?\d{3})*', s): raise RuntimeError(f'숫자가 아님 「{s}」')
+    return int(s.replace(',', ''))
+
+
+def hwpx_cells(b):
+    """[(표 번호, 줄, 칸, 걸친 칸 수, 글)], 문서의 글"""
+    root = ET.fromstring(zipfile.ZipFile(io.BytesIO(b)).read('Contents/section0.xml')); tag = lambda e: e.tag.rsplit('}', 1)[-1]; C = []
+    for n, t in enumerate(e for e in root.iter() if tag(e) == 'tbl'):
+        for c in (c for r in t if tag(r) == 'tr' for c in r if tag(c) == 'tc'):
+            a = next(x for x in c if tag(x) == 'cellAddr'); p = next(x for x in c if tag(x) == 'cellSpan')
+            C.append((n, int(a.get('rowAddr')), int(a.get('colAddr')), int(p.get('colSpan')), sq(''.join(''.join(x.itertext()) for x in c.iter() if tag(x) == 't'))))
+    return C, sq(''.join(''.join(x.itertext()) for x in root.iter() if tag(x) == 't'))
+
+
+def hwp_cells(b):
+    import olefile
+    o = olefile.OleFileIO(io.BytesIO(b)); d = o.openstream('BodyText/Section0').read()
+    if o.openstream('FileHeader').read()[36] & 1: d = zlib.decompress(d, -15)
+    C, T, i, n, cell = [], [], 0, -1, None
+    while i + 4 <= len(d):
+        h = struct.unpack_from('<I', d, i)[0]; i += 4; tag, size = h & 1023, h >> 20
+        if size == 4095: size = struct.unpack_from('<I', d, i)[0]; i += 4
+        r = d[i:i + size]; i += size
+        if tag == 77: n += 1                                   # 표
+        elif tag == 72:                                        # 칸 하나의 시작 (칸이 아닌 글상자 등은 짧음)
+            cell = None
+            if n >= 0 and size >= 34: cell = [n, *struct.unpack_from('<HHH', r, 8), '']; C.append(cell)
+        elif tag == 67:                                        # 글
+            j, t = 0, ''
+            while j + 2 <= len(r):
+                c = struct.unpack_from('<H', r, j)[0]; j += 2 if c > 31 or c in (0, 10, 13) or 24 <= c <= 31 else 16; t += chr(c) if c > 31 and not 0xD800 <= c < 0xE000 else ''
+            T.append(t)
+            if cell: cell[4] += sq(t)
+    return [(t, row, col, span, s) for t, col, row, span, s in C], sq(''.join(T))
+
+
+def from_cells(C):
+    """첫 표에서 「일 계」 줄과 화재 · 구조 · 구급 · 생활안전 묶음의 「건수」 칸이 만나는 값"""
+    for t, row in [(c[0], c[1]) for c in C if c[4] == '일계']:
+        T = [c for c in C if c[0] == t]; out = []
+        for name in ('화재', '구조', '구급', '생활안전'):
+            g = [c for c in T if c[4] == name and c[1] < row]
+            if len(g) != 1: break
+            head = [c for c in T if g[0][1] < c[1] < row and c[2] == g[0][2] and c[4] == '건수']; v = [c for c in T if c[1] == row and c[2] == g[0][2]]
+            if len(head) != 1 or len(v) != 1: break
+            out.append(num(v[0][4]))
+        if len(out) == 4: return out
+    raise RuntimeError('일보에서 일계 표를 못 찾음')
+
+
+def from_pdf(b):
+    """글자의 가로 자리로 칸을 맞춤: 같은 표의 「일 평균」 줄(열한 칸이 모두 참)을 자로 씀. 빈칸이 있는 날에도 숫자가 밀리지 않음"""
+    from pypdf import PdfReader
+    s = PdfReader(io.BytesIO(b)).pages[0].extract_text(extraction_mode='layout'); L = s.split('\n'); mid = lambda m: (m.start() + m.end()) / 2
+    k = next((i for i, x in enumerate(L) if re.match(r'\s*일\s*계\s', x)), None)
+    if k is None or not re.search(r'화\s*재.*구\s*조.*구\s*급.*생\s*활\s*안\s*전', '\n'.join(L[:k])): raise RuntimeError('일보에서 일계 표를 못 찾음')
+    avg = next((v for v in ([m for m in re.finditer(r'\S+', re.sub(r'\(?일\s*평\s*균\)?|^\s*20\d\d(?=\s)', lambda m: ' ' * len(m[0]), x))] for x in reversed(L[:k])) if len(v) == 11 and all(re.fullmatch(r'-|[\d,]+', m[0]) for m in v)), None)
+    if not avg: raise RuntimeError('일 평균 줄을 못 찾음')
+    day = {}
+    for m in re.finditer(r'\S+', re.sub(r'^\s*일\s*계', lambda m: ' ' * len(m[0]), L[k])):
+        c = min(range(11), key=lambda i: abs(mid(avg[i]) - mid(m)))
+        if c in day: raise RuntimeError('칸이 겹침 ' + L[k].strip())
+        day[c] = m[0]
+    return [num(day.get(c)) for c in (1, 5, 7, 9)], sq(s)     # 신고 · 화재 넷 · 구조 둘 · 구급 둘 · 생활안전 둘
+
+
+def read_report(b):
+    """일보 파일 하나 → {날짜(전일), 화재, 구조, 구급}. 하나라도 어긋나면 쓰지 않음"""
+    if b[:4] == b'%PDF': v, t = from_pdf(b)
+    elif b[:2] == b'PK': C, t = hwpx_cells(b); v = from_cells(C)
+    elif b[:4] == b'\xd0\xcf\x11\xe0': C, t = hwp_cells(b); v = from_cells(C)
+    else: raise RuntimeError('모르는 파일 형식')
+    m = re.search(r'【(20\d\d)\.(\d+)\.(\d+)\.?[(\[]', t)
+    if not m or '전일24:00기준' not in t: raise RuntimeError('기준 시각을 못 찾음')
+    d = dt.date(*map(int, m.groups()))
+    fire, rescue, ems, life = v
+    for name, pat, x in (('화재', r'화재출동[^(]{0,8}\(피해(\d+)', fire), ('생활안전', r'생활안전조치(\d+)건', life)):   # 같은 쪽의 다른 줄과 검산. 표에는 「-」인데 아래에 「피해 3」으로 적힌 날(2026. 11. 11.자)이 있었음
+        c = re.search(pat, t)
+        if c and int(c[1]) != x and (name == '화재' or b[:4] == b'%PDF'): raise RuntimeError(f'{name} 건수가 일보 안에서 서로 다름 {x} / {c[1]}')
+    if not (fire <= 300 and rescue <= 3000 and 0 < ems <= 5000): raise RuntimeError(f'값이 이상함 {v}')
+    return {'date': str(d - dt.timedelta(1)), 'fire': fire, 'rescue': rescue, 'ems': ems}
+
+
+def incheon(old=None):
+    """게시판의 가장 새 일보를 읽음. 앞서 읽은 글이면 다시 받지 않음"""
+    s = get(IC + '/119/NE030201', lambda s: 'NE030201/' in s, n=6)
+    P = re.findall(r'(?s)<a href="/119/NE030201/(\d+)[^"]*">(.*?)</a>.{0,900}?(20\d\d-\d\d-\d\d)', s)
+    P = sorted(((int(i), text(t), dt.date.fromisoformat(d)) for i, t, d in P if '일보' in t), reverse=True)
+    if not P: raise RuntimeError('일보 목록을 못 찾음')
+    old = old if (old or {}).get('basis') == BASIS else {}
+    for i, title, posted in P[:2]:
+        if i <= old.get('post', 0): break
+        try:
+            r = read_report(get(f'{IC}/comm/getFile?srvcId=BBSTY1&upperNo={i}&fileTy=ATTACH&fileNo=1', lambda b: b[:4] in (b'%PDF', b'PK\x03\x04', b'\xd0\xcf\x11\xe0'), n=4, wait=20, raw=True))
+            d = dt.date.fromisoformat(r['date']) + dt.timedelta(1); m = re.search(r'(\d+)월\s*(\d+)일', title)
+            if d != posted and not (m and (d.month, d.day) == (int(m[1]), int(m[2])) and 0 <= (posted - d).days <= 10): raise RuntimeError(f'일보 날짜가 글과 다름 {d} / {title} {posted}')
+            if r['date'] < old.get('date', ''): break
+            return {**r, 'basis': BASIS, 'post': i, 'url': f'{IC}/119/NE030201/{i}'}
+        except Exception as e: print('일보를 못 읽음:', i, title, e, file=sys.stderr)
+    if old: return old
+    raise RuntimeError('읽은 일보가 없음')
 
 
 def nation():
@@ -37,7 +148,9 @@ def nation():
     t = [x for x in rows if x.get('title') == '전체'][-1]; c = [int(x) for x in t['cnt'].split(',')]
     if len(c) != 4 or sum(c) == 0: raise RuntimeError(f'값이 이상함 {t}')
     m = re.search(r'(20\d\d)\D?(\d\d)\D?(\d\d)', str(t.get('created', '')))
-    return {'date': '-'.join(m.groups()) if m else '', 'fire': c[0], 'rescue': c[1], 'ems': c[2], 'life': c[3], 'url': NFA + '/nfa/news/firesafe/dailyfire/'}
+    if not m: raise RuntimeError(f'등록일이 없음 {t}')
+    d = dt.date(*map(int, m.groups()))
+    return {'date': str(d), 'day': str(d - dt.timedelta(1)), 'basis': BASIS, 'fire': c[0], 'rescue': c[1], 'ems': c[2], 'life': c[3], 'url': NFA + '/nfa/news/firesafe/dailyfire/'}
 
 
 def press_nfa():
@@ -118,14 +231,17 @@ def safe(f):
 def main(path):
     try: old = json.load(open(path, encoding='utf8'))
     except Exception: old = {}
-    with cf.ThreadPoolExecutor(5) as ex: a, b, p, q, n = ex.map(safe, [incheon, nation, press_nfa, press_ic, incidents])
+    with cf.ThreadPoolExecutor(5) as ex: a, b, p, q, n = ex.map(safe, [lambda: incheon(old.get('incheon')), nation, press_nfa, press_ic, incidents])
     at = NOW.strftime('%Y-%m-%dT%H:%M:%S+09:00'); cut = (NOW - dt.timedelta(hours=40)).strftime('%Y-%m-%d %H:%M'); d = {'at': at}
-    d['incheon'] = {**a, 'at': at} if a else old.get('incheon'); d['nation'] = {**b, 'at': at} if b else old.get('nation')
+    n0 = old.get('nation')
+    if n0 and not n0.get('basis') and n0.get('date'): n0.update(day=str(dt.date.fromisoformat(n0['date']) - dt.timedelta(1)), basis=BASIS)   # 전국 숫자는 예전 자료도 같은 일계라 날짜만 맞춤
+    keep = lambda k: old.get(k) if (old.get(k) or {}).get('basis') == BASIS else None   # 기준이 다른 옛 숫자는 이어 쓰지 않음
+    d['incheon'] = {'at': at, **a} if a else keep('incheon'); d['nation'] = {**b, 'at': at} if b else keep('nation')
     if p: d['press'] = sorted(p + (q or [x for x in old.get('press', []) if x['s'] != '소방청']), key=lambda x: x['d'], reverse=True)[:10]
     else: d['press'] = old.get('press', [])
-    keep = {x['u']: x for x in old.get('calls', []) if x['d'] >= cut}   # RSS 는 100건만 주므로, 앞서 고른 큰 사건은 40시간 동안 이어서 둠
-    if n is not None: d['calls'] = pick(list(({**keep, **{x['u']: x for x in n}}).values()))
-    else: d['calls'] = list(keep.values())
+    kept = {x['u']: x for x in old.get('calls', []) if x['d'] >= cut}   # RSS 는 100건만 주므로, 앞서 고른 큰 사건은 40시간 동안 이어서 둠
+    if n is not None: d['calls'] = pick(list(({**kept, **{x['u']: x for x in n}}).values()))
+    else: d['calls'] = list(kept.values())
     json.dump(d, open(path, 'w', encoding='utf8'), ensure_ascii=False, indent=1); print('인천', bool(a), '전국', bool(b), '발표', len(d['press']), '출동', len(d['calls']))
     return 0 if any([a, b, p, n]) else 1
 
