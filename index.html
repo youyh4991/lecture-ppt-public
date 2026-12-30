@@ -161,6 +161,7 @@
 <script src="app/access.js"></script>
 <script src="app/ryu-safe.js"></script>
 <script src="dash/boards.js"></script>
+<script src="app/private-boards.js"></script>
 <script src="app/law-find.js"></script><script src="app/gate-find.js"></script><script src="app/fire-now.js"></script><script src="app/gate-hud.js"></script>
 <script>
 (function () {
@@ -182,6 +183,7 @@
   });
   /* 대시보드: 공개된 통계라 접속코드를 묻지 않는다. 목록 파일(dash/boards.js)이 없는 곳(아직 넣지 않은 공개 사이트)에서는 단추를 숨긴다. */
   var dash = document.getElementById('asDash'); dash.hidden = !(window.RYU_BOARDS && RYU_BOARDS.length); dash.onclick = function () { location.href = 'dashboard.html'; };
+  RyuPrivate.ready.then(function (more) { if (!dash.hidden && more.length) dash.querySelector('.txt span').textContent = RYU_BOARDS.map(function (b) { return b.name.replace(/ (실적|교육)$/, ''); }).join(', '); });
   document.getElementById('asMask').onclick = function () { location.href = 'mask.html'; }; // 아무것도 저장하거나 보내지 않는 도구라 접속코드를 묻지 않는다
 })();
 </script>

@@ -1,4 +1,4 @@
-/* 대시보드 화면 (dashboard.html). 목록은 dash/boards.js, 숫자는 dash/<이름>.js, 시험은 node tools/dev/dashboard_test.js
+/* 대시보드 화면 (dashboard.html). 목록은 dash/boards.js(공개하지 않는 것은 app/private-boards.js 가 읽어 옴), 숫자는 dash/<이름>.js, 시험은 node tools/dev/dashboard_test.js
    숫자는 여기에 적지 않는다. 누적과 비중은 자료 파일의 연도별 값으로 계산한다. */
 (function (root) {
   'use strict';
@@ -94,6 +94,19 @@
     return () => draws.forEach(f => f());
   }
 
+  /* ---------- 모양: 따로 만든 화면을 탭 안에 ---------- */
+  async function page(b, out, live) { // 높이를 안쪽 글 길이에 맞춰 스크롤이 두 겹이 되지 않게 한다
+    const f = el('iframe', { class: 'page', title: b.name }), far = root.RyuPrivate && RyuPrivate.remote;
+    if (far) { out.replaceChildren(el('p', { class: 'small' }, '비공개 저장소에서 자료를 읽는 중입니다.')); f.srcdoc = await RyuPrivate.page(b.file); if (!live()) return; }
+    else f.src = b.file.split('/').map(encodeURIComponent).join('/');
+    f.onload = () => {
+      const d = f.contentDocument, body = d && d.body; if (!body || !d.querySelector('main')) { out.replaceChildren(el('section', {}, el('h2', {}, '자료를 열지 못했습니다'), el('p', { class: 'small' }, b.file))); return; }
+      const fit = () => { f.style.height = Math.ceil(body.getBoundingClientRect().height) + 'px'; };
+      new f.contentWindow.ResizeObserver(fit).observe(body); fit();
+    };
+    out.replaceChildren(f);
+  }
+
   /* ---------- 고르고 열기 ---------- */
   const TYPES = { yearly }, DATA = {}, out = document.getElementById('out'), tabs = document.getElementById('tabs'), boards = root.RYU_BOARDS || [];
   let redraw = null, ask = 0;
@@ -104,13 +117,20 @@
     Array.from(tabs.children).forEach(t => t.setAttribute('aria-current', String(t.getAttribute('href') === '#' + (b && b.id))));
     try {
       if (!b) throw new Error('목록 없음');
+      if (b.type === 'page') { document.title = b.name + ' · RyuPT'; await page(b, out, () => my === ask); return; }
       await load(b); if (my !== ask) return;
       const bad = check(DATA[b.id]); if (bad.length) throw new Error(bad.join(' / '));
       document.title = b.name + ' · RyuPT'; out.replaceChildren(); redraw = TYPES[b.type](DATA[b.id], out); redraw();
     } catch (e) { if (my === ask) { const again = el('button', { type: 'button' }, '다시 열기'); again.onclick = open; out.replaceChildren(el('section', {}, el('h2', {}, '자료를 열지 못했습니다'), el('p', { class: 'small' }, '인터넷 연결을 확인하고 다시 열어 주세요. (' + e.message + ')'), again)); } }
   }
-  tabs.hidden = boards.length < 2; tabs.append(...boards.map(b => el('a', { href: b.href || '#' + b.id }, b.name)));
-  addEventListener('hashchange', open);
+  const paint = () => { tabs.hidden = boards.length < 2; tabs.replaceChildren(...boards.map(b => el('a', { href: b.href || '#' + b.id }, b.name))); };
+  const more = root.RyuPrivate ? RyuPrivate.ready : Promise.resolve([]), known = () => !location.hash || boards.some(b => '#' + b.id === location.hash), first = known();
+  paint(); addEventListener('hashchange', open);
+  more.then(add => { // 비공개 탭은 늦게 붙는다. 주소가 그 탭을 가리키면 붙은 뒤에 연다
+    const n = document.getElementById('note'); if (root.RyuPrivate && RyuPrivate.error) { n.textContent = '비공개 대시보드를 불러오지 못했습니다. ' + RyuPrivate.error + '.'; n.hidden = false; }
+    if (add.length) { const at = Array.from(tabs.children).map(t => t.getAttribute('aria-current')); paint(); Array.from(tabs.children).forEach((t, i) => t.setAttribute('aria-current', at[i] || 'false')); }
+    if (!first) open();
+  });
   let w = innerWidth, t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (innerWidth !== w && redraw) { w = innerWidth; redraw(); } }, 120); });
-  open();
+  if (first) open();
 })(this);

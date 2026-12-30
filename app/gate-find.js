@@ -9,13 +9,15 @@ const GateFind = (() => {
   let box = null, tab = 'ryu', q = '', run = 0, lawP = null, helpP = null, from = null;
 
   /* ---------- 류피티: 메뉴와 도구 ---------- */
+  const boardRow = b => b.type === 'page' ? ['대시보드: ' + b.name, '집계한 표와 그래프를 봅니다.', '대시보드 통계 집계 그래프 ' + b.name, 'dashboard.html#' + b.id] : ['대시보드: ' + b.name, '누적 실적과 연도별 그래프, 상세표를 봅니다.', '대시보드 통계 실적 집계 그래프 화재 구조 구급 출동 전국 인천 연도별 ' + b.name, b.href || 'dashboard.html#' + b.id];
+  if (window.RyuPrivate) RyuPrivate.ready.then(more => MENU.push(...more.map(boardRow)));   // 공개하지 않는 대시보드는 읽을 수 있는 기기에서만
   const MENU = [   // [이름, 설명, 찾는 말, 주소, 관리자 코드가 필요한가]
     ['교안 목록', '만든 교안을 보고 고치고 발표합니다.', '교안 강의 PPT 파워포인트 슬라이드 목록 새 교안 편집', 'gyoan.html', 1],
     ['DOC 한글 문서', '한글 문서를 만들고 고칩니다.', '한글 문서 hwp hwpx 공문 보고서 DOC', 'hangul.html', 1],
     ['VIDEO 영상 편집', '강의 영상을 자르고 자막을 넣습니다.', '영상 동영상 편집 자막 VIDEO 비디오', 'videos.html', 1],
     ['Fire box 파일 상자', '회사 · 집 · 휴대폰 사이에 파일을 주고받습니다.', '파일 상자 자료 공유 주고받기 카톡 사진 전송 파이어박스', 'fire-box.html', 1],
     ['개인정보 가리기', 'AI 에 넣을 글의 이름과 연락처를 가립니다.', '개인정보 가리기 마스킹 이름 연락처 주민번호 AI 요청문 프롬프트 회의 메모 요약', 'mask.html'],
-    ...(window.RYU_BOARDS || []).map(b => ['대시보드: ' + b.name, '누적 실적과 연도별 그래프, 상세표를 봅니다.', '대시보드 통계 실적 집계 그래프 화재 구조 구급 출동 전국 인천 연도별 ' + b.name, b.href || 'dashboard.html#' + b.id]),
+    ...(window.RYU_BOARDS || []).map(boardRow),
     ['명단으로 만들기', '명단을 붙여 넣어 이름표, 등록부, 수료증을 만듭니다.', '명단 이름표 명패 명찰 목걸이 등록부 서명부 출석부 참석자 수료증 이수증 상장 인쇄', 'roster.html'],
     ['신구대조표 만들기', '고치기 전과 뒤의 문서에서 바뀐 곳을 찾아 표로 만듭니다.', '신구대조표 신구조문대비표 문서 비교 견주기 대조 개정안 현행 바뀐 곳 한글 hwpx', 'diff.html'],
     ['강사 소개', '강사 소개 화면을 엽니다.', '강사 소개 프로필 경력 류영현 자기소개', 'intro.html'],
