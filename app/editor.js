@@ -3167,18 +3167,33 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   $('btnPresent').onclick = () => present(false);
   $('btnNewWin').onclick = () => openSideWindow('gyoan.html');
   $('btnPreview').onclick = () => { if (S.editing) endEdit(); flushNudge(); const d = S.dirty && draftPut(); ((u) => { if (IN_APP) { leaving = true; location.href = u + '&back=editor'; } else window.open(u, '_blank'); })(`present.html?deck=${encodeURIComponent(S.name)}${d ? '&draft=1' : ''}&start=${S.cur}`); };
-  $('btnExport').onclick = (ev) => {
-    ev.stopPropagation();
-    const oldDraft = Draft.old(S.name); // [저장된 교안으로 열기] 를 골랐을 때 남겨 둔 작업본
-    btnMenu(ev.currentTarget, [
-      { label: '직원과 공유 (HTML · MD)', fn: openShare }, { sep: true },
-      { label: 'JSON 파일 다운로드', fn: () => download(S.name + '.json', JSON.stringify(S.deck, null, 1), 'application/json') },
-      { label: '단독 HTML (어디서나 발표)', fn: () => exportHtml() },
-      { label: 'PowerPoint 파일 (.pptx)', fn: exportPptx },
-      { label: 'PDF / 인쇄용 보기', fn: () => openAfterSave(`present.html?deck=${encodeURIComponent(S.name)}&print=1`) },
-      { label: '노트 포함 유인물 (PDF)', fn: () => openAfterSave(`handout.html?deck=${encodeURIComponent(S.name)}`) },
-    ].concat(oldDraft ? [{ sep: true }, { label: `임시 작업본 되살리기 (${esc(when((oldDraft.info && oldDraft.info.at) || oldDraft.kept) || '남겨 둔 것')})`, fn: restoreOldDraft }] : []));
+  /* 내보내기: 받는 분이 어떻게 쓰는지 고르고 → 알맞은 형식 (app/export.js) */
+  $('btnExport').onclick = async (ev) => {
+    ev.stopPropagation(); closeMenus(); if (S.editing) endEdit(); flushNudge();
+    try { if (typeof Zip === 'undefined') await loadScript('app/hwp/zip.js'); await loadScript('app/share.js'); await loadScript('app/rec.js'); await loadScript('app/export.js'); } catch (e) { alert(e.message); return; }
+    const deck = Share.strip(S.deck, false), oldDraft = Draft.old(S.name), vids = deckVideos(deck); // oldDraft: [저장된 교안으로 열기] 를 골랐을 때 남겨 둔 작업본
+    let size = ''; if (vids) { await loadAssetSizes(); const u = deckUsage(); size = `${vids}개${u.video ? ` · 약 ${fmtSize(u.video)}` : ''}`; }
+    ExportBox.open({ deck: S.deck, name: S.name, admin: typeof DeckVis === 'undefined' || DeckVis.isAdmin(), privatePics: Share.privatePics(S.deck), estimate: Rec.estimate, clipCount: { n: Rec.clipList(deck).map.size }, canRec: Rec.can(), videoSize: size,
+      extra: oldDraft ? { label: `임시 작업본 되살리기 (${esc(when((oldDraft.info && oldDraft.info.at) || oldDraft.kept) || '남겨 둔 것')})`, fn: restoreOldDraft } : null,
+      run: {
+        movie: exportMovie, pptx: exportPptx, share: () => openShare('html'), md: () => openShare('md'),
+        solo: async (o) => exportHtml({ solo: true, deck: await Share.swapPics(Share.strip(S.deck, o.notes), S.name) }),
+        json: () => download(S.name + '.json', JSON.stringify(S.deck, null, 1), 'application/json'),
+        pdf: () => openAfterSave(`present.html?deck=${encodeURIComponent(S.name)}&print=1`),
+        handout: () => openAfterSave(`handout.html?deck=${encodeURIComponent(S.name)}`),
+      } });
   };
+  function deckVideos(deck) { const v = new Set(); for (const sl of deck.slides) for (const e of sl.elements || []) { if (e.type !== 'embed' || e.hide) continue; const q = parseEmbed(e.url); if (q.kind === 'video' && /\.(mp4|m4v|mov)(?:[?#]|$)/i.test(q.src)) v.add(q.src); } return v.size; }
+  function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  /* 동영상(MP4)으로 내보내기: 저장하지 않은 내용까지 그대로 찍음 (app/rec.js) */
+  async function exportMovie(o) {
+    const d = S.dirty && draftPut();
+    try {
+      const r = await Rec.movie(Object.assign({ url: `present.html?deck=${encodeURIComponent(S.name)}&rec=1${d ? '&draft=1' : ''}&start=${o.from}` }, o));
+      if (r.cut && !confirm(`${r.cut}.\n\n여기까지 찍은 영상(${fmtClock(Math.round(r.dur))})을 저장할까요?`)) { toast('찍은 영상을 버렸습니다'); return; }
+      saveBlob(r.blob, S.name + '.mp4'); toast(`동영상을 내려받았습니다 (${fmtClock(Math.round(r.dur))} · ${fmtSize(r.blob.size)})` + (r.noSound ? ' · 탭 소리를 켜지 않아 영상 소리는 들어 있지 않습니다' : ''), 9000);
+    } catch (e) { if (e instanceof Rec.Stop) toast(e.message, 5000); else alert('동영상을 만들지 못했습니다: ' + (e && e.message || e)); }
+  }
   function download(name, text, type) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -3193,24 +3208,19 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   }
   /* PowerPoint(.pptx) 로 내보내기 — 글·도형·표·그림은 PowerPoint 에서 고칠 수 있는 개체로 (app/pptx.js) */
   let pptBusy = false;
-  async function exportPptx() {
+  async function exportPptx(o) { // o: { notes, fx, sec, videos }
     if (pptBusy) { toast('PPT 파일을 만드는 중입니다…'); return; }
-    if (S.editing) endEdit();
-    const vids = new Map();
-    for (const sl of S.deck.slides) for (const e of sl.elements || []) { if (e.type !== 'embed' || e.hide) continue; const q = parseEmbed(e.url); if (q.kind === 'video' && /\.(mp4|m4v|mov)(?:[?#]|$)/i.test(q.src)) vids.set(q.src, 1); }
-    let withVideos = false;
-    if (vids.size) {
-      await loadAssetSizes(); const u = deckUsage(), mb = u.video / 1048576;
-      withVideos = confirm(`이 교안에는 동영상 파일이 ${vids.size}개 있습니다${u.video ? ` (약 ${fmtSize(u.video)})` : ''}.\n\n[확인] 동영상을 PPT 파일 안에 넣습니다${mb > 50 ? ' — 파일이 그만큼 커지고, 받는 데 시간이 걸립니다' : ''}\n[취소] 동영상은 넣지 않고 표지 그림만 넣습니다`);
-    }
-    pptBusy = true; toast('PPT 파일을 만드는 중…', 600000);
+    pptBusy = true;
     try {
-      await loadScript('app/hwp/zip.js'); await loadScript('app/pptx.js');
+      const deck = await Share.swapPics(Share.strip(S.deck, o.notes), S.name); let clips = null;
+      if (o.fx) clips = await Rec.clips(deck, { sec: o.sec });
+      toast('PPT 파일을 만드는 중…', 600000); await loadScript('app/pptx.js');
       const site = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? new URL('present.html?deck=' + encodeURIComponent(S.name), location.href).href : '';
-      const r = await PPTX.build(S.deck, { videos: withVideos, siteUrl: site, progress: (m) => toast('PPT 파일을 만드는 중 — ' + m, 600000) });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = S.name + '.pptx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      const r = await PPTX.build(deck, { videos: o.videos, clip: clips ? clips.get : null, siteUrl: site, progress: (m) => toast('PPT 파일을 만드는 중 — ' + m, 600000) });
+      if (clips) { r.warn.unshift(`움직이는 효과 ${clips.n}개를 영상으로 넣었습니다`); if (clips.bad + clips.skip) r.warn.push(`효과 ${clips.bad + clips.skip}개는 멈춘 그림으로 들어갔습니다`); }
+      saveBlob(r.blob, S.name + '.pptx');
       toast(`PPT 파일을 내려받았습니다 (${fmtSize(r.blob.size)})` + (r.warn.length ? ' — ' + r.warn.join(' · ') : ''), r.warn.length ? 9000 : 3500);
-    } catch (e) { toast('PPT 파일을 만들지 못했습니다'); alert('PPT 파일을 만들지 못했습니다: ' + (e && e.message || e)); }
+    } catch (e) { if (e instanceof Rec.Stop) toast(e.message + '. 파일은 만들지 않았습니다', 5000); else { toast('PPT 파일을 만들지 못했습니다'); alert('PPT 파일을 만들지 못했습니다: ' + (e && e.message || e)); } }
     finally { pptBusy = false; }
   }
 
@@ -3279,13 +3289,13 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   $('fileImportSlides').onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await importSlides(f); };
   $('btnImportSlides').onclick = pickImportFile;
   /* 직원과 공유: 화면 · 내용 · 코드를 함께 보는 HTML 이나 MD 문서 (app/share.js) */
-  async function openShare() {
+  async function openShare(kind) {
     if (S.editing) endEdit(); flushNudge();
     try { if (typeof Zip === 'undefined') await loadScript('app/hwp/zip.js'); await loadScript('app/share.js'); } catch (e) { alert(e.message); return; }
     if (document.querySelector('.share-bg')) return;
-    Share.open({ deck: S.deck, name: S.name, exportHtml, save: (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } });
+    Share.open({ kind, deck: S.deck, name: S.name, exportHtml, save: saveBlob });
   }
-  if (qs('share')) { const u = new URL(location.href); u.searchParams.delete('share'); history.replaceState(null, '', u); setTimeout(openShare, 300); } // 교안 목록의 [직원과 공유할 파일 받기] 로 들어옴
+  if (qs('share')) { const u = new URL(location.href); u.searchParams.delete('share'); history.replaceState(null, '', u); setTimeout(() => $('btnExport').click(), 300); } // 교안 목록의 [직원과 공유할 파일 받기] 로 들어옴
   /* share: 직원과 공유용(app/share.js 가 숨긴 장 · 대본을 뺀 사본을 건넴) — 없으면 발표용 단독 HTML */
   async function exportHtml(share) {
     if (S.editing) endEdit();
@@ -3297,7 +3307,24 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
        담지 못하면 발표 화면 전용(po)은 빼서 아래 멈춘 그림이 보이게 하고, 나머지는 공개 사이트 주소로 잇거나 안내로 바꿈 */
     const onSite = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const localWeb = (e) => e.type === 'embed' && parseEmbed(e.url).kind === 'web' && !/^https?:/i.test(e.url);
-    const fxCache = {};
+    const fxCache = {}, FILES = {}, watchQ = new Set();
+    const keep = async (u, quiet) => { if (u in FILES) return; FILES[u] = null; const l0 = lost, d = await toData(u); if (quiet) lost = l0; if (d && d.startsWith('data:')) FILES[u] = d; else delete FILES[u]; };
+    /* 효과 화면을 보이지 않게 띄워 보고 불러온 파일을 모음 */
+    const watchFiles = (url) => new Promise((ok) => {
+      const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:0;top:0;width:640px;height:360px;opacity:0;pointer-events:none;z-index:-1'; f.src = url;
+      const end = async () => { let list = []; try { list = f.contentWindow.performance.getEntriesByType('resource').map(r => r.name); } catch (e) { } const root = new URL('./', location.href).href; f.remove(); for (const n of list) if (n.startsWith(root)) { const u = decodeURIComponent(n.slice(root.length).split(/[?#]/)[0]); if (/^(assets|fx|sim)\//.test(u) && !/\.(js|css|html)$/.test(u)) await keep(u, true); } ok(); };
+      f.onload = () => setTimeout(end, 1800); f.onerror = end; document.body.appendChild(f);
+    });
+    /* 담은 화면 안에서 먼저 도는 코드: 파일을 부르면(fetch · 그림) 담아 둔 것을 건네줌 */
+    const FXPRE = `var __FXTOP=(function(w){try{while(w&&!w.EMBEDDED_FILES&&w.parent!==w)w=w.parent}catch(e){}return w||window})(window),__FXC={};
+function __FXBLOB(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new Uint8Array(n),j=0;for(;j<n;j++)u[j]=t.charCodeAt(j);return URL.createObjectURL(new Blob([u],{type:s.slice(5,i).split(';')[0]}))}
+function __FXU(p){var F=__FXTOP.EMBEDDED_FILES||{};return p in __FXC?__FXC[p]:F[p]?(__FXC[p]=__FXBLOB(F[p])):''}
+function __FXM(u){try{var a=new URL(u,document.baseURI).href,r=${JSON.stringify(PUBLIC_SITE)};if(a.indexOf(r)===0)return __FXU(decodeURIComponent(a.slice(r.length).split(/[?#]/)[0]))||u}catch(e){}return u}
+function __FXFONT(){try{var u=__FXTOP.__FXFF,m;if(!u){m=/url\\((data:font\\/woff2[^)]+)\\)/.exec((__FXTOP.document.querySelector('style')||{}).textContent||'');if(!m)return;u=__FXTOP.__FXFF=__FXTOP.URL.createObjectURL(__FXB64(m[1]))}var s=document.createElement('style');s.textContent="@font-face{font-family:'Pretendard Variable';font-weight:45 920;font-display:swap;src:url("+u+") format('woff2')}";document.head.appendChild(s)}catch(e){}}
+function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new Uint8Array(n),j=0;for(;j<n;j++)u[j]=t.charCodeAt(j);return new Blob([u],{type:'font/woff2'})}
+(function(){var f=window.fetch;window.fetch=function(u,o){return f.call(window,typeof u==='string'||u instanceof URL?__FXM(String(u)):u,o)};
+[HTMLImageElement,HTMLMediaElement].forEach(function(C){var d=Object.getOwnPropertyDescriptor(C.prototype,'src');Object.defineProperty(C.prototype,'src',{get:d.get,set:function(v){d.set.call(this,__FXM(String(v)))},configurable:true})})})();
+`;
     const fxDoc = async (url) => {
       const cut = url.indexOf('?'), path = cut < 0 ? url : url.slice(0, cut), qs = cut < 0 ? '' : url.slice(cut);
       if (!/^fx\/[\w-]+\.html$/.test(path)) return null;
@@ -3308,15 +3335,28 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         const a = part.trim(); if (!/^assets\/.+\.(jpe?g|png|webp|gif|svg|avif|mp4|webm)$/i.test(a) || assets[a]) continue;
         const d = await toData(a); if (d && d.startsWith('data:')) assets[a] = d;
       }
-      /* 화면이 쓰는 도구 파일(3D 등)도 안에 담음 */
-      for (const m of [...html.matchAll(/<script src="\.\.\/(app\/[\w./-]+\.js)"><\/script>/g)]) { const js = await fetch(m[1]).then(r => r.ok ? r.text() : null).catch(() => null); if (js) html = html.replace(m[0], () => '<script>' + js.replace(/<\/script/gi, '<\\/script') + '<\/script>'); }
+      /* 화면이 쓰는 파일도 모두 담음: 작은 스크립트 · 모양은 그 자리에, 3D 도구 · 모형 · 자료는 FILES 에 한 번만 담고 화면이 부를 때 건네줌 (인터넷 없이도 3D 가 보이게) */
+      const at = (u) => decodeURIComponent(new URL(u, 'http://x/' + path).pathname.slice(1));
+      const text = async (u) => { if (!(u in fxCache)) fxCache[u] = await fetch(u).then(r => r.ok ? r.text() : null).catch(() => null); return fxCache[u]; };
+      let code = html;
+      for (const m of [...html.matchAll(/<script src="([^":?]+\.js)"><\/script>/g)]) {
+        const u = at(m[1]), js = await text(u); if (!js) continue; if (js.length < 4e5) code += js;
+        const small = js.length < 6e4 ? '<script>' + js.replace(/<\/script/gi, '<\\/script') + '<\/script>' : (await keep(u), `<script>document.write('<script src="'+__FXU(${JSON.stringify(u)})+'"><\\/script>')<\/script>`);
+        html = html.replace(m[0], () => small);
+      }
+      if (/pretendard-local/.test(html)) html = html.replace(/<link[^>]*jsdelivr[^>]*pretendard[^>]*>/gi, ''); // 글꼴은 이 파일에 담은 것을 씀
+      for (const m of [...html.matchAll(/<link rel="stylesheet" href="([^":?]+\.css)">/g)]) { const u = at(m[1]); if (/pretendard-local/.test(u)) { html = html.replace(m[0], '<script>__FXFONT()<\/script>'); continue; } const css = await text(u); if (css) html = html.replace(m[0], () => '<style>' + css + '</style>'); }
+      for (const m of code.matchAll(/['"]([\w-]+\.glb)['"]/g)) await keep(at(m[1]));
+      for (const m of code.matchAll(/['"(](?:\.\.\/)?(assets\/[^'"()|,\s]+?\.(?:json|jpe?g|png|webp|svg|glb|mp3|m4a|mp4))['")]/g)) await keep(m[1], true);
+      if (!onSite && /\.glb|three\.(lite|min)|['"](\.\.\/)?assets\/[\w\/-]*['"]|list=assets/.test(code + qs)) watchQ.add(url); // 이름을 붙여 만드는 파일은 한 번 띄워 보고 무엇을 불렀는지로 찾음
       const base = PUBLIC_SITE + path; // 화면 안의 다른 주소는 공개 사이트 기준 (인터넷이 있으면 보임)
       html = html.replace(/location\.search/g, '__FXQ').replace(/location\.href/g, '__FXB');
-      const pre = `<base href="${base}"><script>var __FXB=${JSON.stringify(base)},__FXQ=(function(q,a){var b={},k;for(k in a){try{var s=a[k],i=s.indexOf(','),t=atob(s.slice(i+1)),u=new Uint8Array(t.length);for(var j=0;j<t.length;j++)u[j]=t.charCodeAt(j);b[k]=URL.createObjectURL(new Blob([u],{type:s.slice(5,i).split(';')[0]}))}catch(e){}}var p=[];new URLSearchParams(q).forEach(function(v,n){for(k in b)v=v.split(k).join(b[k]);p.push([n,v])});var r=new URLSearchParams(p).toString();return r?'?'+r:''})(${JSON.stringify(qs)},${JSON.stringify(assets)});<\/script>`;
+      const pre = `<base href="${base}"><script>${FXPRE}var __FXB=${JSON.stringify(base)},__FXQ=(function(q,a){var b={},k;for(k in a){try{b[k]=__FXBLOB(a[k])}catch(e){}}var p=[];new URLSearchParams(q).forEach(function(v,n){for(k in b)v=v.split(k).join(b[k]);p.push([n,v])});var r=new URLSearchParams(p).toString();return r?'?'+r:''})(${JSON.stringify(qs)},${JSON.stringify(assets)});<\/script>`;
       return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + pre) : pre + html;
     };
     let fxOut = 0, fxNote = 0, fxIn = 0, tube = 0;
     for (const s of deck.slides) for (const e of s.elements) if (localWeb(e)) { const d = await fxDoc(e.url); if (d) { e.srcdoc = d; e.url = PUBLIC_SITE + e.url; fxIn++; } }
+    if (watchQ.size) { toast('3D 화면이 쓰는 파일을 모으는 중…', 60000); const q = [...watchQ]; await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await watchFiles(q.shift()); })); }
     for (const s of deck.slides) { const n = s.elements.length; s.elements = s.elements.filter(e => !(e.po && localWeb(e))); fxOut += n - s.elements.length; }
     const PUBDIR = /^(fx|sim|ui-ref|examples|prompts|go)\//; // 공개 사이트에도 있는 화면
     for (const s of deck.slides) { if (s.bg && s.bg.image) s.bg.image = await toData(s.bg.image); for (const e of s.elements) {
@@ -3344,8 +3384,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     /* 글꼴도 함께 담음: 이 파일은 인터넷이 없는 곳에서 여는 것이라, 글꼴이 없으면 맑은 고딕으로 바뀌어 줄바꿈이 달라짐 (약 2.7MB 늘어남. 못 읽으면 빼고 만듦) */
     const fontCss = await fetch('app/fonts/PretendardVariable.woff2').then(r => r.ok ? r.blob() : null).then(bl => bl ? new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(bl); }) : '').then(u => u ? `@font-face{font-family:'Pretendard Variable';font-weight:45 920;font-style:normal;font-display:swap;src:url(${String(u).replace(/^data:[^;,]*/, 'data:font/woff2')}) format('woff2')}` : '').catch(() => '');
     const json = JSON.stringify(deck).replace(/<\/script/gi, '<\\/script');
-    const html = share ? await Share.html(deck, share.view, { fontCss, css: `${slideCss}\n${uiCss}\n${fxCss}`, commonJs, presentJs, timeJs }) : `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
-    download(S.name + (share ? ' (공유).html' : '.html'), html, 'text/html');
+    const filesJson = JSON.stringify(FILES).replace(/<\/script/gi, '<\\/script');
+    const html = share && !share.solo ? await Share.html(deck, share.view, { filesJson, fontCss, css: `${slideCss}\n${uiCss}\n${fxCss}`, commonJs, presentJs, timeJs }) : `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};window.EMBEDDED_FILES=${filesJson};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
+    download(S.name + (share && !share.solo ? ' (공유).html' : '.html'), html, 'text/html');
     const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : '';
     const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 인터넷이 있어야 재생됩니다` : '');
     const memo = deck.slides.some(s => (s.notes || '').trim()) ? ' · 강의 대본(노트)도 들어 있으니 나눠 줄 때 살펴 주세요' : '';

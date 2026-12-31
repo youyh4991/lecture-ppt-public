@@ -1288,6 +1288,8 @@ function embedPlayer(e, p, autoplay) {
     if (window.EMBEDDED_DECK && !e._alt) v.addEventListener('error', () => { if (!v.isConnected || v.dataset.gone) return; v.dataset.gone = '1'; const web = /^https?:/i.test(p.src); v.replaceWith(embedNotice(web ? '인터넷이 있어야 재생됩니다' : '동영상 파일이 이 HTML 에 담겨 있지 않습니다', p.src, web ? '주소를 누르면 브라우저에서 열립니다' : '이 HTML 파일 옆에 위 폴더와 파일을 함께 두면 재생됩니다')); });
     return v;
   }
+  /* 영상으로 찍는 중(app/rec.js): YouTube · Vimeo 는 파일에 담지 않고 주소를 알려 줌 (방송사 저작물) */
+  if (window.GYOAN_REC && (p.kind === 'youtube' || p.kind === 'vimeo')) return embedNotice('이 영상은 아래 주소에서 볼 수 있습니다', p.kind === 'youtube' ? `https://youtu.be/${p.id}${r.start ? '?t=' + Math.floor(r.start) : ''}` : `https://vimeo.com/${p.id}`, '저작권이 있는 영상이라 파일에 담지 않았습니다', p.kind === 'youtube' ? `https://i.ytimg.com/vi/${p.id}/hqdefault.jpg` : '');
   /* 광고 없이 틀기: YouTube · Vimeo 요소에 alt(같은 영상의 파일 주소)가 있고 그 파일이 열리면 파일로 재생, 못 열면 원래 주소로 */
   if ((p.kind === 'youtube' || p.kind === 'vimeo') && e.alt && !e._altFail) {
     const v = embedPlayer(Object.assign({}, e, { url: e.alt, alt: '', _alt: true }), { kind: 'video', src: e.alt }, autoplay);

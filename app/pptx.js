@@ -499,7 +499,8 @@ const PPTX = (() => {
       const nv = (id, name, inner) => `<p:cNvPr id="${id}" name="${X(name)}"${inner ? `>${inner}</p:cNvPr>` : '/>'}`;
       const sp = (id, name, spPr, tx, hl, isText) => `<p:sp><p:nvSpPr>${nv(id, name, hl)}<p:cNvSpPr${isText ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr>${tx ? `<p:txBody>${tx}</p:txBody>` : ''}</p:sp>`;
       const pic = (id, name, rid, crop, spPr, hl, alpha, nvExtra) => `<p:pic><p:nvPicPr>${nv(id, name, hl)}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr>${nvExtra || ''}</p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}">${alpha != null && alpha < 0.999 ? `<a:alphaModFix amt="${Math.round(alpha * 100000)}"/>` : ''}</a:blip>${srcRect(crop)}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${spPr}</p:spPr></p:pic>`;
-      const shapes = [], anim = [], vids = [];
+      const media14 = (rel, m) => `<a:videoFile r:link="${rel(REL + 'video', '../media/' + m.name)}"/><p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"><p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="${rel('http://schemas.microsoft.com/office/2007/relationships/media', '../media/' + m.name)}"/></p:ext></p:extLst>`;
+      const shapes = [], anim = [], vids = [], autos = [];
 
       /* 배경 */
       const bg = s.bg || {}; let bgXml = '', under = '';
@@ -534,7 +535,9 @@ const PPTX = (() => {
       /* 요소 */
       let n = 0;
       for (const e of s.elements || []) {
-        if (e.hide || e.po) continue; // po: 발표 화면 전용(막 등) — 파일에는 넣지 않음
+        const clip = !e.hide && e.type === 'embed' && opts.clip ? opts.clip(s, e) : null; // 움직이는 효과를 찍어 둔 짧은 영상 (app/rec.js)
+        const film = e.po && opts.videos && e.type === 'embed' && parseEmbed(e.url).kind === 'video'; // 배경 영상 파일: 넣기로 했으면 멈춘 그림 위에
+        if (e.hide || (clip && clip.skip) || (e.po && !clip && !film)) continue; // po: 발표 화면 전용(막 등) — 파일에는 넣지 않음
         const op = e.opacity == null ? 1 : +e.opacity, name = ((typeof TYPE_NAMES !== 'undefined' && TYPE_NAMES[e.type]) || e.type) + ' ' + (++n), hl = link(e);
         let id = 0, paraInfo = null;
         try {
@@ -604,6 +607,10 @@ const PPTX = (() => {
             id = ++sid;
             if (mp) shapes.push(pic(id, name, rel(REL + 'image', '../media/' + addMedia('', mp.data, 'png').name), null, xfrm(e.x - mp.padX, e.y - mp.padY, e.w + mp.padX * 2, e.h + mp.padY * 2, e.rotate) + prst('rect'), hl, op));
             else { warn.math++; const base = Object.assign(textBase(e, st, theme, op), { font: 'Cambria Math', size: st.fontSize * 0.6 }); shapes.push(sp(id, name, xfrm(e.x, e.y, e.w, e.h, e.rotate) + prst('rect') + '<a:noFill/>', bodyPr([0, 0, 0, 0], ANCH[st.valign] || 'ctr') + parasXml(parseHtml(X(e.tex || ''), base), base, o), hl, true)); }
+          } else if (clip) {
+            const im = addMedia('still:' + clip.key, clip.still, 'jpeg'), m = addMedia('clip:' + clip.key, clip.data, 'mp4', true);
+            id = ++sid; shapes.push(pic(id, name, rel(REL + 'image', '../media/' + im.name), null, xfrm(clip.x, clip.y, clip.cw, clip.ch, e.rotate) + roundGeom(e.radius || 0, clip.cw, clip.ch), '', null, media14(rel, m)));
+            autos.push({ id, loop: clip.loop, mute: true, dur: clip.dur });
           } else if (e.type === 'embed') {
             const p = parseEmbed(e.url); if (p.kind === 'none') continue;
             let posterData = null, posterKey = '';
@@ -627,7 +634,7 @@ const PPTX = (() => {
                   if (!m) { m = addMedia(key, new Uint8Array(await vb.arrayBuffer()), ext.toLowerCase(), true); m.dur = (e.start || e.end) ? await videoMeta(vb) : 0; }
                   const trim = (e.start || (e.end && m.dur)) ? `<p14:trim${e.start ? ` st="${Math.round(e.start * 1000)}"` : ''}${e.end && m.dur > e.end ? ` end="${Math.round((m.dur - e.end) * 1000)}"` : ''}/>` : '';
                   const extra = `<a:videoFile r:link="${rel(REL + 'video', '../media/' + m.name)}"/><p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"><p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="${rel('http://schemas.microsoft.com/office/2007/relationships/media', '../media/' + m.name)}">${trim}</p14:media></p:ext></p:extLst>`;
-                  id = ++sid; shapes.push(pic(id, name, imgRid, pl.crop, spPr, '<a:hlinkClick r:id="" action="ppaction://media"/>', null, extra)); vids.push(id); done = true;
+                  id = ++sid; shapes.push(pic(id, name, imgRid, pl.crop, spPr, e.autoplay ? '' : '<a:hlinkClick r:id="" action="ppaction://media"/>', null, extra)); if (e.autoplay) autos.push({ id, loop: !!e.loop, mute: !!e.muted, dur: m.dur || 0 }); else vids.push(id); done = true;
                 } else warn.vid++;
               }
               if (!done) warn.vidLink++;
@@ -659,6 +666,7 @@ const PPTX = (() => {
             paraInfo.forEach((p, i) => { const k = p.item >= 0 ? b + p.item : stp; if (k <= 0) return; const key = (p.item >= 0 ? 'i' + p.item : 'x' + i); const r = ranges.get(key); if (r) r.end = i; else ranges.set(key, { step: k, st: i, end: i }); });
             for (const r of ranges.values()) anim.push({ step: r.step, id, kind, p: [r.st, r.end] });
           } else if (stp > 0) anim.push({ step: stp, id, kind, delay: Math.round((+e.delay || 0) * 1000), dur: Math.round((+e.dur || 0.5) * 1000) });
+          const au = autos.length && autos[autos.length - 1]; if (au && au.id === id) anim.push({ step: stp, id, kind: 'play', dur: Math.round((au.dur || 1) * 1000), delay: Math.round((stp || e.enter ? +e.delay || 0 : 0) * 1000), auto: true }); // 나타나면서 저절로 재생
           if (e.outStep > 0) anim.push({ step: e.outStep, id, kind: 'out' });
         }
       }
@@ -681,7 +689,7 @@ const PPTX = (() => {
       if (notes) rel(REL + 'notesSlide', `../notesSlides/notesSlide${si + 1}.xml`);
 
       slides.push({
-        xml: HEAD + `<p:sld ${NS}${s.hidden ? ' show="0"' : ''}><p:cSld>${bgXml}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trXml ? `<p:transition spd="med">${trXml}</p:transition>` : ''}${timing(anim, vids)}</p:sld>`,
+        xml: HEAD + `<p:sld ${NS}${s.hidden ? ' show="0"' : ''}><p:cSld>${bgXml}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trXml ? `<p:transition spd="med">${trXml}</p:transition>` : ''}${timing(anim, vids, autos)}</p:sld>`,
         rels: HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}slideLayout" Target="../slideLayouts/slideLayout1.xml"/>${rels.join('')}</Relationships>`,
         notes,
       });
@@ -784,7 +792,7 @@ const PPTX = (() => {
   /* 화면 효과 이름 → PowerPoint 에서 가장 가까운 효과 (흐림 · 반짝임 · 계속 도는 움직임은 PowerPoint 에 없어 '서서히' 로) */
   const ANIM_PPT = { none: 'appear', fade: 'fade', wipe: 'wipe', rise: 'up', up: 'up', down: 'down', left: 'left', right: 'right', zoom: 'zoom', pop: 'pop', spin: 'zoom', focus: 'zoom', count: 'up', words: 'up', kenburns: 'grow', blur: 'fade', type: 'wipe', sheen: 'fade', scan: 'fade', glow: 'fade', float: 'fade', cycle4: 'fade' };
   /* ---------- 클릭 단계(나타나기·사라지기) + 자동 등장 + 영상 재생 ---------- */
-  function timing(anim, vids) {
+  function timing(anim, vids, autos) {
     if (!anim.length && !vids.length) return '';
     let nid = 2; const next = () => ++nid;
     const tgt = (a) => `<p:tgtEl><p:spTgt spid="${a.id}"${a.p ? `><p:txEl><p:pRg st="${a.p[0]}" end="${a.p[1]}"/></p:txEl></p:spTgt>` : '/>'}</p:tgtEl>`;
@@ -795,7 +803,8 @@ const PPTX = (() => {
     const effect = (a, first) => {
       const id = next(), node = a.auto ? 'withEffect' : first ? 'clickEffect' : 'withEffect', grp = a.p ? ' grpId="0"' : '', dur = a.dur || 500, delay = a.delay || 0;
       let inner, preset;
-      if (MOVE[a.kind]) { const m = MOVE[a.kind]; preset = `presetID="${m[2]}" presetClass="entr" presetSubtype="${m[3]}"`; inner = setVis(a, 'visible') + fadeIn(a, dur) + anim1(a, 'ppt_x', m[0], '#ppt_x', dur) + anim1(a, 'ppt_y', m[1], '#ppt_y', dur); }
+      if (a.kind === 'play') { preset = 'presetID="1" presetClass="mediacall" presetSubtype="0"'; inner = `<p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="${next()}" dur="${dur}" fill="hold"/>${tgt(a)}</p:cBhvr></p:cmd>`; }
+      else if (MOVE[a.kind]) { const m = MOVE[a.kind]; preset = `presetID="${m[2]}" presetClass="entr" presetSubtype="${m[3]}"`; inner = setVis(a, 'visible') + fadeIn(a, dur) + anim1(a, 'ppt_x', m[0], '#ppt_x', dur) + anim1(a, 'ppt_y', m[1], '#ppt_y', dur); }
       else if (a.kind === 'zoom' || a.kind === 'pop') { const f = a.kind === 'pop' ? '0.3' : '0.8'; preset = 'presetID="53" presetClass="entr" presetSubtype="16"'; inner = setVis(a, 'visible') + fadeIn(a, dur) + anim1(a, 'ppt_w', '#ppt_w*' + f, '#ppt_w', dur) + anim1(a, 'ppt_h', '#ppt_h*' + f, '#ppt_h', dur); }
       else if (a.kind === 'grow') { preset = 'presetID="6" presetClass="emph" presetSubtype="0"'; inner = `<p:animScale><p:cBhvr><p:cTn id="${next()}" dur="${dur}" fill="hold"/>${tgt(a)}</p:cBhvr><p:by x="112000" y="112000"/></p:animScale>`; }
       else
@@ -812,7 +821,8 @@ const PPTX = (() => {
       main = `<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`;
     }
     const vseq = vids.map(v => { const a = next(), b = next(), c = next(), d = next(), f = next(); return `<p:seq concurrent="1" nextAc="seek"><p:cTn id="${a}" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="${v}"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="${b}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${c}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${d}" presetID="2" presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:cmd type="call" cmd="togglePause"><p:cBhvr><p:cTn id="${f}" dur="1" fill="hold"/><p:tgtEl><p:spTgt spid="${v}"/></p:tgtEl></p:cBhvr></p:cmd></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="${v}"/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`; }).join('');
-    const vnodes = vids.map(v => `<p:video><p:cMediaNode vol="80000"><p:cTn id="${next()}" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${v}"/></p:tgtEl></p:cMediaNode></p:video>`).join('');
+    const vnodes = vids.map(v => `<p:video><p:cMediaNode vol="80000"><p:cTn id="${next()}" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${v}"/></p:tgtEl></p:cMediaNode></p:video>`).join('')
+      + autos.map(v => `<p:video><p:cMediaNode vol="80000"${v.mute ? ' mute="1"' : ''}><p:cTn id="${next()}"${v.loop ? ' repeatCount="indefinite"' : ''} fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${v.id}"/></p:tgtEl></p:cMediaNode></p:video>`).join('');
     const bld = Array.from(new Set(anim.filter(a => a.p).map(a => a.id))).map(id => `<p:bldP spid="${id}" grpId="0" build="p"/>`).join('');
     return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>${main}${vseq}${vnodes}</p:childTnLst></p:cTn></p:par></p:tnLst>${bld ? `<p:bldLst>${bld}</p:bldLst>` : ''}</p:timing>`;
   }

@@ -116,7 +116,7 @@ const Share = (() => {
   async function html(deck, view, parts) { // parts: editor.js 의 exportHtml 이 모은 글꼴 · 모양 · 프로그램
     const js = await fetch('app/share-view.js').then(r => { if (!r.ok) throw new Error('app/share-view.js (' + r.status + ')'); return r.text(); });
     const j = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(deck.title)}</title><style>${parts.fontCss}</style><style>${parts.css}</style></head><body><script>window.EMBEDDED_DECK=${j(deck)};window.SHARE=${j(view)};<\/script><script>${parts.commonJs}<\/script><script type="text/plain" id="svPresent">${parts.timeJs}\n;${parts.presentJs}<\/script><script>${js}<\/script></body></html>`;
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(deck.title)}</title><style>${parts.fontCss}</style><style>${parts.css}</style></head><body><script>window.EMBEDDED_DECK=${j(deck)};window.EMBEDDED_FILES=${parts.filesJson || '{}'};window.SHARE=${j(view)};<\/script><script>${parts.commonJs}<\/script><script type="text/plain" id="svPresent">${parts.timeJs}\n;${parts.presentJs}<\/script><script>${js}<\/script></body></html>`;
   }
 
   /* ---------- 고르는 창 ---------- */
@@ -126,10 +126,10 @@ const Share = (() => {
     const opt = (id, t, d, on) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer"><input type="checkbox" id="${id}"${on ? ' checked' : ''} style="width:18px;height:18px;margin-top:2px;flex:none"><span><b>${t}</b><br><span class="muted" style="font-size:13px">${d}</span></span></label>`;
     const kind = (v, t, d, on) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--ui-border2);border-radius:12px;margin-bottom:8px;cursor:pointer"><input type="radio" name="shKind" value="${v}"${on ? ' checked' : ''} style="width:18px;height:18px;margin-top:2px;flex:none"><span><b>${t}</b><br><span class="muted" style="font-size:13px">${d}</span></span></label>`;
     bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="직원과 공유" style="width:520px;max-width:95vw;max-height:92vh;overflow:auto;word-break:keep-all"><h3>직원과 공유</h3>
-      ${kind('html', 'HTML 파일 (화면까지 그대로)', '받은 사람은 더블클릭만 하면 됩니다. 움직이는 화면, 내용, 코드를 한 파일에서 보고 발표도 할 수 있습니다.', true)}
-      ${kind('md', 'MD 파일 (글 문서)', '글, 표, 그림을 장 순서대로 정리한 문서입니다. 디자인과 움직임은 담기지 않습니다.', false)}
+      ${kind('html', 'HTML 파일 (화면까지 그대로)', '받은 사람은 더블클릭만 하면 됩니다. 움직이는 화면, 내용, 코드를 한 파일에서 보고 발표도 할 수 있습니다.', ctx.kind !== 'md')}
+      ${kind('md', 'MD 파일 (글 문서)', '글, 표, 그림을 장 순서대로 정리한 문서입니다. 디자인과 움직임은 담기지 않습니다.', ctx.kind === 'md')}
       <div style="margin-top:6px">${opt('shCode', '코드 넣기', '장마다 교안 코드와 쓰인 효과의 코드를 함께 넣습니다.', true)}
-      <div id="shPicRow" hidden>${opt('shPics', '그림 파일도 함께 받기', 'MD 파일과 그림 폴더를 zip 하나로 받습니다. 압축을 풀어서 엽니다.', true)}</div>
+      <div id="shPicRow"${ctx.kind === 'md' ? '' : ' hidden'}>${opt('shPics', '그림 파일도 함께 받기', 'MD 파일과 그림 폴더를 zip 하나로 받습니다. 압축을 풀어서 엽니다.', true)}</div>
       ${admin ? opt('shNotes', '강의 대본(노트) 넣기', '[확인 필요], [참고] 같은 작업 메모는 빠집니다.', false) : ''}</div>
       <p class="muted" style="font-size:13px;margin:8px 0 0">슬라이드 ${n}장이 들어갑니다.${hid ? ` 숨긴 ${hid}장은 빠집니다.` : ''} 받은 파일은 누구에게나 다시 전달될 수 있습니다.</p>
       ${priv ? `<p style="font-size:14px;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--ui-danger-soft);color:var(--ui-danger)"><b>나눠 주지 않기로 한 그림이 ${priv}개 들어 있습니다</b><br>제복 업체 사진, 개인 사진, 지침 책에서 자른 그림입니다. 내보내기 전에 확인해 주세요.</p>` : ''}
@@ -152,7 +152,7 @@ const Share = (() => {
         close();
       } catch (e) { go.disabled = false; go.textContent = '파일 받기'; alert('공유 파일을 만들지 못했습니다: ' + (e && e.message || e)); }
     };
-    $('[name=shKind]').focus();
+    $('[name=shKind]:checked').focus();
   }
-  return { open, html, toMd, outline, strip };
+  return { open, html, toMd, outline, strip, swapPics, privatePics };
 })();

@@ -595,7 +595,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       : [['edit', 'edit', '편집'], ['present', 'play', '발표'], fine ? ['newwin', 'expand', '새 창에서 편집 (나란히 두기)'] : null, fine ? ['newtab', 'expand', '새 탭에서 편집'] : null, null,
         ...[['', 'eyeOff', '관리자만 (숨김)'], ['guest', 'lock', '게스트 공개 (비밀번호)'], ['public', 'link', '누구나 공개 (공개 사이트)']].map(([v, ic, t]) => Folders.vis(d.name) === v ? ['vis:' + v, 'check', t + ' · 지금'] : ['vis:' + v, ic, t]), null,
         ['move', 'folder', fo ? '다른 폴더로 옮기기' : '폴더로 옮기기'], fo ? ['out', 'folderOut', `폴더에서 빼기 (${fo.name})`] : null, null,
-        ['dup', 'copy', '사본 만들기'], ['star', 'bookmark', stars().has(d.name) ? '별표 떼기' : '별표 (맨 위에 두기)'], ['rename', 'text', '이름 바꾸기'], ['notes', 'edit', '노트 · 글자만 고치기'], ['quiz', 'check', '문제 풀이 화면 (문항이 있는 교안)'], ['history', 'clock', '이전 저장본 되살리기…'], ['link', 'link', '발표 링크 복사'], ['share', 'export', '직원과 공유할 파일 받기 (HTML · MD)'], ['export', 'export', '파일로 받기 (.json)'], null,
+        ['dup', 'copy', '사본 만들기'], ['star', 'bookmark', stars().has(d.name) ? '별표 떼기' : '별표 (맨 위에 두기)'], ['rename', 'text', '이름 바꾸기'], ['notes', 'edit', '노트 · 글자만 고치기'], ['quiz', 'check', '문제 풀이 화면 (문항이 있는 교안)'], ['history', 'clock', '이전 저장본 되살리기…'], ['link', 'link', '발표 링크 복사'], ['share', 'export', '내보내기 (동영상 · PowerPoint · HTML)'], ['export', 'export', '파일로 받기 (.json)'], null,
         ['del', 'trash', '삭제']];
     showMenu(btn, at, d.title, d.slides !== '' ? `슬라이드 ${d.slides}장` + (fo ? ` · ${fo.name} 폴더` : '') : '', items, (a) => act(a, d, host));
   }

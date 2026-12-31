@@ -45,6 +45,8 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   if (qs('print')) return renderPrint();
   if (role === 'notes') return notesView();
   window.GYOAN_LIVE = true; // 동영상·웹 요소를 실제로 재생
+  const REC = qs('rec') === '1' && !window.EMBEDDED_DECK; // 영상으로 찍는 화면(app/rec.js 가 띄움): 조작 단추 · 안내 · 시간 기록 없이
+  if (REC) { window.GYOAN_REC = true; document.body.classList.add('rec'); const c = document.createElement('style'); c.textContent = 'body.rec, body.rec * { cursor: none !important } body.rec :is(#pmenu,#pfDock,#pbar,#pfTrack,#pfCue,#pnum,#phud,#phelp,#pend,#coach,#toast,.pv-panel,.pf-hint) { display: none !important }'; document.head.appendChild(c); }
   /* 발표 중에는 화면이 꺼지지 않게 */
   const keepAwake = () => { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } };
   keepAwake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
@@ -143,7 +145,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   const VW = () => (ROT ? window.innerHeight : window.innerWidth), VH = () => (ROT ? window.innerWidth : window.innerHeight);
   const PX = (e) => (ROT ? e.clientY : e.clientX), PY = (e) => (ROT ? window.innerWidth - e.clientX : e.clientY);
   const rectOf = (el) => { const r = el.getBoundingClientRect(); if (!ROT) return r; const W = window.innerWidth; return { left: r.top, top: W - r.right, right: r.bottom, bottom: W - r.left, width: r.height, height: r.width }; };
-  let cold = !!(FX.cold && !qs('start') && !qs('draft') && !viewer && role === 'main');
+  let cold = !!(FX.cold && !qs('start') && !qs('draft') && !viewer && !REC && role === 'main');
   let pfPop = null; // 열려 있는 작은 창 (연출 설정 · 타이머 고르기)
   const CD = { total: 0, end: 0, left: null, t: 0, hideT: 0, shrinkT: 0 }; // 토의 · 실습 타이머: end = 끝나는 시각(돌아가는 중), left = 멈춘 동안 남은 초
   /* 장별 시간 기록 (멈춘 시간은 빼고) — 발표가 끝나거나 창을 닫을 때 "지난 발표 기록"으로 저장 */
@@ -152,7 +154,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function startTimer() { if (st.timerStart) return; st.timerStart = Date.now(); st.pausedAt = null; T.acc = {}; T.mark = 0; T.runId = uid(); }
   function account() { if (!st.timerStart) return; const now = elapsedMs(), id = slideOf(st.idx).id; if (st.ended) { T.mark = now; return; } /* 끝 화면에 머문 시간은 빼고 */ T.acc[id] = (T.acc[id] || 0) + Math.max(0, now - T.mark); T.mark = now; }
   function saveRun() {
-    if (!st.timerStart) return null;
+    if (!st.timerStart || REC) return null;
     account();
     const total = Math.round(elapsedMs() / 1000); if (total < 60) return null; // 1분이 안 되는 시험 재생은 기록하지 않음
     const slides = {}; for (const k in T.acc) slides[k] = Math.round(T.acc[k] / 1000);
@@ -510,6 +512,12 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     if (j >= 0) show(j, maxStep(slideOf(j)), -1);
   }
   function goto(i, step) { if (cold) dropCold(); i = clamp(i, 0, N - 1); st.ended = false; $('pend').classList.remove('show'); show(i, step || 0, i >= st.idx ? 1 : -1); }
+  if (REC) window.RecCtl = {
+    goto: (i) => goto(i, 0), slide: () => slideOf(st.idx),
+    next: (dry) => { const j = nextVisible(st.idx, 1); if (!dry) next(); return j < N ? j : null; },
+    state: () => ({ idx: st.idx, step: st.step, max: maxStep(slideOf(st.idx)), fx: fxLeft(), ended: st.ended }),
+    media: () => { const a = (curNodes || []).filter(({ n, e }) => e && e.type === 'embed' && !n.classList.contains('step-hidden') && !n.classList.contains('anim-out')); return { fresh: a.some(({ e }) => (e.step || 0) === st.step), playing: a.some(({ n, e }) => { const v = n.querySelector('video'); return v && !e.loop && !v.paused && !v.ended; }) }; },
+  };
   function endShow() { const run = saveRun(); st.ended = true; closePops(); $('pendSum').innerHTML = runSummary(run); $('pfRecap').innerHTML = recapHtml(); rememberLast(true); $('pend').classList.add('show'); broadcast(); }
   /* 끝 화면: 이번 발표 시간 · 목표와의 차이 · 오래 머문 장 */
   function runSummary(run) {
