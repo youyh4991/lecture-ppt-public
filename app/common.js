@@ -1275,6 +1275,8 @@ function embedPlayer(e, p, autoplay) {
     if (big) BIGV.attach(v, big, p.src, frag, autoplay); else if (/^data:video\//i.test(p.src)) v.src = dataBlobUrl(p.src) + frag; else v.src = API.resolveSrc(p.src) + frag;
     const ps = embedPoster(e); if (ps && !autoplay) v.poster = API.resolveSrc(ps);
     if (autoplay) v.autoplay = true; if (e.loop) v.loop = true; if (e.muted) v.muted = true;
+    // 소리가 있는 영상인데 브라우저가 자동 재생을 막으면(화면을 아직 한 번도 누르지 않은 때) 소리 없이 먼저 틀고, 누르거나 넘기는 순간 소리를 켬
+    if (autoplay && !e.muted) v.addEventListener('loadeddata', () => { v.play().catch(er => { if (!er || er.name !== 'NotAllowedError') return; v.muted = true; v.play().catch(() => { }); const on = () => { removeEventListener('pointerdown', on, true); removeEventListener('keydown', on, true); if (v.isConnected) v.muted = false; }; addEventListener('pointerdown', on, true); addEventListener('keydown', on, true); }); }, { once: true });
     // 방금 올린 영상: 사이트에 반영(1~2분)되기 전에는 저장소에서 바로 읽음
     if (!big && API.mode === 'github' && GH.cfg && !/^(data:|blob:|https?:)/i.test(p.src) && !API.blobs[p.src]) v.addEventListener('error', () => { if (v.dataset.fb) return; v.dataset.fb = '1'; if (GH.work) { /* 휴대폰 등 공개 사이트에서 비공개 교안을 볼 때: 사진처럼 저장소에서 토큰으로 받아 옴 */ GH.blobUrl(p.src).then(u => { v.src = u + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } }).catch(() => { }); return; } v.src = GH.rawUrl(p.src) + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } });
     if (r.end) v.addEventListener('timeupdate', () => { if (v.currentTime >= r.end) { if (e.loop) v.currentTime = r.start; else v.pause(); } });
