@@ -72,6 +72,10 @@ h1 { font-size:26px; color:var(--ink); margin:6px 0 4px; letter-spacing:-.5px; }
   #paper .key { break-before:page; } #paper .key h2 { font-size:13pt; margin:0 0 3mm; } #paper .key { font-size:9.5pt; line-height:1.42; } #paper .key p { margin:0 0 1.5mm; break-inside:avoid; }
   @page { size:A4 portrait; margin:14mm; }
 }
+/* 관리자만 볼 수 있는 교안 안내 (글은 common.js 의 DeckVis.screen) */
+.pend { position:fixed; inset:0; background:#0b0d11; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:20px; }
+.pend-t { font-size:24px; font-weight:800; text-align:center; word-break:keep-all; } .pend-a { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.pend .btn { display:inline-block; background:#fff; color:#15181c; border-radius:10px; padding:12px 20px; font-size:16px; font-weight:700; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -112,7 +116,9 @@ h1 { font-size:26px; color:var(--ink); margin:6px 0 4px; letter-spacing:-.5px; }
   <button class="btn ghost" id="reset">처음부터</button>
   <button class="btn" id="grade">채점하기</button>
 </div></div>
+<script src="app/common.js"></script>
 <script>
+(function () { // common.js 와 이름(esc 등)이 겹치지 않게 감쌈
 'use strict';
 const P = new URLSearchParams(location.search), DECK = P.get('deck') || '';
 const KEY = 'quiz:' + DECK;
@@ -147,13 +153,15 @@ function parse(deck) {
 }
 async function load() {
   if (!DECK) throw new Error('교안 이름이 없습니다');
+  await API.init();
+  /* 관리자만(숨김) 교안: 발표 · 유인물 화면과 같이 게스트에게 열지 않음 (교안 파일을 읽기 전에 확인) */
+  if (await DeckVis.hidden(DECK)) { document.title = '문제 풀이'; document.body.innerHTML = DeckVis.screen(); return null; }
   for (const u of ['decks/' + encodeURIComponent(DECK) + '.json', 'api/decks/' + encodeURIComponent(DECK)]) {
     try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) return r.json(); } catch (e) { }
   }
   /* 비공개 저장소의 교안(웹 주소 + GitHub 연결): 프로그램의 불러오기를 빌려 씀 */
   try {
-    await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'app/common.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
-    await API.init(); const d = await API.load(DECK); if (d && d.slides) return d;
+    const d = await API.load(DECK); if (d && d.slides) return d;
   } catch (e) { }
   throw new Error('교안을 불러오지 못했습니다: ' + DECK);
 }
@@ -230,12 +238,14 @@ $('paperBtn').onclick = () => {
 /* 아이패드 · 휴대폰은 인쇄 창이 뜨기 전에 다음 줄로 넘어가므로, 시간이 아니라 인쇄가 끝난 때 되돌림 (.paper 는 종이 모양만 바꿈) */
 window.addEventListener('afterprint', () => document.body.classList.remove('paper'));
 load().then(d => {
+  if (!d) return; // 숨긴 교안
   Q = parse(d); document.title = (d.title || DECK) + ' · 문제 풀이'; $('ttl').textContent = (d.title || DECK) + ' · 문제 풀이';
   if (!Q.length) throw new Error('이 교안에서 문항을 찾지 못했습니다');
   $('lead').textContent = `${Q.length}문항 · 답을 고르고 [채점하기]를 누르세요. 고른 답은 이 기기에 저장되어 나갔다 와도 이어집니다.`;
   if (st.part !== 'all' && !parts().includes(st.part)) st.part = 'all';
   render();
 }).catch(e => { $('lead').textContent = ''; $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`; $('grade').parentNode.style.display = 'none'; });
+})();
 </script>
 </body>
 </html>
