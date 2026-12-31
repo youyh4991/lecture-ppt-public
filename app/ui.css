@@ -1573,3 +1573,7 @@ body > .app-nav { display: none; }
 }
 @media (pointer: coarse) { #coach .co-row button { min-height: 44px; padding: 0 16px; } }
 @media (pointer: coarse) and (min-width: 1000px) { .ed-tools { margin-bottom: 48px; } .stage { margin-bottom: 68px; } }
+
+/* 가볍게 보기 (app/ryu-light.js): 뒤를 흐리는 유리 바탕은 그래픽 가속이 없으면 매번 다시 계산해서 뺌. 교안 안의 유리 상자(.el-glass)는 그대로 */
+html.light *:not(.el-glass) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.light .searchbox.float-search input[type=search] { background: var(--ui-bg); }
