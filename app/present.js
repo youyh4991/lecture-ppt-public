@@ -505,20 +505,23 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   }
   function prev() {
     if (cold) return;
-    if (st.ended) { st.ended = false; $('pend').classList.remove('show'); broadcast(); return; }
+    if (st.ended) { st.ended = false; $('pend').classList.remove('show'); endPhone(false); broadcast(); return; }
     if (fxStep(-1)) return;
     if (st.step > 0) { st.step--; applyStep(true); return; }
     const j = nextVisible(st.idx, -1);
     if (j >= 0) show(j, maxStep(slideOf(j)), -1);
   }
-  function goto(i, step) { if (cold) dropCold(); i = clamp(i, 0, N - 1); st.ended = false; $('pend').classList.remove('show'); show(i, step || 0, i >= st.idx ? 1 : -1); }
+  function goto(i, step) { if (cold) dropCold(); i = clamp(i, 0, N - 1); if (st.ended) endPhone(false); st.ended = false; $('pend').classList.remove('show'); show(i, step || 0, i >= st.idx ? 1 : -1); }
   if (REC) window.RecCtl = {
     goto: (i) => goto(i, 0), slide: () => slideOf(st.idx),
     next: (dry) => { const j = nextVisible(st.idx, 1); if (!dry) next(); return j < N ? j : null; },
     state: () => ({ idx: st.idx, step: st.step, max: maxStep(slideOf(st.idx)), fx: fxLeft(), ended: st.ended }),
     media: () => { const a = (curNodes || []).filter(({ n, e }) => e && e.type === 'embed' && !n.classList.contains('step-hidden') && !n.classList.contains('anim-out')); return { fresh: a.some(({ e }) => (e.step || 0) === st.step), playing: a.some(({ n, e }) => { const v = n.querySelector('video'); return v && !e.loop && !v.paused && !v.ended; }) }; },
   };
-  function endShow() { const run = saveRun(); st.ended = true; closePops(); $('pendSum').innerHTML = runSummary(run); $('pfRecap').innerHTML = recapHtml(); rememberLast(true); $('pend').classList.add('show'); broadcast(); }
+  /* 끝 화면이 낮은 화면(휴대폰 가로)에서 잘리지 않게: 높이가 모자라면 작은 배치로 바꾸고 단추 줄은 늘 아래에 둠 */
+  let endPhone = () => { };
+  function endFit() { $('pend').classList.toggle('low', VH() < 600); }
+  function endShow() { const run = saveRun(); st.ended = true; closePops(); $('pendSum').innerHTML = runSummary(run); $('pfRecap').innerHTML = recapHtml(); rememberLast(true); endFit(); $('pend').scrollTop = 0; $('pend').classList.add('show'); endPhone(true); broadcast(); }
   /* 끝 화면: 이번 발표 시간 · 목표와의 차이 · 오래 머문 장 */
   function runSummary(run) {
     if (!run) return st.timerStart ? '<div class="psum-t">1분이 안 되어 시간 기록은 남기지 않았습니다</div>' : '';
@@ -839,6 +842,9 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       strip.querySelector('.pf-notes-t').textContent = n || NO_NOTE || '(이 장에는 노트가 없습니다)'; strip.style.fontSize = NS[nsi] + 'px'; strip.style.maxHeight = tall ? '70vh' : ''; strip.scrollTop = 0;
     };
     strip.addEventListener('click', (ev) => { const b = ev.target.closest('[data-n]'); if (!b) return; const k = b.dataset.n; if (k === 'x') { strip.hidden = true; return; } if (k === 'h') tall = !tall; else { nsi = clamp(nsi + (+k), 0, 3); try { localStorage.setItem('pres:noteSize', String(nsi)); } catch (e) { } } fillStrip(); });
+    /* 끝 화면에서는 노트 띠가 [종료] 단추를 덮지 않게 접고, 발표로 돌아가면 펴 둠 (끝 화면에서도 메뉴의 [노트]로 다시 볼 수 있음) */
+    let stripWas = false;
+    endPhone = (on) => { if (on) { stripWas = !strip.hidden; strip.hidden = true; sleep(); } else if (stripWas) { stripWas = false; strip.hidden = false; fillStrip(); } };
     noteStrip = () => { strip.hidden = !strip.hidden; if (!strip.hidden) fillStrip(); sleep(); };
     strip.addEventListener('click', (ev) => ev.stopPropagation());
     let lastIdx = -1, slideAt = Date.now();
@@ -865,7 +871,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       if (ROT !== wasRot || ROT) { refitAll(); requestAnimationFrame(refitAll); }
       const on = tallNow && !ROT, was = document.body.classList.contains('pf-portrait');
       document.body.classList.toggle('pf-portrait', on);
-      if (on && !viewer && strip.hidden) { strip.hidden = false; fillStrip(); }
+      if (on && !viewer && st.ended) stripWas = true; else if (on && !viewer && strip.hidden) { strip.hidden = false; fillStrip(); }
       if (on !== was) { if (!on && tall === false && !strip.hidden && was) strip.hidden = true; refitAll(); requestAnimationFrame(refitAll); }
     };
     window.addEventListener('resize', portraitFit); setTimeout(portraitFit, 0); setTimeout(portraitFit, 600); setTimeout(portraitFit, 2500);
@@ -928,6 +934,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     if (touchX == null || st.pen) return; const dx = PX(ev.changedTouches[0]) - touchX, dy = PY(ev.changedTouches[0]) - touchY; touchX = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { ev.preventDefault(); dx < 0 ? next() : prev(); }
     /* 세로로 화면 높이의 반 이상 쓸기: 아래로 = 발표 끝내기, 위로 = 메뉴(노트 · 목록 · 시간 · 쪽 번호) 보이기 */
+    else if (st.ended && $('pend').scrollHeight > $('pend').clientHeight + 2) { /* 끝 화면을 밀어 보는 중 */ }
     else if (Math.abs(dy) >= VH() / 2 && Math.abs(dy) > Math.abs(dx) && !cold) { ev.preventDefault(); if (dy < 0) wake(); else if (!FX.ask || Date.now() - swipeAskAt < 4000) exitShow(); else { swipeAskAt = Date.now(); hud('한 번 더 쓸어내리면 발표를 끝냅니다'); } }
   });
   $('pmenu').addEventListener('click', (ev) => {
@@ -939,11 +946,12 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     if (a === 'notes') { if (phone && !viewer) noteStrip(); else openNotes(); } if (a === 'blank') { setBlank('black'); sleep(); } if (a === 'overview') overview.toggle(); if (a === 'full') toggleFullscreen(); if (a === 'help') $('phelp').classList.add('show'); if (a === 'exit') exitShow();
   });
   $('pend').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; ev.stopPropagation();
-    if (a === 'back') { st.ended = false; $('pend').classList.remove('show'); broadcast(); } if (a === 'first') goto(firstVisible(), 0); if (a === 'exit') exitShow();
+    const b = ev.target.closest('[data-a]'); if (!b) { if (lastPointer !== 'mouse') { if (chromeShown()) sleep(); else wake(); } return; } // 터치: 빈 곳을 누르면 메뉴 보이기/숨기기
+    const a = b.dataset.a; ev.stopPropagation();
+    if (a === 'back') { st.ended = false; $('pend').classList.remove('show'); endPhone(false); broadcast(); } if (a === 'first') goto(firstVisible(), 0); if (a === 'exit') exitShow();
   });
   $('phelp').addEventListener('click', () => $('phelp').classList.remove('show'));
-  const refitAll = () => { if (curLayer) fitSlide(curLayer, curLayer.firstChild); redraw(); if (overview.isOpen()) overview.refit(); };
+  const refitAll = () => { endFit(); if (curLayer) fitSlide(curLayer, curLayer.firstChild); redraw(); if (overview.isOpen()) overview.refit(); };
   window.addEventListener('resize', refitAll);
   /* 전체화면이 되거나 풀릴 때: 크기 알림(resize)이 늦거나 오지 않는 브라우저가 있어, 바뀐 화면 크기로 다시 맞춤
      (바로 · 그림 두 번 뒤 · 0.35초 뒤 — 화면이 커지는 움직임이 끝난 뒤의 크기까지) */

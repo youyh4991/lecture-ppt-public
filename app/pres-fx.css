@@ -143,6 +143,26 @@ body.hide-cursor .pf-cd { cursor: none; }
 .pend.show .pf-end > :nth-child(4) { animation-delay: .24s; }
 .pend.show .pf-end > :nth-child(5) { animation-delay: .32s; }
 .pend.show .pf-end > :nth-child(6) { animation-delay: .44s; }
+/* 넘치면 위에서부터 보이고 손가락으로 밀 수 있음 (가운데 맞춤은 위쪽이 잘려 볼 수 없었음) */
+.pend { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.pend .pf-end { margin: auto; flex: none; }
+/* 낮은 화면(휴대폰 가로): 작게 줄이고 단추 줄은 늘 아래에 */
+.pend.low .pf-end { gap: 8px; padding: 12px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+.pend.low .pf-end-k, .pend.low .pf-recap-l { display: none; }
+.pend.low .pf-end-t { font-size: 36px; }
+.pend.low .pf-end-d { font-size: 15px; }
+.pend.low .pf-recap { margin-top: 2px; }
+.pend.low .pf-recap-c { gap: 6px; }
+.pend.low .pf-recap-c span { height: 32px; font-size: 14px; }
+.pend.low .pf-recap-c span b { height: 22px; }
+.pend.low .pf-qa { margin-top: 0; padding: 6px 16px; font-size: 16px; }
+.pend.low .pf-end-me { display: contents; }
+.pend.low .psum { gap: 2px; }
+.pend.low .psum-t { font-size: 16px; }
+.pend.low .psum-s { font-size: 13px; }
+.pend.low .psum-s:last-child { display: none; }
+.pend.low .pend-a { position: sticky; bottom: 0; z-index: 1; flex-wrap: nowrap; align-self: stretch; padding: 8px 0 max(10px, env(safe-area-inset-bottom)); background: #0a0b0c; }
+.pend.low .pend-a .btn { min-height: 44px; min-width: 88px; justify-content: center; white-space: nowrap; }
 @keyframes pf-up { from { opacity: 0; transform: translateY(12px); } }
 
 @media (max-width: 760px), (pointer: coarse) {
