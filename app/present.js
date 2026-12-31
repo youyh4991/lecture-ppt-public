@@ -583,13 +583,15 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   }
   const overview = {
     open() {
-      const g = $('ogrid'); g.innerHTML = '';
+      const g = $('ogrid'); g.innerHTML = ''; if (this.io) this.io.disconnect();
+      /* 보이는 둘레의 장만 그림 (장이 많은 교안에서 전체 보기를 열 때 멈추지 않게) */
+      const io = this.io = 'IntersectionObserver' in window ? new IntersectionObserver(l => l.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); en.target._draw(); } }), { root: $('poverview'), rootMargin: '800px 0px' }) : null;
       deck.slides.forEach((s, i) => {
         const o = document.createElement('div'); o.className = 'o' + (i === st.idx ? ' cur' : '') + (s.hidden ? ' hid' : '');
-        const sl = renderSlide(s, deck, { mode: 'thumb' }); o.appendChild(sl);
+        o._draw = () => { const sl = renderSlide(s, deck, { mode: 'thumb' }); o.insertBefore(sl, o.firstChild); fitSlide(o, sl); };
         const n = document.createElement('div'); n.className = 'n'; n.textContent = i + 1; o.appendChild(n);
         o.onclick = () => { overview.close(); goto(i, 0); };
-        g.appendChild(o); requestAnimationFrame(() => fitSlide(o, sl));
+        g.appendChild(o); if (io) io.observe(o); else o._draw();
       });
       this.sel = st.idx;
       $('poverview').classList.add('show'); $('poverview').querySelector('.cur')?.scrollIntoView({ block: 'center' });
@@ -600,7 +602,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
       const j = clamp(this.sel + (d === 'up' ? -per : d === 'down' ? per : d === 'left' ? -1 : 1), 0, os.length - 1);
       os.forEach((o, i) => o.classList.toggle('cur', i === j)); this.sel = j; os[j].scrollIntoView({ block: 'nearest' });
     },
-    refit() { for (const o of $('ogrid').children) if (o.firstChild) fitSlide(o, o.firstChild); },
+    refit() { for (const o of $('ogrid').children) { const sl = o.querySelector(':scope > .slide'); if (sl) fitSlide(o, sl); } },
     close() { $('poverview').classList.remove('show'); },
     isOpen() { return $('poverview').classList.contains('show'); },
     toggle() { this.isOpen() ? this.close() : this.open(); },

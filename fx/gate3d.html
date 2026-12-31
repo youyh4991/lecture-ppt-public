@@ -101,7 +101,8 @@
     R.render(S, C);
   }
   var VX = .02, VY = 1.62, at = new T.Vector3(.02, 1.55, 0);
-  function size() { var w = innerWidth || 1, h = innerHeight || 1; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); C.aspect = w / h; var need = Math.max(3.44, 3.15 / C.aspect); C.position.z = need / 2 / Math.tan(C.fov * Math.PI / 360); C.updateProjectionMatrix(); if (still) draw(0); }
+  function size() { if (!still && window.FxSmooth && FxSmooth.step >= 2) document.getAnimations().forEach(function (a) { a.pause(); });   /* 느린 컴퓨터: 고리는 세워 두고 3D 만 */
+    var w = innerWidth || 1, h = innerHeight || 1; R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); C.aspect = w / h; var need = Math.max(3.44, 3.15 / C.aspect); C.position.z = need / 2 / Math.tan(C.fov * Math.PI / 360); C.updateProjectionMatrix(); if (still) draw(0); }
   addEventListener('resize', size); size(); weather(P.get('w') || 'part', P.get('night') === '1');
   addEventListener('pointermove', function (e) { look = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; });
   addEventListener('click', function () { try { parent.postMessage({ gate3d: 'click' }, location.origin); } catch (e) { } });

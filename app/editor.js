@@ -748,27 +748,35 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   }
 
   /* 썸네일 */
-  let thumbFill = 0;
   function renderThumbs() {
     thumbsEl.innerHTML = '';
     S.deck.slides.forEach((s, i) => thumbsEl.appendChild(makeThumb(s, i)));
     $('slideCount').textContent = `${S.cur + 1} / ${S.deck.slides.length}`;
-    // 보이지 않는 썸네일도 한가할 때 하나씩 마저 그림
-    clearTimeout(thumbFill);
-    const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 10 }), 30));
-    const fill = dl => { for (const t of thumbsEl.children) { if (t._draw) { t._draw(); if (dl.timeRemaining() < 4) { thumbFill = setTimeout(() => idle(fill, { timeout: 1000 }), 50); return; } } } };
-    thumbFill = setTimeout(() => idle(fill, { timeout: 1000 }), 300);
   }
-  /* 썸네일은 목록에서 보일 때만 그림 (슬라이드가 많아도 열기·테마 바꾸기가 빠름) */
+  /* 스크롤하는 상자는 thumbs 가 아니라 바깥의 .ed-side */
+  /* 썸네일은 목록에서 보이는 둘레만 그려 둠: 가까워지면 그리고, 멀어지면 비움 (256장짜리 교안도 가볍게) */
   const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver(ents => {
-    for (const en of ents) if (en.isIntersecting) { const t = en.target; thumbIO.unobserve(t); if (t._draw) t._draw(); }
-  }, { root: thumbsEl, rootMargin: '600px 0px' }) : null;
+    for (const en of ents) { const t = en.target; if (en.isIntersecting) { if (t._draw) t._draw(); } else if (t._free) t._free(); }
+  }, { root: thumbsEl.parentElement, rootMargin: '1200px 1200px' }) : null;
   let thumbDragFrom = null; // 장 목록에서 끌고 있는 장 번호 (놓일 자리 선을 위 · 아래로)
+  /* 크기 맞추기는 모아서 한 번에: 먼저 모두 재고, 그다음 모두 고침 (번갈아 하면 장마다 화면 배치를 다시 계산함) */
+  let fitQ = null;
+  function thumbFit(t, sl) {
+    if (fitQ) { fitQ.push([t, sl]); return; }
+    fitQ = [[t, sl]];
+    requestAnimationFrame(() => {
+      const l = fitQ.filter(a => a[1].isConnected), z = l.map(a => [a[0].clientWidth, a[0].clientHeight]); fitQ = null;
+      l.forEach((a, n) => fitSlide({ clientWidth: z[n][0], clientHeight: z[n][1] }, a[1]));
+    });
+  }
   function makeThumb(s, i) {
     const t = document.createElement('div'); t.className = 'thumb' + (i === S.cur ? ' active' : '') + (S.ssel.includes(s.id) && i !== S.cur ? ' multi' : '') + (s.hidden ? ' hid' : ''); t.dataset.i = i; t.draggable = true;
     t.style.aspectRatio = SLIDE_W + ' / ' + SLIDE_H;
-    t._draw = () => { t._draw = null; const sl = renderSlide(s, S.deck, { mode: 'thumb' }); t.insertBefore(sl, t.firstChild); requestAnimationFrame(() => fitSlide(t, sl)); };
-    if (thumbIO && i !== S.cur) thumbIO.observe(t); else t._draw();
+    let slEl = null;
+    const draw = () => { t._draw = null; slEl = renderSlide(s, S.deck, { mode: 'thumb' }); t.insertBefore(slEl, t.firstChild); thumbFit(t, slEl); };
+    t._draw = draw; t._free = () => { if (slEl && !t.classList.contains('active')) { slEl.remove(); slEl = null; t._draw = draw; } };
+    if (!thumbIO || i === S.cur) t._draw();
+    if (thumbIO) thumbIO.observe(t);
     const n = document.createElement('div'); n.className = 'n'; n.textContent = i + 1; t.appendChild(n);
     const ms = maxStep(s); if (ms > 0) { const b = document.createElement('div'); b.className = 'steps'; b.textContent = `▸${ms}`; t.appendChild(b); }
     if (s.hidden) { const b = document.createElement('div'); b.className = 'hidb'; b.textContent = '숨김'; t.appendChild(b); }
