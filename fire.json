@@ -1,5 +1,5 @@
 {
- "at": "2027-01-01T02:32:50+09:00",
+ "at": "2027-01-01T03:04:01+09:00",
  "incheon": {
   "at": "2026-12-31T06:23:10+09:00",
   "date": "2026-12-30",
@@ -19,7 +19,7 @@
   "ems": 5227,
   "life": 432,
   "url": "https://www.nfa.go.kr/nfa/news/firesafe/dailyfire/",
-  "at": "2026-12-31T06:10:00+09:00"
+  "at": "2027-01-01T03:04:01+09:00"
  },
  "press": [
   {
@@ -98,19 +98,6 @@
    "s": "뉴시스",
    "u": "https://www.newsis.com/view/NISX20261231_0003931944",
    "v": 4
-  },
-  {
-   "t": "청주 아파트 신축 공사장 불…근로자 4명 옥상 고립",
-   "d": "2026-12-30 10:52",
-   "s": "뉴시스",
-   "u": "https://www.newsis.com/view/NISX20261230_0003929128",
-   "v": 3,
-   "also": [
-    {
-     "s": "경향신문",
-     "u": "https://www.khan.co.kr/article/202612301105001/?utm_source=khan_rss&utm_medium=rss&utm_campaign=society_news"
-    }
-   ]
   },
   {
    "t": "‘네팔 홍수’ 실종 한국인 9명 중 2명 시신 신원 확인",
