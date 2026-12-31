@@ -25,6 +25,7 @@
 <script src="../app/vendor/three.lite.js"></script>
 <script src="../app/vendor/room-env.js"></script>
 <script src="livery.js"></script>
+<script src="fluid3d.js"></script>
 </head>
 <body>
 <div id="shade"></div><svg id="sv"></svg><div id="ls"></div><div id="ti"></div><div id="cap"></div><div id="nt"></div>
@@ -199,19 +200,18 @@
   /* ---------- 불 · 연기 ---------- */
   var flames = [], uT = { value: 0 }, big = V(-3.5, 8, 2);
   function flame(w, h, x, y, z, sd) {
-    var m = new T.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false }); m.defines = { USE_UV: '' };
-    m.onBeforeCompile = function (s) { s.uniforms.uT = uT; s.uniforms.uS = { value: sd }; s.fragmentShader = 'uniform float uT,uS;float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return ns(p)*.55+ns(p*2.1+3.7)*.3+ns(p*4.3+9.1)*.15;}\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec2 p=vUv;float n=fb(vec2(p.x*3.2+uS,p.y*2.6-uT*1.9));float n2=fb(vec2(p.x*6.+uS*2.,p.y*4.-uT*3.));float x=(p.x-.5)*2.+(n-.5)*.9*p.y;float body=1.-smoothstep(.35,1.,abs(x)*(1.+p.y*1.5));float v=body*(1.25-p.y*1.35)+(n-.5)*1.25+(n2-.5)*.45;v*=smoothstep(0.,.06,p.y);float a=smoothstep(.22,.62,v);vec3 c=mix(vec3(.85,.1,.02),vec3(1.,.42,.06),smoothstep(.25,.65,v));c=mix(c,vec3(1.,.86,.42),smoothstep(.65,1.05,v));diffuseColor=vec4(c,a*.95);'); };
+    var m = Fluid3D.flame(T, uT, sd);
     var o = plane(w, h, m, x, y + h / 2, z); o.renderOrder = 5; flames.push(o); return o;
   }
   if (!EMS) FX.forEach(function (x, i) { flame(2.7, 3.5, x, 6.95, 1.35, i * 7 + 1); flame(2.1, 2.6, x + .15, 6.95, 1.7, i * 5 + 3.3); });
   var fl = new T.PointLight('#FF8A3A', 60, 20); fl.position.set(-3.5, 8.6, 4.4); S.add(fl); var ha = FX.map(function (x) { var s = new T.Sprite(new T.SpriteMaterial(add(orT, { opacity: .5 }))); s.position.set(x, 8.2, 1.9); s.scale.set(7, 7, 1); S.add(s); return s; });
   var soot = paint(256, 256, function (g) { [[70, 56], [186, 56]].forEach(function (a) { for (var i = 0; i < 26; i++) { var y = 246 - i * 8.6, r = 34 + i * .7, q2 = g.createRadialGradient(a[0], y, 0, a[0], y, r); q2.addColorStop(0, 'rgba(20,16,16,' + (.3 - i * .0095) + ')'); q2.addColorStop(1, 'rgba(20,16,16,0)'); g.fillStyle = q2; g.fillRect(0, 0, 256, 256); } }); }); var sootP = plane(7.8, 5.6, new T.MeshBasicMaterial({ map: soot, transparent: true, depthWrite: false }), -3.4, 10.4, 1.24);
-  var puff = [0, 1, 2].map(function () { return paint(128, 128, function (g) { for (var i = 0; i < 34; i++) { var a = rn() * 6.3, r = rn() * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 14 + rn() * 16, t = g.createRadialGradient(x, y, 0, x, y, s), c = Math.round(150 + rn() * 90); t.addColorStop(0, 'rgba(' + [c, c, c] + ',.32)'); t.addColorStop(1, 'rgba(' + [c, c, c] + ',0)'); g.fillStyle = t; g.fillRect(0, 0, 128, 128); } }); });
-  var smoke = [], NS = 84, dark = new T.Color(day ? '#26262C' : '#1E1D28'), lite = new T.Color(day ? '#8B8D95' : '#6B627C'), hot = new T.Color('#A5562C'); for (x = 0; x < NS; x++) { var sp = new T.Sprite(new T.SpriteMaterial({ map: puff[x % 3], transparent: true, depthWrite: false, fog: false })); sp.userData = { k: x / NS, x: FX[x % 2] + (rn() - .5) * 1.5, z: 1.7 + rn() * .7, a: rn() * 6.3, s: .8 + rn() * .5 }; S.add(sp); smoke.push(sp); }
+  var puff = Fluid3D.puffs(T);
+  var smoke = [], NS = 84, dark = new T.Color(day ? '#26262C' : '#1E1D28'), lite = new T.Color(day ? '#8B8D95' : '#6B627C'), hot = new T.Color('#A5562C'); for (x = 0; x < NS; x++) { var sp = new T.Sprite(new T.SpriteMaterial({ map: puff[x % 4], transparent: true, depthWrite: false, fog: false })); sp.userData = { k: x / NS, x: FX[x % 2] + (rn() - .5) * 1.5, z: 1.7 + rn() * .7, a: rn() * 6.3, s: .8 + rn() * .5 }; S.add(sp); smoke.push(sp); }
   if (EMS) { sootP.visible = false; ha.forEach(function (s) { s.visible = false; }); smoke.forEach(function (s) { s.visible = false; }); }
   function burn(t) {
-    uT.value = t; var f = .82 + .18 * Math.sin(t * 9) * Math.sin(t * 5.3); fl.intensity = (day ? 22 : 48) * f; ha.forEach(function (s, i) { s.material.opacity = (day ? .16 : .34) * (.85 + .15 * Math.sin(t * 7 + i * 2)); });
-    smoke.forEach(function (s) { var u = s.userData, k = (u.k + t / 11) % 1, up = 9.4 + k * 25, r = 1.6 + k * 8.5; s.position.set(u.x + k * k * 13 + Math.sin(u.a + t * .5) * k * 1.6, up, u.z + Math.cos(u.a + t * .4) * k * 1.6 - k * 2); s.scale.set(r * u.s, r * u.s, 1); s.material.rotation = u.a + t * .12; s.material.opacity = Math.min(1, k * 9) * Math.pow(1 - k, 1.15) * .82; if (k < .07) s.material.color.copy(hot).lerp(dark, k / .07); else s.material.color.copy(dark).lerp(lite, (k - .07) / .93); });
+    uT.value = t; var f = .95 + .03 * Math.sin(t * 4.1) + .02 * Math.sin(t * 6.7); fl.intensity = (day ? 22 : 48) * f; ha.forEach(function (s, i) { s.material.opacity = (day ? .16 : .34) * (.96 + .04 * Math.sin(t * 3 + i * 2)); });
+    smoke.forEach(function (s) { var u = s.userData, k = (u.k + t / 11) % 1, up = 9.4 + k * 25, r = 1.6 + k * 8.5; s.position.set(u.x + k * k * 13 + Math.sin(u.a) * k * 1.6, up, u.z + Math.cos(u.a) * k * 1.6 - k * 2); s.scale.set(r * u.s, r * u.s, 1); s.material.rotation = u.a + (Math.sin(u.a * 7) > 0 ? .5 : -.5) * k; s.material.opacity = Math.min(1, k * 9) * Math.pow(1 - k, 1.15) * .82; if (k < .07) s.material.color.copy(hot).lerp(dark, k / .07); else s.material.color.copy(dark).lerp(lite, (k - .07) / .93); });
     flames.forEach(function (o) { o.rotation.y = Math.max(-.7, Math.min(.7, Math.atan2(C.position.x - o.position.x, C.position.z - o.position.z))); o.visible = C.position.z > 1; });
     var on = calm ? .8 : t * 2.2 % 1 < .5 ? 1 : .12; bea[0].material.opacity = on; bea[1].material.opacity = calm ? .8 : 1.12 - on; bea[2].material.opacity = on * .7; bex.forEach(function (s, i) { s.material.opacity = calm ? .8 : (t * 2.2 + i * .37) % 1 < .5 ? 1 : .12; }); rl.intensity = (day ? 10 : 46) * on; if (EMS) fl.intensity = 0;
   }
@@ -256,7 +256,7 @@
   function view(ms, t) {
     var c = CAM[cur], k = !cur || calm && !dbg ? 1 : Math.min(1, ms / c.ms), e = ease(k), a = from || { p: V.apply(0, CAM[Math.max(0, cur - 1)].p), t: V.apply(0, CAM[Math.max(0, cur - 1)].t) };
     if (k < 1) { if (!a.c) a.c = new T.CatmullRomCurve3([a.p].concat((c.via || []).map(function (v) { return V.apply(0, v); }), [V.apply(0, c.p)]), false, 'centripetal'); now.p.copy(a.c.getPointAt(e)); now.t.copy(a.t).lerp(V.apply(0, c.t), e); } else { now.p.set(c.p[0], c.p[1], c.p[2]); now.t.set(c.t[0], c.t[1], c.t[2]); }
-    C.position.copy(now.p); if (!calm) { var d = now.p.distanceTo(now.t) * .012 * Math.min(1, k); C.position.x += Math.sin(t * .22) * d; C.position.y += Math.sin(t * .17 + 1) * d * .5; } C.lookAt(now.t);
+    C.position.copy(now.p); C.lookAt(now.t);
     var fit = innerWidth / innerHeight; C.fov = fit < 1.5 ? Math.min(62, 2 * Math.atan(Math.tan(.2618) * 1.6 / fit) * 57.2958) : 30; C.updateProjectionMatrix(); C.updateMatrixWorld();
   }
   /* 배치 장면의 움직임: 단계 st 에서 a 밀리초 뒤 d 밀리초 동안 0 → 1 */
@@ -288,7 +288,7 @@
   function tags() { LAB.forEach(function (a) { var o = off(a); if (!o) return; var w = innerWidth, h = innerHeight, v = a[1].clone().project(C), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, X = Math.max(a.e.offsetWidth / 2 + 12, Math.min(w - a.e.offsetWidth / 2 - 12, x + o[0] * h * 1.3)), Y = y + o[1] * h * 1.3; a.e.style.transform = 'translate(' + (X - a.e.offsetWidth / 2) + 'px,' + (Y - a.e.offsetHeight / 2) + 'px)'; a.l.setAttribute('x1', x); a.l.setAttribute('y1', y); a.l.setAttribute('x2', X); a.l.setAttribute('y2', Y); }); }
   function words() { $('ti').classList.toggle('on', !cur); $('shade').classList.toggle('on', !cur); if (!cur) lines($('ti'), TXT[0]); else lines($('cap'), TXT[cur]); $('cap').classList.toggle('on', cur > 0); }
   function tagOn(ms) { LAB.forEach(function (a) { var on = !!off(a) && (calm && !dbg || ms > (a[4] && cur === 1 ? a[4] : CAM[cur].ms - 500)); if (on === a.on) return; a.on = on; a.e.classList.toggle('on', on); a.l.classList.toggle('on', on); }); }
-  var dbg = false; function frame(ms, t) { view(ms, t); drive(ms); burn(t); if (U) U.arm.rotation.z = -.35 + Math.sin(t * 5) * .45; tags(); tagOn(ms); R.render(S, C); }
+  var dbg = false; function frame(ms, t) { view(ms, t); drive(ms); burn(t); if (U) U.arm.rotation.z = -.35 + Math.sin(t * 2.2) * .3; tags(); tagOn(ms); R.render(S, C); }
   function size() { R.setPixelRatio(Math.min(pr, devicePixelRatio || 1)); R.setSize(innerWidth, innerHeight, false); C.aspect = innerWidth / innerHeight; prevShadow = null; if (calm) frame(1e9, 3.2); }
   var pr = 1.6; addEventListener('resize', size);
   function set(k, anim) { from = anim ? { p: now.p.clone(), t: now.t.clone() } : null; cur = k; t0 = anim ? performance.now() : -1e9; words(); if (calm) frame(1e9, 3.2); }
