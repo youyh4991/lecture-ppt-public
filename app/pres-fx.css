@@ -329,3 +329,18 @@ body.pv-open .pv-layer { z-index: 71; }
 .pv-w { font-weight: 700; } .pv-st { color: #b9bcc4; margin-right: auto; } .pv-card.ok .pv-st { color: #5fe39a; font-weight: 700; }
 .pv-note { font-size: 14px; color: #b9bcc4; line-height: 1.6; }
 .pv-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ===== 낮거나 좁은 화면(휴대폰)에서 창과 메뉴가 화면 밖으로 나가지 않게 =====
+   --vh1 = 지금 보이는 높이 (눕혀 보기에서는 돌린 뒤의 높이) */
+body.present { --vh1: 100dvh; }
+body.pf-rot { --vh1: var(--rh); }
+.phelp { padding: 10px; }
+.phelp .box { max-height: calc(var(--vh1) - 20px); overflow-y: auto; overscroll-behavior: contain; }
+.phelp.show ~ .pf-dock, .phelp.show ~ .pf-notes, .phelp.show ~ .pf-nav { display: none; } /* 도움말을 덮지 않게 */
+.pf-pop { max-height: calc(var(--vh1) - 16px); overflow-y: auto; overscroll-behavior: contain; }
+body.pf-portrait .pmenu { max-width: calc(100vw - 8px); flex-wrap: wrap; justify-content: flex-end; } /* 단추가 많으면 두 줄로: [노트] · [목록] 이 왼쪽 밖으로 나가던 것 */
+@media (pointer: coarse) { /* 손가락으로 쓰는 화면: 자판 표보다 「휴대폰 · 태블릿」 설명을 먼저 */
+  .phelp .box { display: flex; flex-direction: column; }
+  .phelp .box > * { flex: none; }
+  .phelp .box > :has(#phGuide) { order: -1; margin: 0 0 14px !important; font-size: 15px !important; }
+}
