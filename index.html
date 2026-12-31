@@ -45,7 +45,7 @@
   .gate-choices { align-self: center; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
   .gate-choice { all: unset; box-sizing: border-box; cursor: pointer; grid-column: 1 / -1; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--pane); min-height: 146px; display: flex; align-items: flex-end; transition: transform .16s, border-color .16s; }
   .gate-choice:hover, .gate-choice:focus-visible { transform: translateY(-2px); border-color: var(--or); }
-  .gate-choice .shot { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 22%; transition: transform .35s; } .gate-choice.pic .shot { display: block; } .gate-choice.pic:hover .shot { transform: scale(1.04); }
+  .gate-choice .shot { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 8%; transition: transform .35s; } .gate-choice.pic .shot { display: block; } .gate-choice.pic:hover .shot { transform: scale(1.04); }
   .gate-choice.pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 14, 22, 0) 12%, rgba(11, 14, 22, .93) 74%); }
   .gate-choice .txt { position: relative; z-index: 1; padding: 15px 20px 16px; display: flex; flex-direction: column; gap: 4px; }
   .gate-choice b { font-size: 23px; font-weight: 800; } .gate-choice.admin b { color: #FFB08A; } .gate-choice span { font-size: 15.5px; line-height: 1.5; color: #DCE1EA; word-break: keep-all; }
