@@ -324,9 +324,15 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* ---------- 그리기 ---------- */
   const inWeek = (d) => { const t = timeOf(d); return t && Date.now() - t < 7 * 864e5; };
   function sorted(list) {
-    const by = { recent: (a, b) => timeOf(b) - timeOf(a), title: (a, b) => (a.title || a.name).localeCompare(b.title || b.name, 'ko'), slides: (a, b) => (+b.slides || 0) - (+a.slides || 0) };
+    const by = { recent: (a, b) => timeOf(b) - timeOf(a), title: (a, b) => (a.title || a.name).localeCompare(b.title || b.name, 'ko', { numeric: true }), slides: (a, b) => (+b.slides || 0) - (+a.slides || 0) };
     const st = stars(), f = by[pref.sort] || by.recent;
     return list.slice().sort((a, b) => (st.has(b.name) - st.has(a.name)) || f(a, b)); // 별표 한 교안이 맨 위
+  }
+  /* 레퍼런스 폴더는 이름 앞의 번호(1. 2. … 24.) 순서로 (2026-12-31). 별표 한 교안이 맨 위, 번호 없는 교안은 뒤. 「장 수」 정렬을 고르면 그대로 */
+  const refNo = (d) => { const m = /^(\d+)\. /.exec(d.name); return m ? +m[1] : 1e6; };
+  function inFolder(id, list) {
+    if (id !== 'fmwxfiysgdxc' || pref.sort === 'slides') return list;
+    const st = stars(); return list.slice().sort((a, b) => (st.has(b.name) - st.has(a.name)) || refNo(a) - refNo(b));
   }
   /* 별표: 자주 쓰는 교안을 맨 위에 (이 기기에 기억) */
   function stars() { try { return new Set(JSON.parse(localStorage.getItem('ryu:stars') || '[]')); } catch (e) { return new Set(); } }
@@ -342,7 +348,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (filter === 'week') all = all.filter(inWeek);
     if (filter === 'draft') all = all.filter(d => Draft.has(d.name));
     all = sorted(all);
-    let list = vf && !kw ? all.filter(d => Folders.of(d.name) === vf.id) : grouped ? all.filter(d => looseDeck(d.name)) : all;
+    let list = vf && !kw ? inFolder(vf.id, all.filter(d => Folders.of(d.name) === vf.id)) : grouped ? all.filter(d => looseDeck(d.name)) : all;
 
     $('cAll').textContent = visDecks().length || '';
     $('cWeek').textContent = visDecks().filter(inWeek).length || '';
@@ -766,7 +772,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   /* ---------- 폴더 화면 ---------- */
   const FINE = matchMedia('(pointer: fine)').matches; // 마우스가 있는 화면: 끌어다 놓기 (휴대폰은 길게 누르기 → 메뉴)
   const DECK_DT = 'application/x-gyoan-deck';
-  function folderDecks(id) { return sorted(decks.filter(d => Folders.of(d.name) === id && !visHidden(d.name))); }
+  function folderDecks(id) { return inFolder(id, sorted(decks.filter(d => Folders.of(d.name) === id && !visHidden(d.name)))); }
   function openFolder(id) { location.hash = 'f=' + encodeURIComponent(id); }
   /* 게스트: 잠긴 폴더를 누르면 관리자 접속코드 창 — 맞으면 그 폴더만 보기 (게스트 모드 그대로) */
   async function unlockFolder(f) { if (!f || !shutFor(f.id)) return; if (await Access.openLocked('pres', f, f.name)) { toast(`「${f.name}」 폴더를 열었습니다 — 이 기기에서 ${Access.FOPEN_H}시간 동안 보입니다`, 3000); render(); } }

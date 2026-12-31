@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리판</title>
+<link rel="stylesheet" href="../app/fonts/pretendard-local.css">
+<style>
+  /* 누르면 소리가 나는 단추판. 한 번에 하나만 나고, 다시 누르면 멈춥니다. 숫자 글쇠 1 ~ 9, 0 으로도 납니다.
+     주소 옵션: ?list=assets/ref-sound/list.json  소리 목록(같은 폴더의 <이름>.mp3 를 틂)
+                &s=siren,fire-big              보여 줄 소리(쉼표로)
+                &cols=4 한 줄에 몇 개   &dark=1 어두운 바탕 */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #101828; user-select: none; }
+  #g { display: grid; height: 100%; gap: 20px; box-sizing: border-box; }
+  button { all: unset; box-sizing: border-box; position: relative; cursor: pointer; border-radius: 16px; background: #fff; border: 2px solid #E3E0D8; padding: 18px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0; overflow: hidden; transition: border-color .15s, background .15s; }
+  button:hover { border-color: #FFB08E; } button:focus-visible { outline: 4px solid #FF5A1F; outline-offset: -4px; }
+  .top { display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: #B83A08; }
+  .n { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; margin-top: 10px; word-break: keep-all; }
+  .u { font-size: 24px; color: #3B4454; line-height: 1.4; margin-top: 4px; word-break: keep-all; }
+  canvas { width: 100%; height: 56px; margin-top: 16px; display: block; }
+  button.on { background: #FFF1EA; border-color: #FF5A1F; }
+  button.bad { opacity: .5; }
+  .dark button { background: #24365C; border-color: #3A4E78; color: #fff; } .dark .u { color: #D8E0EE; } .dark .top { color: #FFB08E; } .dark button.on { background: #33486F; border-color: #FF8A5C; }
+  @media (max-width: 900px), (max-height: 420px) { #g { gap: 10px; } button { padding: 8px 12px; } .top { font-size: 14px; } .n { font-size: 19px; margin-top: 2px; } .u { font-size: 14px; } canvas { height: 26px; margin-top: 6px; } }
+</style>
+</head>
+<body>
+<div id="g"></div>
+<script>
+const P = new URLSearchParams(location.search), list = P.get('list') || 'assets/ref-sound/list.json', ids = (P.get('s') || '').split(',').filter(Boolean), base = '../' + list.replace(/[^/]*$/, ''), g = document.getElementById('g');
+if (P.get('dark')) document.body.classList.add('dark');
+document.body.style.background = P.get('dark') ? '#1B2A4A' : '#F4F3EF';
+const cols = +P.get('cols') || (ids.length <= 4 ? 2 : Math.ceil(ids.length / 2)); g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`; g.style.gridTemplateRows = `repeat(${Math.ceil(ids.length / cols)}, minmax(0, 1fr))`;
+const A = new Audio(); let cur = null; const B = {};
+function stop() { A.pause(); if (cur) { const c = cur; cur = null; B[c].el.classList.remove('on'); B[c].el.setAttribute('aria-pressed', 'false'); draw(c, 0); } }
+function play(id) { if (cur === id) return stop(); stop(); cur = id; A.src = base + id + '.mp3'; B[id].el.classList.add('on'); B[id].el.setAttribute('aria-pressed', 'true'); A.play().catch(() => { if (cur === id) { stop(); B[id].el.classList.add('bad'); } }); requestAnimationFrame(tick); }
+function tick() { if (!cur) return; draw(cur, A.duration ? A.currentTime / A.duration : 0); requestAnimationFrame(tick); }
+function draw(id, u) { const { cv, w } = B[id], r = devicePixelRatio || 1, W = cv.clientWidth * r, H = cv.clientHeight * r; if (!W) return; if (cv.width !== Math.round(W) || cv.height !== Math.round(H)) { cv.width = W; cv.height = H; } const c = cv.getContext('2d'), k = W / w.length, dk = !!P.get('dark'); c.clearRect(0, 0, W, H); w.forEach((v, i) => { const h = Math.max(3 * r, v / .86 * H); c.fillStyle = (i + .5) / w.length <= u ? '#FF5A1F' : dk ? '#7C8FB5' : '#C9CED8'; c.fillRect(i * k + k * .2, (H - h) / 2, k * .6, h); }); }
+A.addEventListener('ended', stop); addEventListener('resize', () => Object.keys(B).forEach(i => draw(i, 0))); document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+addEventListener('keydown', e => { const i = '1234567890'.indexOf(e.key); if (i >= 0 && ids[i] && B[ids[i]]) play(ids[i]); });
+fetch('../' + list).then(r => r.ok ? r.json() : Promise.reject()).then(L => { ids.forEach((id, i) => { const v = L[id]; if (!v) return; const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); const t = (c, s) => { const d = document.createElement('div'); d.className = c; d.textContent = s; return d; }, top = document.createElement('div'); top.className = 'top'; top.append(t('', String((i + 1) % 10)), t('', v.kind + ' · ' + Math.max(1, Math.round(v.d)) + '초')); const cv = document.createElement('canvas'); b.append(top, t('n', v.name), t('u', v.use), cv); b.onclick = () => play(id); g.append(b); B[id] = { el: b, cv, w: v.w }; draw(id, 0); }); }).catch(() => { g.style.display = 'block'; g.textContent = '소리 목록을 열지 못했습니다. 내 PC 의 프로그램에서 열어 주십시오.'; g.style.font = '700 28px Pretendard, sans-serif'; });
+</script>
+</body>
+</html>
