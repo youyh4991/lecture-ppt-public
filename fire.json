@@ -1,5 +1,5 @@
 {
- "at": "2026-12-31T10:44:17+09:00",
+ "at": "2026-12-31T17:39:04+09:00",
  "incheon": {
   "at": "2026-12-31T06:23:10+09:00",
   "date": "2026-12-30",
@@ -65,6 +65,19 @@
  ],
  "calls": [
   {
+   "t": "경기광주 가구 제조공장 화재, 대응 1단계…1명 경상",
+   "d": "2026-12-31 16:06",
+   "s": "뉴시스",
+   "u": "https://www.newsis.com/view/NISX20261231_0003931607",
+   "v": 9,
+   "also": [
+    {
+     "s": "경향신문",
+     "u": "https://www.khan.co.kr/article/202612301018001/?utm_source=khan_rss&utm_medium=rss&utm_campaign=society_news"
+    }
+   ]
+  },
+  {
    "t": "간밤 서울 중랑·용산구서 불…60대 남성 2명 사망",
    "d": "2026-12-30 08:47",
    "s": "뉴시스",
@@ -72,17 +85,11 @@
    "v": 8
   },
   {
-   "t": "대전 요양병원 바로 옆 중고제품 매장 화재, 환자 180명 긴급대피···소방당국 ‘대응 1단계’ 발령",
-   "d": "2026-12-30 10:18",
-   "s": "경향신문",
-   "u": "https://www.khan.co.kr/article/202612301018001/?utm_source=khan_rss&utm_medium=rss&utm_campaign=society_news",
-   "v": 7,
-   "also": [
-    {
-     "s": "뉴시스",
-     "u": "https://www.newsis.com/view/NISX20261230_0003930113"
-    }
-   ]
+   "t": "용담의용소방대, 초동조치 큰불 막았다…신고 5분만 현장도착",
+   "d": "2026-12-31 14:02",
+   "s": "뉴시스",
+   "u": "https://www.newsis.com/view/NISX20261231_0003931288",
+   "v": 7
   },
   {
    "t": "[르포]‘두번의 큰불’ 구룡마을의 겨울나기…“불날까 새벽마다 뒤척여”",
@@ -110,6 +117,13 @@
      "u": "https://www.khan.co.kr/article/202612301105001/?utm_source=khan_rss&utm_medium=rss&utm_campaign=society_news"
     }
    ]
+  },
+  {
+   "t": "‘네팔 홍수’ 실종 한국인 9명 중 2명 시신 신원 확인",
+   "d": "2026-12-31 16:34",
+   "s": "경향신문",
+   "u": "https://www.khan.co.kr/article/202612311634001/?utm_source=khan_rss&utm_medium=rss&utm_campaign=society_news",
+   "v": 2
   }
  ]
 }
