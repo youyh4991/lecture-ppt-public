@@ -172,13 +172,40 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     const layer = document.createElement('div'); layer.className = 'layer';
     const s = renderSlide(slideOf(i), deck, { mode: 'present', step, back });
     layer.appendChild(s);
+    s.querySelectorAll('iframe').forEach(f => f.addEventListener('load', () => tapFrame(f)));
     return layer;
+  }
+  /* 효과 화면(iframe)이 내는 소리를 모아 둠: 화면에 붙이지 않은 소리(new Audio)와 소리 장치(AudioContext)는 밖에서 찾을 수 없어서 */
+  function tapFrame(f) {
+    try {
+      const w = f.contentWindow, A = w.AudioContext, pl = w.HTMLMediaElement.prototype.play, T = w._snd; if (T) return;
+      const t = w._snd = { m: new Set(), c: new Set() };
+      w.HTMLMediaElement.prototype.play = function () { t.m.add(this); return pl.apply(this, arguments); };
+      if (A) w.AudioContext = class extends A { constructor(...a) { super(...a); t.c.add(this); } };
+    } catch (e) { } // 다른 사이트는 들여다볼 수 없음
+  }
+  /* 효과 화면의 소리를 멈추거나(on) 다시 이음. 안에서 멈출 수 없는 화면(다른 사이트, 안에 YouTube 를 띄운 것)이면 false */
+  function hushFrame(f, on) {
+    try {
+      const w = f.contentWindow, d = w.document, t = w._snd || { m: [], c: [] };
+      new Set([...t.m, ...d.querySelectorAll('video,audio')]).forEach(v => { if (on) { if (!v.paused) { v._hush = true; v.pause(); } } else if (v._hush) { v._hush = false; v.play().catch(() => { }); } });
+      t.c.forEach(c => { if (on) { if (c.state === 'running') { c._hush = true; c.suspend(); } } else if (c._hush) { c._hush = false; c.resume(); } });
+      return !d.querySelector('iframe[src*="youtu"]');
+    } catch (e) { return false; }
+  }
+  /* 장을 떠나는 순간 그 장의 소리를 모두 그침. 치우기를 기다리면 전환하는 동안(0.5 ~ 2초) 앞 장의 소리가 다음 장에 겹침.
+     아직 불러오는 중인 영상은 _off 표시를 보고 나중에도 재생되지 않음(common.js 의 embedPlayer) */
+  function leaveMedia(layer) {
+    layer.querySelectorAll('video,audio').forEach(v => { v._off = true; v.autoplay = false; v.pause(); });
+    layer.querySelectorAll('iframe').forEach(f => {
+      if (!hushFrame(f, true) && /youtu|vimeo|\/app\/yt\.html|fx\/clip/i.test(f.src)) f.remove(); // 밖에서 멈출 수 없는 재생 화면은 바로 내림
+    });
   }
   function show(i, step, dir) {
     const old = curLayer, fromIdx = st.idx;
     if (old && fromIdx !== i) account();
     /* 앞 장의 효과 화면은 넘기는 순간 멈춤: 전환하는 동안 두 장이 함께 그리지 않게 하고, 치울 때 화면이 서지 않게 함 */
-    if (old) old.querySelectorAll('iframe').forEach(f => { try { f.contentWindow.requestAnimationFrame = () => 0; if (f.contentWindow.FxSmooth) f.contentWindow.FxSmooth.stop(); } catch (e) { } });
+    if (old) { leaveMedia(old); old.querySelectorAll('iframe').forEach(f => { try { f.contentWindow.requestAnimationFrame = () => 0; if (f.contentWindow.FxSmooth) f.contentWindow.FxSmooth.stop(); } catch (e) { } }); }
     const layer = makeLayer(i, step, dir < 0);
     const tr = old ? transitionOf(i) : 'none';
     if (tr === 'morph') {
@@ -292,7 +319,15 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     const first = slideEl.querySelector(':scope > .el');
     old.querySelectorAll('.slide > .el').forEach(n => {
       if (used.has(n.dataset.id) || n.classList.contains('step-hidden')) return;
-      const c = n.cloneNode(true); c.classList.remove(...ANIM_CLASSES); slideEl.insertBefore(c, first);
+      const c = n.cloneNode(true); c.classList.remove(...ANIM_CLASSES);
+      /* 사본의 영상은 처음부터 다시 재생되므로 보던 장면 그림으로 바꾸고, 효과 화면은 다시 불러오지 않게 뺌 */
+      const vs = n.querySelectorAll('video'); c.querySelectorAll('video').forEach((v, k) => {
+        v.autoplay = false; v._off = true; const g = document.createElement('canvas'), o = vs[k]; g.style.cssText = v.style.cssText + ';width:100%;height:100%;display:block;object-fit:' + getComputedStyle(o).objectFit;
+        try { g.width = o.videoWidth || 16; g.height = o.videoHeight || 9; if (o.readyState > 1) g.getContext('2d').drawImage(o, 0, 0); } catch (e) { }
+        v.replaceWith(g); v.removeAttribute('src');
+      });
+      c.querySelectorAll('iframe').forEach(f => { const p = f.closest('.el-embed'); if (p) p.style.background = 'transparent'; f.remove(); });
+      slideEl.insertBefore(c, first);
       c.animate([{ opacity: getComputedStyle(n).opacity }, { opacity: 0 }], { duration: 350, fill: 'forwards', easing: 'ease-in' }).onfinish = () => c.remove();
     });
     // 배경이 다르면 새 슬라이드를 겹쳐 서서히 드러냄
@@ -340,7 +375,9 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     if (!curNodes) return;
     for (const { n, e } of curNodes) {
       if (!e || e.type !== 'embed') continue;
-      const hid = n.classList.contains('step-hidden') || n.classList.contains('anim-out'), v = n.querySelector('video'), f = n.querySelector('iframe');
+      const gone = n.classList.contains('step-hidden') || n.classList.contains('anim-out'), v = n.querySelector('video'), f = n.querySelector('iframe');
+      /* 끝 화면이 덮고 있을 때: 영상은 멈추고, 효과 화면은 단계를 잃지 않게 소리만 멈춤 */
+      const hid = gone || (st.ended && !(f && hushFrame(f, true))); if (!st.ended && f && !f.dataset.src && !f.dataset.sd) hushFrame(f, false);
       if (v) { if (hid) v.pause(); else if (e.autoplay && v.paused && !v.ended) v.play().catch(() => { }); }
       if (f && (f.hasAttribute('srcdoc') || f.dataset.sd)) { // 단독 HTML 에 담은 효과 화면: 숨길 때 내려 두었다가 나타날 때 다시 띄움
         if (hid && !f.dataset.sd) { f.dataset.sd = '1'; f._sd = f.srcdoc; f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
@@ -388,7 +425,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
         if (!it.box) continue; any = true;
         let tg = null;
         if (open) tg = panel.querySelector('[data-vslot="' + it.key + '"]');
-        else if (curLayer) { const sl = curLayer.querySelector('.pv-slot[data-vkey="' + it.key + '"]'); if (sl && !sl.closest('.step-hidden, .anim-out')) tg = sl; }
+        else if (curLayer && !st.ended) { const sl = curLayer.querySelector('.pv-slot[data-vkey="' + it.key + '"]'); if (sl && !sl.closest('.step-hidden, .anim-out')) tg = sl; }
         if (tg) {
           const r = tg.getBoundingClientRect(), s = it.box.style;
           s.left = r.left + 'px'; s.top = r.top + 'px'; s.width = r.width + 'px'; s.height = r.height + 'px'; s.visibility = 'visible'; it.on = true;
@@ -505,7 +542,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   }
   function prev() {
     if (cold) return;
-    if (st.ended) { st.ended = false; $('pend').classList.remove('show'); endPhone(false); broadcast(); return; }
+    if (st.ended) { st.ended = false; syncMedia(); $('pend').classList.remove('show'); endPhone(false); broadcast(); return; }
     if (fxStep(-1)) return;
     if (st.step > 0) { st.step--; applyStep(true); return; }
     const j = nextVisible(st.idx, -1);
@@ -521,7 +558,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   /* 끝 화면이 낮은 화면(휴대폰 가로)에서 잘리지 않게: 높이가 모자라면 작은 배치로 바꾸고 단추 줄은 늘 아래에 둠 */
   let endPhone = () => { };
   function endFit() { $('pend').classList.toggle('low', VH() < 600); }
-  function endShow() { const run = saveRun(); st.ended = true; closePops(); $('pendSum').innerHTML = runSummary(run); $('pfRecap').innerHTML = recapHtml(); rememberLast(true); endFit(); $('pend').scrollTop = 0; $('pend').classList.add('show'); endPhone(true); broadcast(); }
+  function endShow() { const run = saveRun(); st.ended = true; syncMedia(); closePops(); $('pendSum').innerHTML = runSummary(run); $('pfRecap').innerHTML = recapHtml(); rememberLast(true); endFit(); $('pend').scrollTop = 0; $('pend').classList.add('show'); endPhone(true); broadcast(); }
   /* 끝 화면: 이번 발표 시간 · 목표와의 차이 · 오래 머문 장 */
   function runSummary(run) {
     if (!run) return st.timerStart ? '<div class="psum-t">1분이 안 되어 시간 기록은 남기지 않았습니다</div>' : '';
@@ -948,7 +985,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   $('pend').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-a]'); if (!b) { if (lastPointer !== 'mouse') { if (chromeShown()) sleep(); else wake(); } return; } // 터치: 빈 곳을 누르면 메뉴 보이기/숨기기
     const a = b.dataset.a; ev.stopPropagation();
-    if (a === 'back') { st.ended = false; $('pend').classList.remove('show'); endPhone(false); broadcast(); } if (a === 'first') goto(firstVisible(), 0); if (a === 'exit') exitShow();
+    if (a === 'back') { st.ended = false; syncMedia(); $('pend').classList.remove('show'); endPhone(false); broadcast(); } if (a === 'first') goto(firstVisible(), 0); if (a === 'exit') exitShow();
   });
   $('phelp').addEventListener('click', () => $('phelp').classList.remove('show'));
   const refitAll = () => { endFit(); if (curLayer) fitSlide(curLayer, curLayer.firstChild); redraw(); if (overview.isOpen()) overview.refit(); };
@@ -1176,7 +1213,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   function startShow() {
     if (!cold) return; cold = false;
     startTimer();
-    if (curLayer) { curLayer.remove(); curLayer = null; } // 표지를 다시 그려, 등장 효과가 암전이 걷히는 동안 보이게
+    if (curLayer) { leaveMedia(curLayer); curLayer.remove(); curLayer = null; } // 표지를 다시 그려, 등장 효과가 암전이 걷히는 동안 보이게
     show(st.idx, 0, 1);
     document.body.classList.remove('pf-coldon');
     const c = $('pfCold'); if (c) { c.classList.add('go'); setTimeout(() => c.remove(), 1000); }
