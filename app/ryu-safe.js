@@ -310,17 +310,18 @@
     if (!(ev.target.closest && ev.target.closest('#btnGuide'))) return;
     setTimeout(async function () { var m = document.querySelector('.guide-modal'); if (!m || m.querySelector('.ryu-ver')) return; var v = await verNo(), d = document.createElement('div'); d.className = 'muted ryu-ver'; d.style.cssText = 'font-size:12.5px;margin-top:10px'; d.innerHTML = '<a href="help.html" class="btn" style="margin-right:10px">전체 설명서 열기 (낱말로 찾기)</a>' + (v ? 'RyuPT ' + v + '판' : '판 번호는 인터넷 주소나 start 로 열었을 때 보입니다'); m.appendChild(d); }, 200);
   });
-  /* 인터넷이 없을 때: 목록은 못 읽어도, 최근에 연 교안(app/ryu-recent.js 가 기기에 둔 사본)은 발표 화면으로 열 수 있게 안내 */
+  /* 인터넷이 없을 때(연결은 됐는데 목록을 못 받거나 10초 동안 대답이 없을 때도): 목록은 못 읽어도, 최근에 연 교안(app/ryu-recent.js 가 기기에 둔 사본)은 발표 화면으로 열 수 있게 안내 */
   if (isHub && window.Recent) {
-    var offShown = false, offPanel = async function () {
-      if (offShown || navigator.onLine !== false) return; var list = []; try { list = await Recent.list(); } catch (e) { }
-      if (!list.length) return; offShown = true;
-      var bg = document.createElement('div'); bg.className = 'modal-bg';
-      bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:560px;max-width:95vw"><h3>인터넷에 연결되어 있지 않습니다</h3><p class="modal-desc">최근에 연 교안은 이 기기에 남아 있어 발표할 수 있습니다. 고치거나 저장하는 것은 연결된 뒤에 하세요. (비공개 저장소의 그림은 안 보일 수 있습니다)</p><div id="offL" style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><div class="actions"><button class="btn ink" id="offX">닫기</button></div></div>';
+    var offShown = false, gotList = false, offBg = null, offPanel = async function (why) {
+      if (offShown || (why !== 'list' && navigator.onLine !== false)) return; var list = []; try { list = await Recent.list(); } catch (e) { }
+      if (!list.length || offShown || (why === 'list' && gotList)) return; offShown = true;
+      var bg = offBg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:560px;max-width:95vw"><h3>' + (why === 'list' ? '인터넷이 되지 않습니다' : '인터넷에 연결되어 있지 않습니다') + '</h3><p class="modal-desc">최근에 연 교안은 이 기기에 남아 있어 발표할 수 있습니다. 고치거나 저장하는 것은 연결된 뒤에 하세요. (비공개 저장소의 그림은 안 보일 수 있습니다)</p><div id="offL" style="display:flex;flex-direction:column;gap:6px;margin:10px 0"></div><div class="actions"><button class="btn ink" id="offX">닫기</button></div></div>';
       document.body.appendChild(bg); bg.querySelector('#offX').onclick = function () { bg.remove(); };
       list.forEach(function (it) { var a = document.createElement('a'); a.className = 'btn'; a.style.cssText = 'justify-content:space-between;text-decoration:none'; a.href = 'present.html?deck=' + encodeURIComponent(it.name); a.innerHTML = '<b>' + esc(it.name) + '</b><span class="muted" style="font-size:12.5px">' + when(it.at) + '에 연 사본 · ' + it.slides + '장</span>'; bg.querySelector('#offL').appendChild(a); });
     };
-    window.addEventListener('offline', offPanel); window.addEventListener('load', function () { setTimeout(offPanel, 2500); });
+    window.addEventListener('offline', offPanel); window.addEventListener('load', function () { setTimeout(offPanel, 2500); setTimeout(function () { if (!gotList) offPanel('list'); }, 10000); });
+    window.addEventListener('ryu:nolist', function () { offPanel('list'); }); window.addEventListener('ryu:list', function () { gotList = true; if (offBg && navigator.onLine !== false) offBg.remove(); }); // 늦게라도 목록이 오면 창을 닫음
   }
 
   /* 유인물 목록: handouts/index.json 을 읽어 보여 줌 (웹 주소 방식에서는 GitHub 연결로 비공개 저장소에서) */

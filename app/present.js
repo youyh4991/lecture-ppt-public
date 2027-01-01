@@ -15,20 +15,25 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   /* 공유 링크(…&guest=1, 표지 QR): 처음 온 사람의 기기를 게스트(보기 전용) 모드로 — 이미 관리자 · 게스트를 고른 기기는 그대로 둠 */
   if (qs('guest') === '1') { try { if (!localStorage.getItem('ws:access')) localStorage.setItem('ws:access', JSON.stringify({ role: 'guest', at: Date.now() })); } catch (e) { } }
   let deck;
+  /* 3초 넘게 못 받으면 받는 중이라고 알림 (느리거나 대답 없는 와이파이에서 까만 화면만 보이지 않게). 20초가 넘으면 빠져나갈 길도 보임 */
+  const waitBox = document.createElement('div'), waitT = window.EMBEDDED_DECK ? [] : [[3000, '<div class="pend-t">교안을 받는 중입니다</div>'], [20000, '<div class="pend-t">교안을 아직 받지 못했습니다</div><div style="color:#c9cbd1;padding:0 20px;text-align:center;font-size:15px;line-height:1.65;word-break:keep-all">인터넷이 느리거나 되지 않습니다. 와이파이를 확인해 주세요.</div><div class="pend-a"><button class="btn ink" onclick="location.reload()">다시 열기</button><a class="btn" href="gyoan.html">교안 목록으로</a></div>']].map(([ms, h]) => setTimeout(() => { waitBox.className = 'pend show'; waitBox.innerHTML = h; document.body.appendChild(waitBox); }, ms));
+  const waitOff = () => { waitT.forEach(clearTimeout); waitBox.remove(); };
   if (window.EMBEDDED_DECK) deck = window.EMBEDDED_DECK;
   else {
     await API.init();
     /* 잠긴 폴더의 교안: 관리자가 아닌 기기에서는 열지 않음 */
-    if (typeof FolderLock !== 'undefined') { const lk = await FolderLock.blocked(name); if (lk) { document.body.innerHTML = FolderLock.screen(lk); return; } }
-    if (await DeckVis.hidden(name)) { document.body.innerHTML = DeckVis.screen(); return; } /* 관리자만(숨김) 교안: 게스트에게 열지 않음 */
+    if (typeof FolderLock !== 'undefined') { const lk = await FolderLock.blocked(name); if (lk) { waitOff(); document.body.innerHTML = FolderLock.screen(lk); return; } }
+    if (await DeckVis.hidden(name)) { waitOff(); document.body.innerHTML = DeckVis.screen(); return; } /* 관리자만(숨김) 교안: 게스트에게 열지 않음 */
     try {
       if (qs('draft')) deck = Draft.get(name); // 편집 화면의 [미리보기]: 아직 저장하지 않은 작업본
       if (deck && role === 'main' && !qs('print')) setTimeout(() => toast('아직 저장하지 않은 작업본을 보여 줍니다 (미리보기)', 3500), 800);
       if (!deck) deck = await API.load(name);
     } catch (e) {
+      waitOff();
       if (e && e.notFound) { const to = await API.findMoved(name); if (to) { const u = new URL(location.href); u.searchParams.set('deck', to); location.replace(u.href); return; } } /* 이름(번호)이 바뀐 교안의 옛 링크 */
       document.body.innerHTML = `<div class="pend show"><div class="pend-t">교안을 열 수 없습니다</div><div style="color:#c9cbd1;max-width:560px;padding:0 20px;text-align:center;font-size:15px;line-height:1.65;word-break:keep-all">${esc(e.message)}</div><div class="pend-a"><a class="btn ink" href="gyoan.html">교안 목록으로</a></div></div>`; return; }
   }
+  waitOff();
   /* 게스트에게는 노트(강의 대본)를 건네지 않음: 노트 띠 · 발표자 보기 · 세로 보기가 모두 이 교안을 쓴다 (2026-12-26 사용자가 정함).
      원래 교안 객체는 그대로 두고 사본에서만 뺌 — 기기에 두는 오프라인 사본(ryu-recent.js)의 노트까지 지워지지 않게 */
   const noNotes = !window.EMBEDDED_DECK && !DeckVis.isAdmin();

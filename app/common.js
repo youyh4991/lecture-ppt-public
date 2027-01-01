@@ -1952,8 +1952,8 @@ const API = {
   async init() {
     if (location.protocol === 'file:') { this.mode = 'local'; return this.mode; }
     try {
-      const r = await fetch('api/ping', { cache: 'no-store' });
-      if (r.ok && (await r.json()).ok) { this.mode = 'server'; return this.mode; }
+      const r = GH.onPages ? null : await fetch('api/ping', { cache: 'no-store' }); // 공개 사이트에는 내 PC 서버가 없음: 묻지 않음 (대답 없는 와이파이에서 여기서 멈추지 않게)
+      if (r && r.ok && (await r.json()).ok) { this.mode = 'server'; return this.mode; }
     } catch (e) { }
     this.mode = GH.load() ? 'github' : 'local';
     return this.mode;
@@ -1994,7 +1994,7 @@ const API = {
         if (text == null) throw none();
       }
     } catch (e) {
-      if (e instanceof TypeError) throw new Error(this.mode === 'server' ? '교안을 불러오지 못했습니다 — 내 PC 서버(start.cmd)가 켜져 있는지 확인해 주세요' : '교안을 불러오지 못했습니다 — 인터넷 연결을 확인해 주세요'); // 연결이 끊김
+      if (e instanceof TypeError) throw Object.assign(new Error(this.mode === 'server' ? '교안을 불러오지 못했습니다 — 내 PC 서버(start.cmd)가 켜져 있는지 확인해 주세요' : '교안을 불러오지 못했습니다 — 인터넷 연결을 확인해 주세요'), { offline: this.mode !== 'server' }); // 연결이 끊김 (offline: ryu-recent.js 가 기기에 남은 사본을 엶)
       throw e;
     }
     let d = null; try { d = JSON.parse(text); } catch (e) { }

@@ -263,7 +263,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   let foldersFirst = null; // 폴더 정보를 처음 읽는 중 (첫 그림을 폴더까지 맞춘 뒤에 그리려고)
   const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
   async function refresh() {
-    try { decks = await API.list(); listOk = true; } catch (e) { listOk = false; toast('목록을 불러오지 못했습니다' + (e && e.message ? ' — ' + e.message : '') + (decks.length ? ' (이전 목록을 보여 줍니다)' : ''), 4000); } // 실패해도 보이던 목록은 그대로
+    try { decks = await API.list(); listOk = true; } catch (e) { listOk = false; if (e instanceof TypeError) window.dispatchEvent(new Event('ryu:nolist')); toast('목록을 불러오지 못했습니다' + (e instanceof TypeError ? ' — 인터넷 연결을 확인해 주세요' : e && e.message ? ' — ' + e.message : '') + (decks.length ? ' (이전 목록을 보여 줍니다)' : ''), 4000); } // 실패해도 보이던 목록은 그대로
     decks = decks.filter(d => !(removed.has(d.name) && Date.now() - removed.get(d.name) < 120000));
     for (const [k, v] of added) { // 이름 바꾼 교안: 목록에 아직 없으면 넣어 두고, 있으면 아는 제목 · 장 수로 채움(새 파일을 늦게 돌려줘도 옛 제목이 보이지 않게)
       if (Date.now() - v.at > 120000) { added.delete(k); continue; }
@@ -275,7 +275,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const unknown = decks.filter(d => d.partial && !d._read);
     if (unknown.length) await within(Promise.all(unknown.map(d => loadDeck(d).catch(() => null))), 8000); // 오래 걸리면(느린 연결) 8초 뒤에는 아는 만큼 그림
     if (!loadedOnce && foldersFirst) await within(foldersFirst, 3000);
-    loadedOnce = true;
+    loadedOnce = true; if (listOk) window.dispatchEvent(new Event('ryu:list'));
     render();
     const still = decks.filter(d => d.partial && !d._read);
     if (still.length) Promise.all(still.map(d => loadDeck(d).catch(() => null))).then(() => { if (!document.querySelector('.deck-card.busy')) render(); });
@@ -356,7 +356,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     $('pageTitle').textContent = kw ? '검색 결과' : vf ? vf.name : (FILTER_NAMES[filter] || FILTER_NAMES.all);
     { const ft = $('foldTag'), on = filter === 'week' || filter === 'draft'; // 위 메뉴를 접어도 지금 걸린 분류를 알 수 있게 (누르면 모든 교안)
       ft.hidden = !on; if (on) { ft.innerHTML = `${esc(FILTER_NAMES[filter])} <span aria-hidden="true">✕</span>`; ft.title = ft.ariaLabel = FILTER_NAMES[filter] + ' — 누르면 모든 교안'; ft.onclick = () => { filter = 'all'; render(); }; } }
-    $('sub').textContent = loadedOnce ? (grouped ? `${all.length}개` : `${list.length}개`) : ''; // 모든 교안: 폴더 안 교안까지 합친 수
+    $('sub').textContent = loadedOnce && (listOk || all.length) ? (grouped ? `${all.length}개` : `${list.length}개`) : ''; // 모든 교안: 폴더 안 교안까지 합친 수
     $('nav').querySelectorAll('[data-filter]').forEach(x => { const on = x.dataset.filter === filter; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     renderFolderBar(vf && !kw ? vf : null, list.length);
     renderRailFolders(vf);
@@ -387,7 +387,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     const none = loadedOnce && !list.length && !hero && !(grouped && folders.length);
     empty.style.display = none ? '' : 'none';
     if (none) {
-      empty.innerHTML = kw ? `<b>제목에 "${esc(kw)}" 이(가) 들어간 교안이 없습니다</b><span>검색 칸을 비우면 전체가 보입니다.</span><button type="button" class="btn" style="margin-top:12px" data-find-all="${esc(kw)}">슬라이드와 노트 속 글에서 찾기 (Enter)</button>`
+      empty.innerHTML = !listOk && !decks.length ? '<b>교안 목록을 불러오지 못했습니다</b><span>교안은 그대로 있습니다. 인터넷이 되는지 확인하고 다시 불러오세요.</span><button type="button" class="btn ink" style="margin-top:12px" data-relist>다시 불러오기</button>'
+        : kw ? `<b>제목에 "${esc(kw)}" 이(가) 들어간 교안이 없습니다</b><span>검색 칸을 비우면 전체가 보입니다.</span><button type="button" class="btn" style="margin-top:12px" data-find-all="${esc(kw)}">슬라이드와 노트 속 글에서 찾기 (Enter)</button>`
         : shut ? `<b>${icon('lock', 18)} Lock · 잠긴 폴더입니다</b><span>${codeWord(vf)}를 넣으면 볼 수 있습니다.</span><button type="button" class="btn ink" data-unlock>${icon('unlock', 16)}${Access.hasCode(vf) ? '폴더 코드' : '접속코드'} 넣고 보기</button>`
         : vf ? `<b>이 폴더는 비어 있습니다</b><span>${GUEST ? '관리자가 교안을 넣으면 여기에 보입니다.' : '목록의 교안을 이 폴더로 끌어다 놓거나, 교안의 ⋯ 메뉴(휴대폰은 길게 누르기)에서 [폴더로 옮기기] 를 고르세요.'}</span>`
         : filter === 'draft' ? '<b>저장하지 않은 작업본이 없습니다</b><span>편집하다가 저장하지 않고 닫으면 여기에 모입니다.</span>'
@@ -395,6 +396,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
             : GUEST ? '<b>공개된 교안이 아직 없습니다</b><span>강사가 공개한 교안이 여기에 보입니다. 강사 본인이라면 왼쪽 위 표식을 눌러 접속코드를 넣으세요.</span>'
               : `<b>첫 교안을 만들어 보세요</b><span>새 교안을 만들거나 PowerPoint 파일을 이 화면에 끌어다 놓으세요.</span><button class="btn ink" id="emptyNew">${icon('plus')}새 교안</button>`;
       const en = $('emptyNew'); if (en) en.onclick = () => $('btnNew').click();
+      const rl = empty.querySelector('[data-relist]'); if (rl) rl.onclick = async () => { rl.disabled = true; rl.textContent = '불러오는 중…'; await refresh(); };
       const ul = empty.querySelector('[data-unlock]'); if (ul) ul.onclick = () => unlockFolder(vf);
     }
     /* 불러오기 전: 빈 카드 자리 */
