@@ -1321,13 +1321,16 @@ function embedPlayer(e, p, autoplay) {
 }
 /* 실제 화면 찾기: 휴대폰 화면 녹화처럼 영상 둘레에 검은 여백이 붙은 동영상은 실제 화면이 작게 보이고,
    전체화면으로 키워도 여백까지 함께 커져 화면이 꽉 차지 않음.
-   재생하는 동안 몇 장면을 작게 그려 보아 여백을 재고(장면마다 잰 값의 가운데 값),
+   재생하는 동안 몇 장면을 작게 그려 보아 여백을 재고(장면마다 잰 값 가운데 가장 작은 값: 진짜 여백은 모든 장면에서 늘 새까맘.
+   가운데 값으로 정하면 밤 현장 영상의 어두운 가장자리를 여백으로 잘못 봄),
    그 안쪽만 보이게 잘라 냄(object-view-box) — 상자 안에서도, 영상의 전체화면 단추로 키웠을 때도 화면에 꽉 맞음.
    이 속성을 모르는 브라우저(사파리 · 파이어폭스)는 지금처럼 여백째 보여 줌. 내용은 자르지 않고 검은 여백만 뺌 */
 const VIDFIT = {
   ok: typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('object-view-box', 'inset(1px)'),
   W: 120,        // 재 볼 때 줄이는 너비 (픽셀)
-  MIN: 0.03,     // 이보다 얇은 여백은 그대로 둠
+  MIN: 0.04,     // 이보다 얇은 여백은 그대로 둠
+  LIT: 14,       // 이보다 밝으면 그림이 있는 점 (0 ~ 255)
+  PART: 0.02,    // 한 줄에 그런 점이 이만큼이라도 있으면 여백이 아님
   watch(v) {
     if (!this.ok) return;
     const boxes = []; let cv = null, last = -1, timer = 0;
@@ -1338,7 +1341,7 @@ const VIDFIT = {
       const b = this.measure(v, cv || (cv = document.createElement('canvas')));
       if (b === false) { clearInterval(timer); v.removeEventListener('seeked', sample); return; } // 그려 볼 수 없는 영상 (다른 사이트)
       if (!b) return;                                                                             // 거의 검은 장면 (장면 전환)
-      boxes.push(b); if (boxes.length > 15) boxes.shift();
+      boxes.push(b); if (boxes.length > 40) { const k = boxes.reduce((p, q) => ({ t: Math.min(p.t, q.t), r: Math.min(p.r, q.r), b: Math.min(p.b, q.b), l: Math.min(p.l, q.l) })); boxes.length = 0; boxes.push(k, k, k); } // 오래 틀어도 가장 작은 값은 남김
       this.apply(v, boxes);
     };
     v.addEventListener('loadeddata', sample); v.addEventListener('seeked', sample);
@@ -1352,19 +1355,19 @@ const VIDFIT = {
     let d;
     try { cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, w, h); d = x.getImageData(0, 0, w, h).data; }
     catch (e) { return false; }
-    const lit = (x, y) => { const i = (y * w + x) * 4; return Math.max(d[i], d[i + 1], d[i + 2]) > 36; };
+    const lit = (x, y) => { const i = (y * w + x) * 4; return Math.max(d[i], d[i + 1], d[i + 2]) > this.LIT; };
     const rows = []; for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (lit(x, y)) n++; rows.push(n); }
-    let t = 0, b = h - 1; while (t < h && rows[t] < w * 0.1) t++; while (b > t && rows[b] < w * 0.1) b--;
+    let t = 0, b = h - 1; while (t < h && rows[t] < w * this.PART) t++; while (b > t && rows[b] < w * this.PART) b--;
     if (b - t < h * 0.12) return null;
     const cols = []; for (let x = 0; x < w; x++) { let n = 0; for (let y = t; y <= b; y++) if (lit(x, y)) n++; cols.push(n); }
-    const hh = b - t + 1; let l = 0, r = w - 1; while (l < w && cols[l] < hh * 0.1) l++; while (r > l && cols[r] < hh * 0.1) r--;
+    const hh = b - t + 1; let l = 0, r = w - 1; while (l < w && cols[l] < hh * this.PART) l++; while (r > l && cols[r] < hh * this.PART) r--;
     if (r - l < w * 0.12) return null;
     return { t: t / h, b: (h - 1 - b) / h, l: l / w, r: (w - 1 - r) / w };
   },
   apply(v, boxes) {
-    const mid = (k) => { const a = boxes.map(x => x[k]).sort((p, q) => p - q); return a[a.length >> 1]; };
+    const low = (k) => Math.min(...boxes.map(x => x[k]));
     if (boxes.length < 3) return; // 한두 장면만으로는 정하지 않음 (시작 화면 · 자막만 있는 장면)
-    const m = { t: mid('t'), r: mid('r'), b: mid('b'), l: mid('l') };
+    const m = { t: low('t'), r: low('r'), b: low('b'), l: low('l') };
     for (const k in m) if (m[k] < this.MIN) m[k] = 0;
     const cut = m.t + m.r + m.b + m.l ? `inset(${(m.t * 100).toFixed(1)}% ${(m.r * 100).toFixed(1)}% ${(m.b * 100).toFixed(1)}% ${(m.l * 100).toFixed(1)}%)` : '';
     const prev = v.dataset.fit ? v.dataset.fit.split(',').map(Number) : [0, 0, 0, 0];
@@ -1376,7 +1379,7 @@ const VIDFIT = {
 /* 동영상 파일의 표지 그림 (그 영상에 맞춰 만든 것일 때만 — 주소를 바꾸면 쓰지 않음) */
 function embedPoster(e) { return e.poster && e.posterOf === e.url ? e.poster : ''; }
 /* 효과 화면(fx/…)의 이름 · 제목 · 바탕 사진: 편집 화면 · 작은 그림 · 인쇄 · PowerPoint 에서 주소 대신 보여 줌 */
-const FX_NAMES = { timer: '타이머', picker: '번호 뽑기', 'cpr-metronome': '가슴압박 박자 연습', class: '수업 도구', compare: '사진 비교 밀기', focus: '사진 집중', bento: '사진 모음판', timeline: '사고 경과 띠', cinema: '영화 같은 움직임', lens: '비춰 보기', route: '동선 그리기', predict: '멈추고 예측하기', smoke: '조건 바꿔 보기', model3d: '3D 보기', receiver: '수신기 3D 실습', device3d: '장비 속 보기 (3D)', alarmflow: '건물 속 자동화재탐지설비 (3D)', waterflow: '건물 속 소화전 · 스프링클러 (3D)', note: '손글씨 표시', pano: '360도 사진', quad: '네 화면 동시 진행', diorama: '미니어처 움직임', city3d: '3D 현장', view: '시점 바꾸기', people: '숫자를 사람으로', scale: '실제 크기 비교', spin: '장비 돌려 보기', realtime: '체감 시계', evac: '대피 모의', clip: '영상 멈춤 지점', 'ecg-monitor': '심전도', 'particle-tree': '빛 알갱이', 'particle-image': '빛 알갱이 그림', 'photo-fx': '살아 있는 사진', scene3d: '3D 배경', 'eval-flow': '평가 흐름', 'eval-flow2': '평가 흐름' };
+const FX_NAMES = { timer: '타이머', picker: '번호 뽑기', 'cpr-metronome': '가슴압박 박자 연습', class: '수업 도구', compare: '사진 비교 밀기', focus: '사진 집중', bento: '사진 모음판', timeline: '사고 경과 띠', cinema: '영화 같은 움직임', lens: '비춰 보기', route: '동선 그리기', predict: '멈추고 예측하기', smoke: '조건 바꿔 보기', model3d: '3D 보기', receiver: '수신기 3D 실습', device3d: '장비 속 보기 (3D)', alarmflow: '건물 속 자동화재탐지설비 (3D)', waterflow: '건물 속 소화전 · 스프링클러 (3D)', note: '손글씨 표시', pano: '360도 사진', quad: '네 화면 동시 진행', diorama: '미니어처 움직임', city3d: '3D 현장', live3d: '3D 현장 (실사풍)', sop3d: 'SOP 절차 3D', view: '시점 바꾸기', people: '숫자를 사람으로', scale: '실제 크기 비교', spin: '장비 돌려 보기', realtime: '체감 시계', evac: '대피 모의', clip: '영상 멈춤 지점', 'ecg-monitor': '심전도', 'particle-tree': '빛 알갱이', 'particle-image': '빛 알갱이 그림', 'photo-fx': '살아 있는 사진', scene3d: '3D 배경', 'eval-flow': '평가 흐름', 'eval-flow2': '평가 흐름' };
 /* 노트 첫머리에 적은 이 장의 시간을 분으로. 「⏱ 1분 30초」 「[45초]」 「2.5분」. 없으면 null */
 function noteMin(t) {
   const m = /(\d+(?:\.\d+)?)[ \t]*분(?:[ \t]*(\d+)[ \t]*초)?|(\d+(?:\.\d+)?)[ \t]*초/.exec(String(t || '').slice(0, 30));

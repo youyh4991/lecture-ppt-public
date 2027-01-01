@@ -119,7 +119,7 @@ const Rec = (() => {
   }
 
   /* ---------- ② 효과 화면마다 짧은 영상 ---------- */
-  const LOOP = /^fx\/(photo-fx|cinema|ecg-monitor|scene3d|smoke|particle-image|particle-tree|spin|photo3d|ref3d|gate3d|lens|cpr-metronome)\.html/, HEAVY = /^fx\/(alarmflow|device3d|waterflow|receiver|ref3d|city3d|site3d|model3d|scene3d|photo3d|spin|pano|particle-)/, CLEAR = /[?&]clear=1\b|^fx\/cinema/;
+  const LOOP = /^fx\/(photo-fx|cinema|ecg-monitor|scene3d|smoke|particle-image|particle-tree|spin|photo3d|ref3d|gate3d|lens|cpr-metronome)\.html/, HEAVY = /^fx\/(alarmflow|device3d|waterflow|receiver|ref3d|city3d|live3d|sop3d|site3d|model3d|scene3d|photo3d|spin|pano|particle-)/, CLEAR = /[?&]clear=1\b|^fx\/cinema/;
   const isFx = (e) => e.type === 'embed' && !e.hide && /^fx\/[\w-]+\.html/.test(e.url || '');
   const isVid = (e) => e.type === 'embed' && !e.hide && parseEmbed(e.url).kind === 'video';
   const below = (s, e) => s.elements.slice(0, s.elements.indexOf(e)).filter((x) => !x.hide && (x.type !== 'embed' || isVid(x)) && x.x < e.x + e.w && x.x + x.w > e.x && x.y < e.y + e.h && x.y + x.h > e.y);
