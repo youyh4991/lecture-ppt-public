@@ -49,13 +49,19 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     },
     cacheLoad() { try { const c = JSON.parse(localStorage.getItem(this.CACHE) || 'null'); if (c) this.st = this.clean(c); } catch (e) { } },
     cacheSave() { try { localStorage.setItem(this.CACHE, JSON.stringify(this.st)); } catch (e) { } },
+    /* 내용이 깨진 파일(두 곳에서 고쳐 겹침 표시가 들어간 것 등)은 「폴더 없음」이 아니라 읽지 못한 것: 빈 것으로 읽으면 다음 저장 때 폴더와 공개 범위가 모두 지워진다 */
+    parse(text) {
+      let j = null; try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { }
+      if (!j || typeof j !== 'object' || !Array.isArray(j.folders)) { const e = new Error('폴더 정보 파일(gyoan-folders.json)의 내용이 깨져 있어 읽을 수 없습니다. 교안은 그대로 있습니다. 폴더와 공개 범위가 지워지지 않도록, 고칠 때까지 폴더 정리는 저장하지 않습니다. Claude 에게 「폴더 정보 파일을 고쳐 줘」라고 부탁해 주세요.'); e.broken = true; throw e; }
+      return this.clean(j);
+    },
     /* 저장된 폴더 정보 (없으면 빈 것) */
     async read() {
       if (API.mode === 'server') {
         const r = await fetch('api/folders', { cache: 'no-store' });
         if (r.status === 404) return this.clean(null);
         if (!r.ok) throw new Error('내 PC 서버에서 폴더 정보를 읽지 못했습니다 (' + r.status + ')');
-        return this.clean(await r.json());
+        return this.parse(await r.text());
       }
       if (API.mode === 'github') {
         let text = null;
@@ -66,8 +72,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         }
         if (text == null) text = await GH.raw(this.FILE);
         if (text == null) return this.clean(null);
-        let j = null; try { j = JSON.parse(text); } catch (e) { }
-        return this.clean(j);
+        return this.parse(text);
       }
       try { return this.clean(JSON.parse(localStorage.getItem(this.LOCAL) || 'null')); } catch (e) { return this.clean(null); }
     },
@@ -86,13 +91,14 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       localStorage.setItem(this.LOCAL, body);
     },
     /* 저장된 것을 다시 읽어 화면에 (아직 저장하지 않은 변경은 그 위에 다시 얹음) */
+    saved: '', told: false, // saved: 마지막으로 읽거나 저장한 모습 (저장에 실패하면 이 모습으로 되돌림)
     ready: false, // 저장된 폴더 정보를 한 번이라도 읽어 봤는지
     async load() {
       try {
-        const s = await this.read();
+        const s = await this.read(); this.saved = JSON.stringify(s);
         this.pend.forEach(x => this.apply(s, x.op)); this.st = s; this.cacheSave();
         return true;
-      } catch (e) { return false; }
+      } catch (e) { if (e.broken && !GUEST && !this.told) { this.told = true; fail('폴더 정보를 읽지 못했습니다', e); } return false; }
       finally { this.ready = true; }
     },
     /* pend: 아직 저장소에 들어가지 않은 변경 (저장하는 중인 것 포함). 이 기기에도 적어 두어,
@@ -115,10 +121,10 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
           const fresh = await this.read();
           const next = this.clean(fresh); items.forEach(x => this.apply(next, x.op));
           await ghTry(() => this.write(next, items.map(x => x.what).filter((w, i, a) => a.indexOf(w) === i).join(', ')));
-          base = next;
+          base = next; this.saved = JSON.stringify(next);
         } catch (e) {
           fail('폴더 정리를 저장하지 못했습니다', e);
-          try { base = await this.read(); } catch (e2) { } // 저장된 상태로 되돌림
+          try { base = await this.read(); this.saved = JSON.stringify(base); } catch (e2) { if (this.saved) base = JSON.parse(this.saved); } // 저장된 상태로 되돌림 (못 읽으면 마지막으로 읽은 모습으로)
         }
         this.pend = this.pend.slice(items.length); this.pendSave(); // 저장했거나 포기한 변경은 빼고, 그 사이 새로 한 변경은 남김
         if (base) { this.pend.forEach(x => this.apply(base, x.op)); this.st = base; this.cacheSave(); render(); }
@@ -192,7 +198,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       const inp = m.querySelector('input');
       m.querySelector('[data-x]').onclick = () => close(null);
       m.querySelector('[data-ok]').onclick = () => close(inp.value.trim() || null);
-      inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) close(inp.value.trim() || null); };
+      inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); close(inp.value.trim() || null); } }; // preventDefault: 창이 닫히며 초점이 돌아간 단추를 같은 Enter 가 다시 누르지 않게
     });
   }
   function askConfirm(title, desc, okLabel) {
@@ -1015,7 +1021,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       }
       m.querySelector('[data-x]').onclick = () => close(null);
       m.querySelector('[data-ok]').onclick = done;
-      inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) done(); };
+      inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); done(); } };
     });
   }
   /* 새로 만들거나 가져온 교안을 폴더에 넣고 저장까지 기다림 (곧 편집 화면으로 넘어가므로) */
