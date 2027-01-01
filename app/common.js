@@ -1265,6 +1265,27 @@ function dataBlobUrl(s) {
   let u = s; try { const i = s.indexOf(','), type = s.slice(5, i).split(';')[0], b = atob(s.slice(i + 1)), a = new Uint8Array(b.length); for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j); u = URL.createObjectURL(new Blob([a], { type })); } catch (e) { }
   DATA_BLOBS.set(s, u); return u;
 }
+/* 공개 사이트(회사 PC · 휴대폰의 앱)에서 비공개 교안의 영상을 틀 때: 저장소에서 한 번에 다 받아야 해서 수십 초가 걸리기도 함.
+   그동안 까만 화면 대신 아래에 깔린 멈춘 그림과 받은 양을 보이고, 못 받으면 알려서 다시 받게 함. 시험: node tools/dev/work_media_test.js */
+function workNote(node, text, retry) {
+  if (!node) return null;
+  let d = node.querySelector(':scope > .work-note'); if (!d) { d = document.createElement('div'); d.className = 'work-note'; node.appendChild(d); }
+  d.textContent = text; if (retry) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 받기'; b.onclick = ev => { ev.stopPropagation(); retry(); }; d.appendChild(b); }
+  return d;
+}
+function workVideo(v, src, frag, autoplay, po) {
+  const node = v.parentElement, mb = n => Math.round(n / 1048576);
+  v.style.visibility = 'hidden'; if (node && po) node.style.background = 'none';
+  let d = workNote(node, '영상을 받고 있습니다');
+  const t = setInterval(() => { if (!v.isConnected) { clearInterval(t); return; } const g = GH._got[src]; if (g && d && mb(g.n)) d.textContent = '영상을 받고 있습니다 · ' + mb(g.n) + (g.all ? ' / ' + mb(g.all) : '') + 'MB'; }, 400);
+  GH.blobUrl(src).then(u => {
+    clearInterval(t); v.addEventListener('loadeddata', () => { v.style.visibility = ''; if (d) d.remove(); }, { once: true }); v.src = u + frag;
+    if (autoplay && !v._off && !v.closest('.step-hidden')) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); }
+  }).catch(() => { clearInterval(t); d = workNote(node, navigator.onLine === false ? '인터넷이 끊겨 영상을 받지 못했습니다' : '영상을 받지 못했습니다', () => workVideo(v, src, frag, autoplay, po)); });
+}
+/* 같은 앱에서: 공개 사이트에 올리지 않은 효과 화면(3D 현장 등)은 열 수 없으므로, 아래에 깔린 멈춘 그림을 가리지 않음 */
+const WORK_FX = { need: { site3d: 'assets/ref-map/site3d/scenes.js', soundboard: 'assets/ref-sound/list.json' }, seen: {},
+  there(url) { const m = /^fx\/([\w-]+)\.html/.exec(url); if (!m) return Promise.resolve(true); const f = this.need[m[1]] || m[0]; return this.seen[f] || (this.seen[f] = fetch(f, { method: 'HEAD' }).then(r => r.status !== 404, () => true)); } };
 /* 실제 재생 화면 (발표 · 편집 중 ▶ 를 눌렀을 때) */
 function embedPlayer(e, p, autoplay) {
   const r = embedRange(e, p);
@@ -1279,7 +1300,7 @@ function embedPlayer(e, p, autoplay) {
     // 소리가 있는 영상인데 브라우저가 자동 재생을 막으면(화면을 아직 한 번도 누르지 않은 때) 소리 없이 먼저 틀고, 누르거나 넘기는 순간 소리를 켬
     if (autoplay && !e.muted) v.addEventListener('loadeddata', () => { v.play().catch(er => { if (!er || er.name !== 'NotAllowedError') return; v.muted = true; v.play().catch(() => { }); const on = () => { removeEventListener('pointerdown', on, true); removeEventListener('keydown', on, true); if (v.isConnected && !v._off) v.muted = false; }; addEventListener('pointerdown', on, true); addEventListener('keydown', on, true); }); }, { once: true });
     // 방금 올린 영상: 사이트에 반영(1~2분)되기 전에는 저장소에서 바로 읽음
-    if (!big && API.mode === 'github' && GH.cfg && !/^(data:|blob:|https?:)/i.test(p.src) && !API.blobs[p.src]) v.addEventListener('error', () => { if (v.dataset.fb) return; v.dataset.fb = '1'; if (GH.work) { /* 휴대폰 등 공개 사이트에서 비공개 교안을 볼 때: 사진처럼 저장소에서 토큰으로 받아 옴 */ GH.blobUrl(p.src).then(u => { v.src = u + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } }).catch(() => { }); return; } v.src = GH.rawUrl(p.src) + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } });
+    if (!big && API.mode === 'github' && GH.cfg && !/^(data:|blob:|https?:)/i.test(p.src) && !API.blobs[p.src]) v.addEventListener('error', () => { if (v.dataset.fb) return; v.dataset.fb = '1'; if (GH.work) { /* 휴대폰 등 공개 사이트에서 비공개 교안을 볼 때: 사진처럼 저장소에서 토큰으로 받아 옴 */ workVideo(v, p.src, frag, autoplay, e.po); return; } v.src = GH.rawUrl(p.src) + frag; if (autoplay) { const pl = v.play(); if (pl && pl.catch) pl.catch(() => { }); } });
     if (r.end) v.addEventListener('timeupdate', () => { if (v.currentTime >= r.end) { if (e.loop) v.currentTime = r.start; else v.pause(); } });
     if (!e.fxBg) VIDFIT.watch(v);
     else { /* 배경으로 까는 영상: 조작 단추 없이, 어두운 가장자리도 자르지 않고, 실제로 재생될 때 나타남 (못 틀면 아래에 깐 사진이 그대로 보임) */
@@ -1317,6 +1338,10 @@ function embedPlayer(e, p, autoplay) {
     Promise.all(jobs).then(() => { const u = p.src.slice(0, cut + 1) + q.toString(); if (f.dataset.src) f.dataset.src = u; else f.src = u; });
   }
   else f.src = p.src;
+  if (p.kind === 'web' && e.po && API.mode === 'github' && GH.work && /^fx\//.test(p.src)) {
+    f.style.visibility = 'hidden';
+    WORK_FX.there(p.src).then(ok => { if (ok) { f.style.visibility = ''; return; } f.src = 'about:blank'; delete f.dataset.src; const n = f.parentElement; if (!n) return; n.style.background = 'none'; f.remove(); const d = workNote(n, '움직이는 화면은 내 PC 의 RyuPT 에서 열립니다'); setTimeout(() => d && d.remove(), 6000); });
+  }
   f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
   return f;
 }
@@ -1511,14 +1536,21 @@ const GH = window.__GH = { // window.__GH: 교안에 삽입한 효과 화면(fx/
   /* 지금 비공개 작업 저장소를 보고 있는가 (그림은 사이트에 없으므로 저장소에서 토큰으로 받아 와야 함) */
   get work() { const a = this.detect(); return !!(a && this.token && this.cfg && this.cfg.repo !== a.repo); },
   _blobs: {},
+  _got: {}, // 받는 중인 큰 파일: { 받은 바이트, 전체 }
   blobUrl(path) {
     if (this._blobs[path]) return this._blobs[path];
     const MIME = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm' };
     const ext = (String(path).split('.').pop() || '').toLowerCase();
     const p = fetch(`${this.base()}/contents/${encPath(path)}?ref=${encodeURIComponent(this.cfg.branch)}`, { headers: this.headers('application/vnd.github.raw+json') })
-      .then(r => { if (!r.ok) throw new Error('GitHub ' + r.status); return r.blob(); })
+      .then(async r => {
+        if (!r.ok) throw new Error('GitHub ' + r.status);
+        if (!/^(mp4|webm)$/.test(ext) || !r.body || !r.body.getReader) return r.blob();
+        const g = this._got[path] = { n: 0, all: +r.headers.get('content-length') || 0 }, rd = r.body.getReader(), parts = []; // 영상은 얼마나 받았는지 세며 받음
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); g.n += value.length; }
+        return new Blob(parts);
+      })
       .then(b => URL.createObjectURL(MIME[ext] ? new Blob([b], { type: MIME[ext] }) : b));
-    p.catch(() => { delete this._blobs[path]; });
+    p.catch(() => { delete this._blobs[path]; }).then(() => { delete this._got[path]; });
     return (this._blobs[path] = p);
   },
   get token() { return (this.cfg && this.cfg.token) || ''; },

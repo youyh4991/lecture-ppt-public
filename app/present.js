@@ -355,8 +355,19 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
     dockPaint(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
   })(performance.now());
   /* 다음 두 슬라이드의 이미지를 미리 받아 두어 넘길 때 끊김이 없게 */
-  const preloaded = new Set();
+  const preloaded = new Set(); let nextVid = 0;
+  /* 회사 PC · 휴대폰의 앱에서 비공개 교안을 발표할 때: 이 장에 머무는 동안 다음 두 장의 영상을 차례로 미리 받음 (장을 훑어 넘길 때와 데이터 절약 모드에서는 받지 않음) */
+  function preloadVideos(i) {
+    clearTimeout(nextVid); if (API.mode !== 'github' || !GH.work || (navigator.connection && navigator.connection.saveData)) return;
+    nextVid = setTimeout(async () => {
+      for (let j = i; j <= Math.min(N - 1, i + 2); j++) for (const e of slideOf(j).elements || []) {
+        if (e.type !== 'embed' || e.hide || !/^assets\/[^?#]+\.(mp4|webm)$/i.test(e.url || '')) continue;
+        try { await GH.blobUrl(e.url); } catch (x) { } if (st.idx !== i) return;
+      }
+    }, 2500);
+  }
   function preloadAround(i) {
+    preloadVideos(i);
     for (let j = i + 1; j <= Math.min(N - 1, i + 2); j++) {
       const s = slideOf(j); const srcs = [];
       if (s.bg && s.bg.image) srcs.push(s.bg.image);
