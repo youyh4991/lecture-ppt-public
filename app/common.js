@@ -1265,6 +1265,22 @@ function dataBlobUrl(s) {
   let u = s; try { const i = s.indexOf(','), type = s.slice(5, i).split(';')[0], b = atob(s.slice(i + 1)), a = new Uint8Array(b.length); for (let j = 0; j < b.length; j++) a[j] = b.charCodeAt(j); u = URL.createObjectURL(new Blob([a], { type })); } catch (e) { }
   DATA_BLOBS.set(s, u); return u;
 }
+/* 그림 · 영상 파일의 내용: 이 사이트에 없으면(회사 PC · 휴대폰의 앱에서 연 비공개 교안) 저장소에서 받음. 내보내기가 씀. 시험: node tools/dev/work_export_test.js */
+async function fileBlob(src) {
+  const r = await fetch(API.resolveSrc(src)).catch(() => null); if (r && r.ok) return r.blob();
+  if (API.mode === 'github' && GH.work && !/^(data:|blob:|https?:)/i.test(src)) return (await fetch(await GH.blobUrl(src))).blob();
+  throw new Error(r ? r.status : '연결 안 됨');
+}
+/* 인쇄 단추: 그림이 다 올 때까지 기다렸다가 인쇄 (앱에서 비공개 교안을 열면 그림이 몇 초 늦게 옴. 바로 인쇄하면 그림이 빠졌음) */
+async function printReady(btn) {
+  if (btn.disabled) return; const t = btn.textContent, t0 = Date.now(); btn.disabled = true;
+  const left = () => Math.max([...document.images].filter(i => !i.complete).length, API.mode === 'github' ? GH._wait : 0);
+  for (let calm = 0; calm < 3 && Date.now() - t0 < 90000;) { const n = left(); if (n) { calm = 0; btn.textContent = '그림을 기다리는 중 · ' + n; } else calm++; await new Promise(o => setTimeout(o, 120)); }
+  btn.textContent = t; btn.disabled = false;
+  const miss = [...document.images].filter(i => !i.complete || !i.naturalWidth).length;
+  if (miss && !confirm('그림 ' + miss + '개를 받지 못했습니다. 그대로 인쇄할까요?')) return;
+  window.print();
+}
 /* 공개 사이트(회사 PC · 휴대폰의 앱)에서 비공개 교안의 영상을 틀 때: 저장소에서 한 번에 다 받아야 해서 수십 초가 걸리기도 함.
    그동안 까만 화면 대신 아래에 깔린 멈춘 그림과 받은 양을 보이고, 못 받으면 알려서 다시 받게 함. 시험: node tools/dev/work_media_test.js */
 function workNote(node, text, retry) {
@@ -1536,6 +1552,7 @@ const GH = window.__GH = { // window.__GH: 교안에 삽입한 효과 화면(fx/
   /* 지금 비공개 작업 저장소를 보고 있는가 (그림은 사이트에 없으므로 저장소에서 토큰으로 받아 와야 함) */
   get work() { const a = this.detect(); return !!(a && this.token && this.cfg && this.cfg.repo !== a.repo); },
   _blobs: {},
+  _wait: 0, // 저장소에서 받고 있는 파일 수 (인쇄 단추가 기다림)
   _got: {}, // 받는 중인 큰 파일: { 받은 바이트, 전체 }
   blobUrl(path) {
     if (this._blobs[path]) return this._blobs[path];
@@ -1550,7 +1567,7 @@ const GH = window.__GH = { // window.__GH: 교안에 삽입한 효과 화면(fx/
         return new Blob(parts);
       })
       .then(b => URL.createObjectURL(MIME[ext] ? new Blob([b], { type: MIME[ext] }) : b));
-    p.catch(() => { delete this._blobs[path]; }).then(() => { delete this._got[path]; });
+    this._wait++; p.catch(() => { delete this._blobs[path]; }).then(() => { this._wait--; delete this._got[path]; });
     return (this._blobs[path] = p);
   },
   get token() { return (this.cfg && this.cfg.token) || ''; },

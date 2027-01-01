@@ -3304,11 +3304,14 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   if (qs('share')) { const u = new URL(location.href); u.searchParams.delete('share'); history.replaceState(null, '', u); setTimeout(() => $('btnExport').click(), 300); } // 교안 목록의 [직원과 공유할 파일 받기] 로 들어옴
   /* share: 직원과 공유용(app/share.js 가 숨긴 장 · 대본을 뺀 사본을 건넴) — 없으면 발표용 단독 HTML */
   async function exportHtml(share) {
+    try { return await makeHtml(share); } catch (e) { toast('', 1); alert('HTML 파일을 만들지 못했습니다: ' + (/string length|allocation|memory/i.test(e.message) ? '교안에 든 그림과 영상이 너무 큽니다.' : e.message)); }
+  }
+  async function makeHtml(share) {
     if (S.editing) endEdit();
     toast('HTML 만드는 중…', 5000);
     const deck = share ? share.deck : clone(S.deck);
-    let lost = 0, vids = 0, vlocal = 0, vin = 0;
-    const toData = async (src) => { if (!src || src.startsWith('data:')) return src; try { const rs = await fetch(API.resolveSrc(src)); if (!rs.ok) throw new Error(rs.status); const b = await rs.blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { lost++; return src; } };
+    let lost = 0, vids = 0, vlocal = 0, vin = 0, vchars = 0;
+    const toData = async (src) => { if (!src || src.startsWith('data:')) return src; try { const b = await fileBlob(src); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch (e) { lost++; return src; } };
     /* 효과 화면(fx/…): 화면 파일과 그 화면이 쓰는 사진을 HTML 안에 담아(srcdoc) 어디서 열어도 움직이게 함.
        담지 못하면 발표 화면 전용(po)은 빼서 아래 멈춘 그림이 보이게 하고, 나머지는 공개 사이트 주소로 잇거나 안내로 바꿈 */
     const onSite = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -3334,6 +3337,7 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
     const fxDoc = async (url) => {
       const cut = url.indexOf('?'), path = cut < 0 ? url : url.slice(0, cut), qs = cut < 0 ? '' : url.slice(cut);
       if (!/^fx\/[\w-]+\.html$/.test(path)) return null;
+      if (GH.work && !(await WORK_FX.there(path))) return null; // 앱에서: 공개 사이트에 올리지 않은 화면은 담을 수 없어 멈춘 그림으로
       if (!(path in fxCache)) fxCache[path] = await fetch(path).then(r => r.ok ? r.text() : null).catch(() => null);
       let html = fxCache[path]; if (!html) return null;
       const assets = {};
@@ -3376,13 +3380,16 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
             const clean = old.split('#')[0], frag = old.slice(clean.length);
             let size = 0; try { const h = await fetch(API.resolveSrc(clean), { method: 'HEAD' }); if (h.ok) size = +(h.headers.get('content-length') || 0); } catch (err) { }
             const lost0 = lost, d = size > 60 * 1048576 ? clean : await toData(clean); lost = lost0; // 크기를 모르면 받아 보고 아래에서 잼 (못 받은 영상은 그림 수에 넣지 않음)
-            if (d.startsWith('data:') && d.length > 81 * 1048576) { vlocal++; continue; }
+            const over = d.startsWith('data:') && (d.length > 81 * 1048576 || vchars + d.length > 4e8); // 영상을 모두 더해 300MB 까지: 넘으면 브라우저가 파일 하나로 만들지 못함
+            if (over || (onSite && GH.work && !d.startsWith('data:'))) { vlocal++; if (e.po) e._out = true; continue; } // 아래에 멈춘 그림이 깔린 영상은 그 그림으로 보임
+            vchars += d.length;
             if (d.startsWith('data:')) { e.url = d.replace(/^data:[^;,]*/, 'data:' + ({ webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4' }[(clean.split('.').pop() || '').toLowerCase()] || 'video/mp4')) + frag; vin++; }
             else if (onSite) e.url = new URL(old, location.href).href; else vlocal++;
           }
           if (e.poster && e.posterOf === old) { e.poster = await toData(e.poster); e.posterOf = e.url; }
         }
       } }
+    for (const s of deck.slides) s.elements = s.elements.filter(e => !e._out);
     let slideCss, uiCss, commonJs, presentJs, timeJs;
     try { [slideCss, uiCss, commonJs, presentJs, timeJs] = await Promise.all(['app/slide.css', 'app/ui.css', 'app/common.js', 'app/present.js', 'app/prestime.js'].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' (' + r.status + ')'); return r.text(); }))); }
     catch (err) { alert('HTML 파일을 만들지 못했습니다: 프로그램 파일을 읽을 수 없습니다 (' + err.message + ')\n서버(또는 사이트)로 연 화면에서 다시 해 주세요.'); return; }
@@ -3393,11 +3400,11 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
     const filesJson = JSON.stringify(FILES).replace(/<\/script/gi, '<\\/script');
     const html = share && !share.solo ? await Share.html(deck, share.view, { filesJson, fontCss, css: `${slideCss}\n${uiCss}\n${fxCss}`, commonJs, presentJs, timeJs }) : `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(deck.title)}</title><style>${fontCss}</style><style>${slideCss}\n${uiCss}\n${fxCss}</style></head><body class="present"><script>window.EMBEDDED_DECK=${json};window.EMBEDDED_FILES=${filesJson};<\/script><script>${commonJs}<\/script><script>${timeJs}<\/script><script>${presentJs}<\/script></body></html>`;
     download(S.name + (share && !share.solo ? ' (공유).html' : '.html'), html, 'text/html');
-    const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (HTML 파일 옆에 assets 폴더를 함께 두어야 재생)` : '';
+    const vnote = vlocal ? ` · 동영상 파일 ${vlocal}개는 너무 커서 담지 못했습니다 (그 자리는 멈춘 그림이나 안내로 보입니다)` : '';
     const xnote = (fxOut ? ` · 효과 화면 ${fxOut}개는 멈춘 그림으로 보입니다` : '') + (fxNote ? ` · 프로그램 안의 화면 ${fxNote}개는 안내로 바뀝니다` : '') + (tube ? ` · YouTube 영상 ${tube}개는 인터넷이 있어야 재생됩니다` : '');
     const memo = deck.slides.some(s => (s.notes || '').trim()) ? ' · 강의 대본(노트)도 들어 있으니 나눠 줄 때 살펴 주세요' : '';
     const good = [fxIn ? `효과 화면 ${fxIn}개` : '', vin ? `동영상 ${vin}개` : ''].filter(Boolean).join(', ');
-    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (그 그림은 인터넷이 있어야 보입니다)` : 'HTML 파일을 내려받았습니다') + (good ? ' · 함께 담은 것: ' + good : '') + vnote + xnote + memo, lost || vnote || xnote || good || memo ? 9000 : 2600);
+    toast((lost ? `HTML 파일을 내려받았습니다 — 이미지 ${lost}개는 넣지 못했습니다 (${GH.work ? '그림을 받지 못했으니 다시 내보내 주세요' : '그 그림은 인터넷이 있어야 보입니다'})` : 'HTML 파일을 내려받았습니다') + (good ? ' · 함께 담은 것: ' + good : '') + vnote + xnote + memo, lost || vnote || xnote || good || memo ? 9000 : 2600);
   }
 
   /* ---------- 드래그 앤 드롭 / 붙여넣기 ---------- */

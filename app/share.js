@@ -101,7 +101,7 @@ const Share = (() => {
     const all = []; for (const s of deck.slides) for (const b of outline(s).blocks) if (b.t === 'image' && !all.includes(b.src)) all.push(b.src);
     for (const src of all) {
       try {
-        const r = await fetch(API.resolveSrc(src)); if (!r.ok) throw new Error(r.status); const bl = await r.blob();
+        const bl = await fileBlob(src);
         const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/avif': 'avif' }[bl.type.split(';')[0]] || (fileOf(src).split('.').pop() || 'png');
         const base = String(files.length + 1).padStart(3, '0') + (/^data:/.test(src) ? '' : '-' + fileOf(src).replace(/\.\w+$/, '').replace(/[^\w가-힣-]+/g, '-').slice(0, 40)); const nm = `images/${base}.${ext}`;
         used.add(nm); map[src] = encodeURI(nm); files.push({ name: nm, data: new Uint8Array(await bl.arrayBuffer()), store: true });

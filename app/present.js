@@ -1420,7 +1420,7 @@ if (!window.EMBEDDED_DECK && !document.querySelector('link[href$="pres-fx.css"]'
   /* ======================= 인쇄(PDF) 모드 ======================= */
   function renderPrint() {
     document.body.className = 'print-mode';
-    document.body.innerHTML = `<div class="print-bar"><b>${esc(deck.title)}</b><span class="muted">슬라이드 ${N}장 · 인쇄 대화상자에서 "PDF로 저장"을 선택하세요 (여백 없음, 가로 방향)</span><span style="flex:1"></span><button class="btn ink" onclick="window.print()">인쇄 · PDF 저장</button><a class="btn" href="gyoan.html">교안 목록</a></div>`;
+    document.body.innerHTML = `<div class="print-bar"><b>${esc(deck.title)}</b><span class="muted">슬라이드 ${N}장 · 인쇄 대화상자에서 "PDF로 저장"을 선택하세요 (여백 없음, 가로 방향)</span><span style="flex:1"></span><button class="btn ink" onclick="printReady(this)">인쇄 · PDF 저장</button><a class="btn" href="gyoan.html">교안 목록</a></div>`;
     for (const s of deck.slides) {
       if (s.hidden) continue;
       const page = document.createElement('div'); page.className = 'print-page';
