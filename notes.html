@@ -113,6 +113,11 @@
       var fresh = await API.load(name);
       var ids = function (d) { return d.slides.map(function (s) { return s.id || ''; }).join('|'); };
       if ((fresh.modified || '') !== base && ids(fresh) !== ids(deck)) { alert('그 사이 다른 곳에서 이 교안의 장이 늘거나 줄거나 순서가 바뀌었습니다.\n노트를 잘못된 장에 넣지 않도록 저장하지 않았습니다. 고친 노트를 복사해 두고 이 화면을 다시 열어 주세요.'); btn.textContent = '저장'; btn.disabled = false; return; }
+      /* 같은 자리를 다른 곳에서도 고쳤으면 묻는다 (말없이 덮지 않게). 방금 내가 저장했는데 대답만 못 받은 글은 빼고 */
+      var plainOf = function (h) { var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, '\n'); return d.textContent; }, both = [];
+      areas.forEach(function (a) { var now = fresh.slides[a.i].notes || ''; if (a.ta.value !== a.orig && now !== a.orig && now !== a.ta.value) both.push((a.i + 1) + '장 노트'); });
+      edits.forEach(function (a) { var el = a.ta.value !== a.orig && (fresh.slides[a.i].elements || []).filter(function (e) { return e.id === a.id; })[0]; if (el) { var now = plainOf(el.html); if (now !== a.orig && now !== a.ta.value) both.push((a.i + 1) + '장 글자'); } });
+      if (both.length && !confirm('그 사이 다른 곳에서도 고친 자리가 있습니다: ' + both.slice(0, 8).join(', ') + (both.length > 8 ? ' 등 ' + both.length + '곳' : '') + '\n\n확인: 여기서 고친 글로 바꾸기\n취소: 저장하지 않음 (고친 글은 이 화면에 그대로 남습니다)')) { btn.textContent = '저장'; btn.disabled = false; return; }
       /* 저장하는 몇 초 사이에 더 적은 글은 아직 저장되지 않은 것이므로, 보낸 글을 따로 적어 둔다 */
       areas.concat(edits).forEach(function (a) { a.sent = a.ta.value; });
       areas.forEach(function (a) { if (a.sent !== a.orig) fresh.slides[a.i].notes = a.sent; });

@@ -120,8 +120,11 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   }
   /* 저장 직전: 내가 불러온 뒤에 다른 곳에서 저장했는지 확인 */
   async function okToOverwrite() {
-    const cur = await API.peek(S.name);
-    if (cur == null || cur === S.base) return true; // 확인하지 못했으면(연결 끊김) 저장을 해 보고, 안 되면 거기서 알림
+    let cur; const t0 = Date.now();
+    try { cur = await API.peek(S.name, true); } catch (e) { // 연결이 안 되어 확인하지 못함: 한 번 더 보고, 그래도 안 되면 저장하지 않음 (옛 사본으로 연 화면이 새 내용을 말없이 덮지 않게)
+      try { if (Date.now() - t0 > 10000) throw e; cur = await API.peek(S.name, true); } catch (e2) { throw new Error('인터넷이 되지 않아, 다른 곳에서 고친 것이 있는지 확인하지 못했습니다'); }
+    }
+    if (cur == null || cur === S.base || (cur && API._tried === S.name + '|' + cur)) return true;
     if (!cur) return S.deletedElsewhere || confirm('저장소에 이 교안이 없습니다 — 다른 곳에서 지웠거나 이름을 바꾼 것 같습니다.\n저장하면 같은 이름으로 다시 만들어집니다.\n\n저장할까요?');
     return confirm(`이 교안이 다른 곳(다른 기기 · 다른 탭)에서 ${when(cur)}에 저장되었습니다.\n` + (S.base ? `지금 화면은 그 전(${when(S.base)}) 저장본에서 시작한 것입니다.\n` : '') + `\n지금 저장하면 그쪽에서 고친 내용을 덮어씁니다.\n\n확인: 내 것으로 덮어쓰기\n취소: 저장하지 않음 — 내 작업은 이 기기에 임시로 남고, 화면을 새로 고치면 어느 쪽으로 열지 고를 수 있습니다`);
   }

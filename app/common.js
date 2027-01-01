@@ -1577,9 +1577,19 @@ const GH = window.__GH = { // window.__GH: 교안에 삽입한 효과 화면(fx/
     if (this.token) h['Authorization'] = 'Bearer ' + this.token;
     return h;
   },
+  /* 대답 없는 와이파이에서 「저장 중…」으로 끝없이 멈추지 않게 시간을 정해 둠: 보낼 것이 크면 그만큼 더 기다림(1초에 20KB 로 셈), 내용을 받는 데는 3분까지.
+     넘으면 연결이 끊긴 것과 같은 오류(TypeError)로 알림 */
+  async net(url, o, got) {
+    const ac = new AbortController(), cut = (ms) => setTimeout(() => ac.abort(), ms); let t = cut(40000 + (o.body ? o.body.length / 20 : 0));
+    try { const r = await fetch(url, Object.assign({ signal: ac.signal, cache: 'no-store' }, o)); clearTimeout(t); t = cut(180000); return await got(r); }
+    catch (e) { if (ac.signal.aborted) throw new TypeError('Failed to fetch (시간이 지나도 대답이 없음)'); throw e; }
+    finally { clearTimeout(t); }
+  },
   async api(method, path, body) {
     const h = this.headers(); if (body) h['Content-Type'] = 'application/json';
-    const r = await fetch(this.base() + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    return this.net(this.base() + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }, (r) => this._read(r, method));
+  },
+  async _read(r, method) {
     this.noteExpiry(r);
     if (r.status === 404 && method === 'GET') return null;
     if (!r.ok) {
@@ -1607,7 +1617,9 @@ const GH = window.__GH = { // window.__GH: 교안에 삽입한 효과 화면(fx/
   },
   /* 파일 내용(텍스트) 읽기 – 캐시 없이 최신 커밋 기준 */
   async raw(path) {
-    const r = await fetch(`${this.base()}/contents/${encPath(path)}?ref=${encodeURIComponent(this.cfg.branch)}`, { headers: this.headers('application/vnd.github.raw+json'), cache: 'no-store' });
+    return this.net(`${this.base()}/contents/${encPath(path)}?ref=${encodeURIComponent(this.cfg.branch)}`, { headers: this.headers('application/vnd.github.raw+json') }, (r) => this._text(r));
+  },
+  async _text(r) {
     if (r.status === 404) return null;
     if (!r.ok) {
       const e = new Error(r.status === 401 ? 'GitHub 토큰이 올바르지 않거나 만료되었습니다 — 목록 화면의 [GitHub 연결] 에서 새 토큰을 넣어 주세요'
@@ -2003,7 +2015,7 @@ const API = {
   },
   /* 지금 저장되어 있는 교안의 저장 시각. 교안이 없거나 저장 시각이 없으면 '' · 확인하지 못했으면(연결 끊김 등) null
      — 저장 전에 다른 곳에서 고쳤는지 확인하는 데 씀 */
-  async peek(name) { try { const d = await this.load(name); return (d && d.modified) || ''; } catch (e) { return e.notFound ? '' : null; } },
+  async peek(name, strict) { try { const d = await this.load(name); return (d && d.modified) || ''; } catch (e) { if (strict && (e.offline || e.status >= 500)) throw e; return e.notFound ? '' : null; } }, // strict: 연결이 안 되어 확인하지 못했으면 알려 줌
   /* 교안 저장. 저장 시각(modified)은 교안 파일이 실제로 저장된 뒤에만 화면의 교안(deck)에 적음
      — 저장에 실패했는데 "저장한 시각"만 바뀌어, 나중에 어느 쪽이 새것인지 헷갈리는 일이 없게.
      opts.keepTime: 저장 시각을 바꾸지 않음 (이름 바꾸기처럼 내용이 그대로일 때) */
@@ -2022,6 +2034,7 @@ const API = {
       await this._liftImages(deck);
       this._retryFailed();
       await Promise.all(Array.from(this.queuing)).catch(() => { }); // 방금 옮긴 이미지가 큐에 다 들어갈 때까지 (교안이 이미지보다 먼저 올라가지 않게)
+      this._tried = name + '|' + stamp; // 저장은 됐는데 대답만 못 받았을 때, 다시 저장하면서 「다른 곳에서 저장됨」이라고 묻지 않게
       // 큐에 모인 이미지와 교안을 한 커밋으로
       await GH.enqueue({ path: 'decks/' + name + '.json', content: body() }, { now: true, message: '교안 저장: ' + (deck.title || name) });
       deck.modified = stamp; // 여기까지 오면 교안 파일은 저장소에 들어감
