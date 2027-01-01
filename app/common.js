@@ -2053,13 +2053,22 @@ const Draft = {
   key(name) { return 'gyoan:draft:' + name; },
   infoKey(name) { return 'gyoan:draftinfo:' + name; },
   oldKey(name) { return 'gyoan:draftold:' + name; },
+  notesKey(name) { return 'gyoan:draftnotes:' + name; }, // [노트만 고치기] 에서 저장하지 않은 글 (notes.html)
   _read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   _write(k, v) { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } },
   _del(k) { try { localStorage.removeItem(k); } catch (e) { } },
+  /* 자리를 옮김: 두 벌을 둘 공간이 없을 때가 있어, 옛 자리를 먼저 비우고 씀. 그래도 안 되면 옛 자리에 되돌려 놓음(사라지지 않게) */
+  _move(from, to, v) {
+    let old = null; try { old = localStorage.getItem(from); } catch (e) { } if (old == null) return false;
+    this._del(from); if (this._write(to, v == null ? old : v)) return true;
+    this._write(from, old); return false;
+  },
+  /* 30일이 지난 보관본을 모두 치움 (다른 교안의 것도. 전에는 그 교안을 다시 열 때만 치워 자리를 계속 차지했음) */
+  purge() { try { Object.keys(localStorage).filter(k => k.startsWith(this.oldKey(''))).forEach(k => this.old(k.slice(this.oldKey('').length))); } catch (e) { } },
   /* 넣지 못하면(공간 부족) false — 그때도 먼저 있던 작업본은 지우지 않음 */
   put(name, deck, info) {
     const text = JSON.stringify(deck);
-    if (!this._write(this.key(name), text)) { this._del(this.oldKey(name)); if (!this._write(this.key(name), text)) return false; } // 보관본을 비워 자리를 내고 한 번 더
+    if (!this._write(this.key(name), text)) { this.purge(); if (!this._write(this.key(name), text)) this._del(this.oldKey(name)); if (!this._write(this.key(name), text)) return false; } // 보관본을 비워 자리를 내고 한 번 더
     this._write(this.infoKey(name), Object.assign({ at: new Date().toISOString() }, info || {}));
     return true;
   },
@@ -2070,7 +2079,7 @@ const Draft = {
   /* 지금 작업본을 보관본으로 옮김 (버리지 않고 남겨 두기) */
   keep(name) {
     const deck = this.get(name); if (!deck) { this.clear(name); return false; }
-    const ok = this._write(this.oldKey(name), { deck, info: this.info(name), kept: new Date().toISOString() });
+    const ok = this._move(this.key(name), this.oldKey(name), { deck, info: this.info(name), kept: new Date().toISOString() });
     if (ok) this.clear(name); // 옮기지 못했으면(공간 부족) 작업본을 그대로 둠
     return ok;
   },
@@ -2081,10 +2090,10 @@ const Draft = {
   },
   clearOld(name) { this._del(this.oldKey(name)); },
   /* 교안을 지웠을 때: 그 이름의 작업본·보관본을 모두 치움 (같은 이름으로 새로 만든 교안에 옛 작업본이 뜨지 않게) */
-  forget(name) { this.clear(name); this.clearOld(name); },
+  forget(name) { this.clear(name); this.clearOld(name); this._del(this.notesKey(name)); },
   /* 교안 이름을 바꿨을 때: 작업본도 새 이름으로 */
   move(from, to, title) {
-    if (from !== to) for (const k of ['key', 'infoKey', 'oldKey']) { let v = null; try { v = localStorage.getItem(this[k](from)); } catch (e) { } if (v != null) { this._write(this[k](to), v); this._del(this[k](from)); } }
+    if (from !== to) for (const k of ['key', 'infoKey', 'oldKey', 'notesKey']) this._move(this[k](from), this[k](to));
     /* 작업본 안의 제목도 새 이름으로: 예전에는 옛 제목이 작업본에 남아, 편집기에서 [이 작업본 이어서 하기] 후 저장하면
        목록 카드가 다시 옛 이름으로 돌아갔음 */
     if (title) {

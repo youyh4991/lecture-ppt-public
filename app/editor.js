@@ -79,10 +79,12 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
        그 사이 다른 곳에서 저장한 것이므로 덮어쓸지 물어봄 */
   const when = fmtWhen;
   const WHERE = { github: 'GitHub 저장소', server: '내 PC · decks 폴더', local: '이 브라우저 안' };
-  let draftWarned = false;
+  let draftWarned = false, shelfed = null; // shelfed: 임시 보관 공간이 차서 보관함에 남기는 중(또는 남긴 결과)
+  function dropDraft() { Draft.clear(S.name); if (shelfed) { shelfed = null; if (window.Shelf) Shelf.draft(S.name); } } // 저장이 끝났으니 임시로 남긴 것을 치움
   function draftPut(deck) {
     const ok = Draft.put(S.name, deck || S.deck, { base: S.base });
-    if (!ok && !draftWarned) { draftWarned = true; toast('이 기기의 임시 보관 공간이 가득 찼습니다 — 창을 닫기 전에 꼭 [저장] 을 눌러 주세요 (닫으면 저장하지 않은 내용이 사라집니다)', 7000); }
+    if (!ok) shelfed = window.Shelf ? Shelf.draft(S.name, deck || S.deck) : Promise.resolve(false);
+    if (!ok && !draftWarned) { draftWarned = true; shelfed.then(on => toast('이 기기의 임시 보관 공간이 가득 찼습니다 — 창을 닫기 전에 꼭 [저장] 을 눌러 주세요 ' + (on ? '(저장하지 않은 내용은 교안 목록의 [보관함] 에 남겨 둡니다)' : '(닫으면 저장하지 않은 내용이 사라집니다)'), 7000)); }
     return ok;
   }
   /* 제목 옆의 저장 상태 글 */
@@ -94,7 +96,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     el.title = S.dirty ? '저장하지 않은 변경이 있습니다 — [저장] 또는 Ctrl+S' + (t ? ` (마지막 저장: ${t})` : '') : t ? `마지막 저장: ${t} · ${WHERE[API.mode] || ''}` : '';
   }
   function markClean() {
-    S.dirty = false; S.rev++; $('top').classList.remove('is-dirty'); clearTimeout(saveTimer); Draft.clear(S.name); showSaveState(); sizeLater();
+    S.dirty = false; S.rev++; $('top').classList.remove('is-dirty'); clearTimeout(saveTimer); dropDraft(); showSaveState(); sizeLater();
   }
   function markDirty() {
     const was = S.dirty;
@@ -147,7 +149,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     S.base = S.deck.modified || S.base;
     S.deletedElsewhere = false;
     if (hubBus) hubBus.postMessage({ type: 'saved', name: S.name, tab: TAB });
-    if (S.rev === r0) { S.dirty = false; $('top').classList.remove('is-dirty'); clearTimeout(saveTimer); Draft.clear(S.name); S.savedSnap = snapOf(S.deck); }
+    if (S.rev === r0) { S.dirty = false; $('top').classList.remove('is-dirty'); clearTimeout(saveTimer); dropDraft(); S.savedSnap = snapOf(S.deck); }
     else { S.savedSnap = null; draftPut(); } // 저장하는 동안 더 고친 것: 임시 작업본의 출발점을 방금 저장본으로
     showSaveState();
   }
@@ -190,9 +192,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
         if (confirm('저장하지 못했습니다 — 이 브라우저의 저장 공간이 꽉 찼습니다.\n' + (kept ? '고친 내용은 임시로 남아 있지만, 공간이 꽉 차서 오래 두면 안전하지 않습니다.' : '임시 보관도 되지 않았습니다. 창을 닫으면 고친 내용이 사라집니다.') +
           '\n\n[확인] 을 누르면 지금 교안을 파일(.json)로 받습니다. 받은 파일은 나중에 교안 목록의 [파일 가져오기] 로 다시 넣을 수 있습니다.')) download(S.name + '.json', JSON.stringify(S.deck, null, 1), 'application/json');
       } else {
-        draftPut();
+        const kept = draftPut() ? '고친 내용은 이 기기에 임시로 남아 있습니다.' : await shelfed ? '고친 내용은 교안 목록의 [보관함] 에 「저장하지 못한 작업본」으로 남겨 두었습니다.' : '이 기기의 보관 공간이 꽉 차서 임시로 남기지 못했습니다. 창을 닫으면 고친 내용이 사라집니다. [내보내기] 에서 JSON 파일로 받아 두세요.';
         const msg = e instanceof TypeError ? (API.mode === 'server' ? '내 PC 서버에 연결하지 못했습니다 (start.cmd 가 켜져 있는지 확인)' : '인터넷에 연결하지 못했습니다') : e.message;
-        alert('저장하지 못했습니다: ' + msg + '\n\n고친 내용은 이 기기에 임시로 남아 있습니다.\n연결을 확인한 뒤 다시 [저장] 을 눌러 주세요.');
+        alert('저장하지 못했습니다: ' + msg + '\n\n' + kept + '\n연결을 확인한 뒤 다시 [저장] 을 눌러 주세요.');
       }
     } finally { sb.disabled = false; sb.innerHTML = sbHtml; }
     if (savedOk) flashSaved();
@@ -255,7 +257,11 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       }
       leaveTo(href);
     };
-    bd.onclick = () => { draftNow(); Draft.keep(S.name); leaveTo(href); };
+    bd.onclick = async () => {
+      shelfed = null; draftNow();
+      if (!shelfed) Draft.keep(S.name); else if (!(await shelfed) && !confirm('이 기기의 보관 공간이 꽉 차서 고친 내용을 남기지 못했습니다.\n지금 나가면 사라집니다.\n\n그래도 나갈까요?')) return;
+      leaveTo(href);
+    };
     bs.focus();
   }
   document.querySelector('.ed-home').addEventListener('click', (ev) => {
@@ -4918,4 +4924,9 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
     loadDraftDeck(JSON.parse(JSON.stringify(o.deck)), '임시 작업본을 불러왔습니다 — 아직 저장되지 않았습니다. 확인한 뒤 [저장] 을 눌러 주세요 · 되돌리기 Ctrl+Z');
   }
   await offerDraft();
+  /* 임시 보관 공간이 차서 보관함에 남긴 작업본이 있으면 알려 줌 (그 뒤에 저장한 적이 있으면 묻지 않음) */
+  if (window.Shelf) Shelf.all().then(l => {
+    const it = l.find(x => x.kind === 'draft' && x.name === S.name); if (!it || S.dirty && Date.parse(Draft.info(S.name).at) > it.at || S.base && Date.parse(S.base) > it.at) return;
+    toast(`저장하지 못한 작업본(${when(new Date(it.at).toISOString())})이 보관함에 있습니다`, 15000, { label: '불러오기', run: () => { shelfed = Promise.resolve(true); loadDraftDeck(JSON.parse(it.json), '저장하지 못한 작업본을 불러왔습니다 — 확인한 뒤 [저장] 을 눌러 주세요 · 되돌리기 Ctrl+Z'); } });
+  }).catch(() => { });
 })();

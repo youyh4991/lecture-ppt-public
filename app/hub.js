@@ -1041,21 +1041,24 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       await loadScript('app/hwp/zip.js');
       const withFiles = confirm('그림도 함께 넣을까요?\n\n확인: 교안 + 교안이 쓰는 그림 (파일이 크고 오래 걸립니다. 20MB 가 넘는 영상은 빠집니다)\n취소: 교안만 (빠름)');
       const list = await API.list(), entries = []; let miss = 0; const assets = new Set();
-      for (const d of list) { try { const txt = JSON.stringify(await API.load(d.name), null, 1); entries.push({ name: 'decks/' + d.name + '.json', data: txt }); if (withFiles) for (const m of txt.matchAll(/"(assets\/[^"?#\\]+)"/g)) assets.add(m[1]); } catch (e) { miss++; } }
-      let got = 0, skip = 0, n = 0;
-      for (const a of assets) {
-        toast(`그림을 모으는 중… ${++n} / ${assets.size}`, 600000);
-        try {
-          let r = await fetch(API.resolveSrc(a)); if (!r.ok && API.mode === 'github' && GH.work) r = await fetch(await GH.blobUrl(a));
-          if (!r.ok) { skip++; continue; } const b = await r.blob(); if (b.size > 20 * 1048576) { skip++; continue; }
-          entries.push({ name: a, data: new Uint8Array(await b.arrayBuffer()), store: true }); got++;
-        } catch (e) { skip++; }
-      }
+      for (const d of list) { try { const deck = await API.load(d.name); entries.push({ name: 'decks/' + d.name + '.json', data: JSON.stringify(deck, null, 1) }); if (withFiles) await DeckAssets.each(deck, a => { assets.add(a); }); } catch (e) { miss++; } }
+      let got = 0, skip = 0, n = 0; const wait = [...assets], pick = async () => {   // 여섯 개씩 나눠 받음. 받은 것은 Blob 으로 두어 큰 백업에서도 메모리를 아낌
+        while (wait.length) {
+          const a = wait.shift(); if (++n % 10 === 1) toast(`그림을 모으는 중… ${n} / ${assets.size}`, 600000);
+          try {
+            let r = await fetch(API.resolveSrc(a)); if (!r.ok && API.mode === 'github' && GH.work) r = await fetch(await GH.blobUrl(a));
+            if (!r.ok) { skip++; continue; } const b = await r.blob(); if (b.size > 20 * 1048576) { skip++; continue; }
+            entries.push({ name: a, data: b, store: true }); got++;
+          } catch (e) { skip++; }
+        }
+      };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(pick));
+      if (withFiles) toast('한 파일로 묶는 중…', 600000);
       const blob = await Zip.write(entries), now = new Date(), p2 = n => String(n).padStart(2, '0');
       const u = URL.createObjectURL(new Blob([blob], { type: 'application/zip' })), x = document.createElement('a');
       x.href = u; x.download = `RyuPT-교안-백업-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}.zip`; document.body.appendChild(x); x.click(); x.remove();
       setTimeout(() => URL.revokeObjectURL(u), 8000);
-      toast(withFiles ? `교안 ${entries.length - got}개와 그림 ${got}개를 한 파일로 받았습니다${skip ? ` (큰 영상 등 ${skip}개는 빠짐)` : ''}` : `교안 ${entries.length}개를 한 파일로 받았습니다${miss ? ` (${miss}개는 읽지 못함)` : ''} — 그림 · 영상은 들어 있지 않습니다`, 6000);
+      toast(withFiles ? `교안 ${entries.length - got}개와 그림 ${got}개를 한 파일로 받았습니다${skip ? ` (큰 영상 등 ${skip}개는 빠짐)` : ''}${miss ? ` (교안 ${miss}개는 읽지 못함)` : ''}` : `교안 ${entries.length}개를 한 파일로 받았습니다${miss ? ` (${miss}개는 읽지 못함)` : ''} — 그림 · 영상은 들어 있지 않습니다`, 6000);
     } catch (e) { tell('전체 백업을 하지 못했습니다', e.message); }
   };
   /* ---------- 글자 크기 ---------- */

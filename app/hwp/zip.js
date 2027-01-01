@@ -41,17 +41,37 @@ const Zip = (() => {
     return out;
   }
 
+  /* 큰 묶음(전체 백업)용: 파일을 통째로 올리지 않고 목록만 읽음 → Map(name → 그 파일만 꺼내는 함수) */
+  async function open(blob) {
+    const part = async (a, b) => new DataView(await blob.slice(a, b).arrayBuffer());
+    const from = Math.max(0, blob.size - 65557), tail = await part(from, blob.size); let e = -1;
+    for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('ZIP 파일이 아닙니다');
+    const count = tail.getUint16(e + 10, true), at = tail.getUint32(e + 16, true), dv = await part(at, at + tail.getUint32(e + 12, true)), out = new Map();
+    for (let n = 0, p = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP 목록이 손상되었습니다');
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), ofs = dv.getUint32(p + 42, true);
+      const name = utf8.decode(new Uint8Array(dv.buffer, p + 46, nlen)); p += 46 + nlen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+      if (name.endsWith('/')) continue;
+      out.set(name, async () => {
+        const h = await part(ofs, ofs + 30), start = ofs + 30 + h.getUint16(26, true) + h.getUint16(28, true), raw = new Uint8Array(await blob.slice(start, start + size).arrayBuffer());
+        if (method === 0) return raw; if (method === 8) return inflate(raw); throw new Error('지원하지 않는 압축 방식입니다 (' + method + '): ' + name);
+      });
+    }
+    return out;
+  }
+
   function dosTime(d) {
     return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
   }
 
-  /* entries = [{ name, data: Uint8Array|string, store?: bool }] → Blob */
+  /* entries = [{ name, data: Uint8Array|string|Blob, store?: bool }] → Blob. Blob 으로 주면 하나씩만 펼쳐 메모리를 아낌 */
   const packed = new WeakMap(); // 바뀌지 않은 파일(같은 바이트 배열)은 압축·CRC 를 다시 하지 않음
   async function write(entries) {
     const enc = new TextEncoder(), now = dosTime(new Date());
     const locals = [], centrals = []; let offset = 0;
     for (const e of entries) {
-      const data = typeof e.data === 'string' ? enc.encode(e.data) : e.data;
+      const big = e.data instanceof Blob, data = typeof e.data === 'string' ? enc.encode(e.data) : big ? new Uint8Array(await e.data.arrayBuffer()) : e.data;
       const nameB = enc.encode(e.name), utf = /[^\x00-\x7f]/.test(e.name);
       let crc, method, body;
       const hit = typeof e.data !== 'string' && packed.get(data);
@@ -59,7 +79,7 @@ const Zip = (() => {
       else {
         crc = crc32(data); method = e.store ? 0 : 8; body = data;
         if (method === 8) { body = await deflate(data); if (body.length >= data.length) { method = 0; body = data; } }
-        if (typeof e.data !== 'string') packed.set(data, { crc, method, body, store: !!e.store });
+        if (typeof e.data !== 'string' && !big) packed.set(data, { crc, method, body, store: !!e.store });
       }
       const lh = new Uint8Array(30 + nameB.length), lv = new DataView(lh.buffer);
       lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, utf ? 0x800 : 0, true); lv.setUint16(8, method, true);
@@ -71,7 +91,7 @@ const Zip = (() => {
       cv.setUint16(12, now.time, true); cv.setUint16(14, now.date, true); cv.setUint32(16, crc, true);
       cv.setUint32(20, body.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, nameB.length, true);
       cv.setUint32(42, offset, true); ch.set(nameB, 46);
-      locals.push(lh, body); centrals.push(ch);
+      locals.push(lh, big && method === 0 ? e.data : body); centrals.push(ch);
       offset += lh.length + body.length;
     }
     const cdSize = centrals.reduce((s, c) => s + c.length, 0);
@@ -81,5 +101,5 @@ const Zip = (() => {
     return new Blob([...locals, ...centrals, end], { type: 'application/hwp+zip' });
   }
 
-  return { read, write, crc32 };
+  return { read, open, write, crc32 };
 })();

@@ -76,13 +76,25 @@
       try {
         var json = typeof deck === 'string' ? deck : JSON.stringify(deck);
         await this.tx('readwrite', function (s) { return s.add({ name: name, kind: kind, at: Date.now(), slides: (deck && deck.slides && deck.slides.length) || 0, json: json }); });
-        await this.prune();
-      } catch (e) { /* 보관은 덤 — 실패해도 저장 · 삭제는 그대로 진행 */ }
+        await this.prune(); return true;
+      } catch (e) { return false; /* 보관은 덤 — 실패해도 저장 · 삭제는 그대로 진행 */ }
+    },
+    /* 저장도 임시 보관도 못 한 작업본: 교안마다 최신 하나만. deck 이 없으면 지움 (저장이 끝났을 때) */
+    draft: function (name, deck) {
+      var self = this, json = deck && JSON.stringify(deck), n = deck ? deck.slides.length : 0, run = function () { return self._draft(name, json, n); };
+      return this._q = (this._q || Promise.resolve()).then(run, run);   // 연달아 불러도 순서대로
+    },
+    _draft: async function (name, json, slides) {
+      try {
+        var mine = (await this.all()).filter(function (x) { return x.kind === 'draft' && x.name === name; });
+        if (json || mine.length) await this.tx('readwrite', function (s) { mine.forEach(function (x) { s.delete(x.id); }); if (json) s.add({ name: name, kind: 'draft', at: Date.now(), slides: slides, json: json }); });
+        return true;
+      } catch (e) { return false; }
     },
     prune: async function () {
       var all = await this.all(), now = Date.now(), cnt = {}, kill = [], self = this;
       all.forEach(function (it) {
-        if (it.kind === 'delete') { if (now - it.at > self.DAYS * 864e5) kill.push(it.id); }
+        if (it.kind === 'delete' || it.kind === 'draft') { if (now - it.at > self.DAYS * 864e5) kill.push(it.id); }
         else if (it.kind !== 'recent') { cnt[it.name] = (cnt[it.name] || 0) + 1; if (cnt[it.name] > self.KEEP) kill.push(it.id); }
       });
       if (kill.length) await this.tx('readwrite', function (s) { kill.forEach(function (id) { s.delete(id); }); });
@@ -108,13 +120,34 @@
     API.rename = async function (a, b, c) { renaming = true; try {
       var out = await rename0(a, b, c);
       /* 보관함의 사본도 새 이름을 따라가게 (이름을 바꾼 뒤에도 [이전 저장본 되살리기] 에서 보이도록) */
-      try { var mine = (await Shelf.all()).filter(function (x) { return x.kind === 'save' && x.name === a; }); if (mine.length) await Shelf.tx('readwrite', function (st) { mine.forEach(function (x) { x.name = b; st.put(x); }); }); } catch (e) { }
+      try { var mine = (await Shelf.all()).filter(function (x) { return x.kind !== 'delete' && x.name === a; }); if (mine.length) await Shelf.tx('readwrite', function (st) { mine.forEach(function (x) { x.name = b; st.put(x); }); }); } catch (e) { }
       return out;
     } finally { renaming = false; } };
   }
 
   var when = function (t) { var d = new Date(t), p = function (n) { return String(n).padStart(2, '0'); }; return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
   var loadJs = function (src) { return new Promise(function (res, rej) { if (typeof Zip !== 'undefined') return res(); var s = document.createElement('script'); s.src = src; s.onload = function () { res(); }; s.onerror = function () { rej(new Error('도구를 불러오지 못했습니다')); }; document.head.appendChild(s); }); };
+  /* 교안이 쓰는 그림 · 영상 · 소리의 주소를 모두 찾음(노트 제외). 그림 칸뿐 아니라 효과 화면 주소(fx/…?img=assets/…)와 글 속 그림도 봄.
+     fn 이 다른 주소를 돌려주면 그 자리를 바꾼 교안을 돌려줌. 전체 백업 · 되살리기가 같이 씀 */
+  /* 앞 글자를 함께 봄: https://다른곳/assets/… 는 우리 파일이 아님 */
+  var IN_URL = /(^|[^\w.\/-]|[^\w]\.\.?\/)(assets(?:\/|%2F)[^"'&#?|,;<>()\\]*?\.(?:png|jpe?g|webp|gif|svg|avif|mp4|webm|mov|mp3|m4a|wav|ogg|glb|json|pdf))(?![\w.%])/gi;
+  async function eachAsset(v, fn) {
+    if (typeof v === 'string') {
+      var whole = /^(assets\/[^"?#\\<>]+\.\w+)((?:[?#][\s\S]*)?)$/.exec(v), b;
+      if (whole) { b = await fn(whole[1]); return b && b !== whole[1] ? b + whole[2] : v; }
+      if (v.indexOf('assets') < 0) return v;
+      var hits = [], to = []; v.replace(IN_URL, function (m, pre, t) { hits.push(t); });
+      for (var i = 0; i < hits.length; i++) {
+        var t = hits[i], path = t, all = /%2F/i.test(t); try { path = decodeURIComponent(t); } catch (e) { }
+        b = await fn(path); to.push(!b || b === path ? t : all ? encodeURIComponent(b) : t === path ? b : encodeURI(b));
+      }
+      var k = 0; return v.replace(IN_URL, function (m, pre) { return pre + to[k++]; });
+    }
+    if (Array.isArray(v)) { var l = []; for (var j = 0; j < v.length; j++) l.push(await eachAsset(v[j], fn)); return l; }
+    if (v && typeof v === 'object') { var o = {}; for (var key in v) o[key] = key === 'notes' ? v[key] : await eachAsset(v[key], fn); return o; }
+    return v;
+  }
+  window.DeckAssets = { each: eachAsset };
   async function freeName(base, names) { var n = base, i = 2; while (names.has(n)) n = base + ' (' + (i++) + ')'; names.add(n); return n; }
 
   /* only: 교안 이름을 주면 그 교안의 사본만 보여 준다 (내 PC 에서 [이전 저장본 되살리기] 를 눌렀을 때) */
@@ -150,6 +183,7 @@
         });
       };
       if (!only) sec('지운 교안', all.filter(function (x) { return x.kind === 'delete'; }), '지운 때');
+      var dr = all.filter(function (x) { return x.kind === 'draft'; }); if (dr.length) sec('저장하지 못한 작업본', dr, '마지막으로 고친 때');
       sec('저장할 때 남긴 사본', all.filter(function (x) { return x.kind === 'save'; }), '저장한 때');
     }
     paint();
@@ -158,30 +192,26 @@
       var lab, lab0;
       try {
         await loadJs('app/hwp/zip.js');
-        var map; try { map = await Zip.read(await f.arrayBuffer()); } catch (e) { alert('백업 파일(zip)이 아니거나 파일이 깨져 있습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); this.value = ''; return; }
+        var map; try { map = await Zip.open(f); } catch (e) { alert('백업 파일(zip)이 아니거나 파일이 깨져 있습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); this.value = ''; return; }
         var td = new TextDecoder('utf-8'), todo = [];
-        map.forEach(function (v, k) { var m = /^decks\/(.+)\.json$/.exec(k); if (m && !/^(index|_)/.test(m[1])) todo.push({ name: m[1], json: td.decode(v.data) }); });
+        map.forEach(function (get, k) { var m = /^decks\/(.+)\.json$/.exec(k); if (m && !/^(index|_)/.test(m[1])) todo.push({ name: m[1], get: get }); });
         if (!todo.length) { alert('이 파일에는 교안이 없습니다. [전체 백업] 으로 받은 zip 파일을 골라 주세요.'); return; }
         var fresh = todo.filter(function (t) { return !names.has(t.name); });
         if (!confirm('백업 파일에 교안 ' + todo.length + '개가 있습니다.\n\n· 지금 목록에 없는 교안 ' + fresh.length + '개 → 같은 이름으로 되살림\n· 이미 있는 교안 ' + (todo.length - fresh.length) + '개 → 건드리지 않음\n\n되살릴까요?')) return;
         var ok = 0, bad = 0, pics = 0, lost = 0, known = {}; lab = this.parentNode.firstChild; lab0 = lab.textContent;
         /* 교안이 쓰는 그림이 지금 있는지 보고, 없는 것만 백업 파일에서 꺼내 새 이름으로 올린 뒤 교안의 주소를 바꿈 (있는 그림은 건드리지 않음) */
-        var TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' };
+        var TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', json: 'application/json' };
         var pic = async function (a) {
           if (known[a]) return known[a];
           var there = false;
           try { var r = await fetch(API.resolveSrc(a)); there = r.ok; if (r.body && r.body.cancel) r.body.cancel().catch(function () { }); if (!there && API.mode === 'github' && GH.work) there = !!(await GH.blobUrl(a)); } catch (e) { }
           if (there) return known[a] = a;
           var z = map.get(a); if (!z) { lost++; return known[a] = a; }
-          var base = a.split('/').pop(), src = await API.upload(new Blob([z.data], { type: TYPES[base.split('.').pop().toLowerCase()] || 'application/octet-stream' }), base);
+          var base = a.split('/').pop(), src;
+          try { src = await API.upload(new Blob([await z()], { type: TYPES[base.split('.').pop().toLowerCase()] || 'application/octet-stream' }), base); } catch (e) { lost++; return known[a] = a; }
           pics++; return known[a] = src;
         };
-        var withPics = async function (json) {
-          var seen = {}, m, re = /"(assets\/[^"?#\\]+)/g; while ((m = re.exec(json))) seen[m[1]] = 1;
-          for (var a in seen) { var b = await pic(a); if (b !== a) json = json.split('"' + a + '"').join('"' + b + '"').split('"' + a + '?').join('"' + b + '?').split('"' + a + '#').join('"' + b + '#'); }
-          return json;
-        };
-        for (var i = 0; i < fresh.length; i++) { lab.textContent = '되살리는 중… ' + (i + 1) + ' / ' + fresh.length; try { var d = JSON.parse(await withPics(fresh[i].json)); await API.save(fresh[i].name, d); names.add(fresh[i].name); ok++; } catch (e) { bad++; } }
+        for (var i = 0; i < fresh.length; i++) { lab.textContent = '되살리는 중… ' + (i + 1) + ' / ' + fresh.length; try { var d = await eachAsset(JSON.parse(td.decode(await fresh[i].get())), pic); await API.save(fresh[i].name, d); names.add(fresh[i].name); ok++; } catch (e) { bad++; } }
         changed = changed || ok > 0;
         alert('교안 ' + ok + '개를 되살렸습니다.' + (bad ? ' (' + bad + '개는 실패)' : '') + (pics ? '\n없어진 그림 ' + pics + '개도 백업 파일에서 함께 되살렸습니다.' : '') + (lost ? '\n그림 · 영상 ' + lost + '개는 지금도 없고 백업 파일에도 없어 보이지 않습니다. (백업할 때 「그림도 함께」를 고르지 않았거나 20MB 가 넘는 영상)' : ''));
       } catch (e) { alert('백업 파일을 읽지 못했습니다: ' + e.message); }

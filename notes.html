@@ -80,6 +80,31 @@
   function sum() { var m = 0; areas.forEach(function (a) { if (a.hidden) return; m += noteMin(a.ta.value) || 0; }); m = Math.round(m * 10) / 10; document.getElementById('nSum').textContent = '노트 시간 합계 ' + m + '분'; }
   sum();
   document.getElementById('nFind').addEventListener('input', function () { var kw = this.value.trim().toLowerCase(); areas.forEach(function (a) { a.it.style.display = !kw || (a.title + ' ' + a.ta.value).toLowerCase().indexOf(kw) >= 0 ? '' : 'none'; }); });
+  /* 저장하지 않은 글: 고친 자리만 이 기기에 남겨 두고 다시 열 때 이어서 보여 줌. 휴대폰 · 아이패드는 창을 닫을 때 묻지 않는 일이 많음 */
+  var DK = Draft.notesKey(name), all = areas.concat(edits), dtm = 0;
+  function keep() {
+    clearTimeout(dtm); var l = all.filter(function (a) { return a.ta.value !== a.orig; }).map(function (a) { return { i: a.i, s: deck.slides[a.i].id || '', e: a.id || '', o: a.orig, v: a.ta.value }; });
+    if (l.length) Draft._write(DK, { at: Date.now(), list: l }); else Draft._del(DK);
+  }
+  list.addEventListener('input', function () { clearTimeout(dtm); dtm = setTimeout(keep, 500); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keep(); }); window.addEventListener('pagehide', keep);
+  (function () {
+    var d = Draft._read(DK), n = 0, both = 0, lost = []; if (!d || !Array.isArray(d.list)) return;
+    if (Date.now() - d.at > 30 * 864e5) { Draft._del(DK); return; }
+    d.list.forEach(function (x) {
+      var hit = all.filter(function (a) { return (a.id || '') === x.e && (deck.slides[a.i].id || '') === x.s; }), a = hit.filter(function (h) { return h.i === x.i; })[0] || hit[0];
+      if (!a) { lost.push(x.v); return; } if (a.orig === x.v) return;
+      if (a.orig === x.o) a.ta.value = x.v; else { a.ta.value = a.orig + '\n\n[저장하지 않고 닫은 글]\n' + x.v; both++; }
+      n++; mark(a); var dt = a.ta.closest('details'); if (dt) dt.open = true;
+    });
+    if (!n && !lost.length) { Draft._del(DK); return; }
+    btn.disabled = !dirty(); sum();
+    var t = new Date(d.at), bar = document.createElement('div'); bar.id = 'nDraft'; bar.setAttribute('role', 'status'); bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 14px;border:1px solid #FF5A1F;background:var(--ui-panel,#fff);border-radius:12px;font-size:15px;line-height:1.5';
+    var say = document.createElement('span'); say.style.cssText = 'flex:1 1 260px'; say.textContent = (t.getMonth() + 1) + '월 ' + t.getDate() + '일에 저장하지 않고 닫은 글 ' + n + '곳을 이어서 보여 드립니다. [저장] 을 눌러야 저장됩니다.' + (both ? ' 그 사이 다른 곳에서 바뀐 ' + both + '곳은 지금 글 아래에 붙였으니 확인해 주세요.' : '') + (lost.length ? ' 지워진 장의 글 ' + lost.length + '곳: ' + lost.join(' / ') : '');
+    var back = document.createElement('button'); back.type = 'button'; back.className = 'btn sm'; back.textContent = '저장된 글로 되돌리기';
+    back.onclick = function () { if (!confirm('이어서 보여 드린 글을 지우고, 저장된 글로 되돌릴까요?')) return; all.forEach(function (a) { a.ta.value = a.orig; }); areas.forEach(mark); Draft._del(DK); btn.disabled = true; sum(); bar.remove(); };
+    bar.appendChild(say); bar.appendChild(back); list.insertBefore(bar, list.firstChild);
+  })();
   window.addEventListener('beforeunload', function (ev) { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
   btn.onclick = async function () {
     btn.disabled = true; btn.textContent = '저장 중…';
@@ -97,7 +122,7 @@
       await API.save(name, fresh); base = fresh.modified || base; deck = fresh;
       areas.concat(edits).forEach(function (a) { a.orig = a.sent; });
       areas.forEach(mark);
-      btn.textContent = '저장'; btn.disabled = !dirty(); toast('노트를 저장했습니다', 2500);
+      btn.textContent = '저장'; btn.disabled = !dirty(); keep(); var bar = document.getElementById('nDraft'); if (bar) bar.remove(); toast('노트를 저장했습니다', 2500);
     } catch (e) { btn.textContent = '저장'; btn.disabled = false; alert('저장하지 못했습니다: ' + e.message); }
   };
 })();
