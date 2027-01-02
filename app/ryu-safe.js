@@ -72,11 +72,24 @@
     },
     tx: async function (mode, fn) { var db = await this.db(); return new Promise(function (res, rej) { var t = db.transaction('items', mode), out = fn(t.objectStore('items')); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = t.onabort = function () { rej(t.error); }; }); },
     all: async function () { var r = await this.tx('readonly', function (s) { return s.getAll(); }); return (r || []).sort(function (a, b) { return b.at - a.at; }); },
+    /* 한 교안의 사본만. 사본이 수백 개 쌓인 기기에서 저장할 때마다 전부 읽으면 화면이 멈추므로(1초 안팎) all 대신 씀 */
+    of: async function (name) { var r = await this.tx('readonly', function (s) { return s.index('name').getAll(name); }); return (r || []).sort(function (a, b) { return b.at - a.at; }); },
+    get: function (id) { return this.tx('readonly', function (s) { return s.get(id); }); },
+    /* 내용(json)을 뺀 목록. 한 개씩 읽어 사본이 많아도 화면이 멈추지 않음 */
+    list: async function (name) {
+      var db = await this.db();
+      return new Promise(function (res, rej) {
+        var out = [], st = db.transaction('items').objectStore('items'), r = name ? st.index('name').openCursor(name) : st.openCursor();
+        r.onerror = function () { rej(r.error); };
+        r.onsuccess = function () { var c = r.result, v; if (!c) return res(out.sort(function (a, b) { return b.at - a.at; })); v = c.value; out.push({ id: v.id, name: v.name, kind: v.kind, at: v.at, slides: v.slides, size: (v.json || '').length }); c.continue(); };
+      });
+    },
+    /* 남긴 사본의 번호를 돌려줌 (못 남겼으면 false) */
     put: async function (name, kind, deck) {
       try {
         var json = typeof deck === 'string' ? deck : JSON.stringify(deck);
-        await this.tx('readwrite', function (s) { return s.add({ name: name, kind: kind, at: Date.now(), slides: (deck && deck.slides && deck.slides.length) || 0, json: json }); });
-        await this.prune(); return true;
+        var id = await this.tx('readwrite', function (s) { return s.add({ name: name, kind: kind, at: Date.now(), slides: (deck && deck.slides && deck.slides.length) || 0, json: json }); });
+        await this.prune(name).catch(function () { }); return id;
       } catch (e) { return false; /* 보관은 덤 — 실패해도 저장 · 삭제는 그대로 진행 */ }
     },
     /* 저장도 임시 보관도 못 한 작업본: 교안마다 최신 하나만. deck 이 없으면 지움 (저장이 끝났을 때) */
@@ -86,17 +99,19 @@
     },
     _draft: async function (name, json, slides) {
       try {
-        var mine = (await this.all()).filter(function (x) { return x.kind === 'draft' && x.name === name; });
+        var mine = (await this.of(name)).filter(function (x) { return x.kind === 'draft'; });
         if (json || mine.length) await this.tx('readwrite', function (s) { mine.forEach(function (x) { s.delete(x.id); }); if (json) s.add({ name: name, kind: 'draft', at: Date.now(), slides: slides, json: json }); });
         return true;
       } catch (e) { return false; }
     },
-    prune: async function () {
-      var all = await this.all(), now = Date.now(), cnt = {}, kill = [], self = this;
-      all.forEach(function (it) {
-        if (it.kind === 'delete' || it.kind === 'draft') { if (now - it.at > self.DAYS * 864e5) kill.push(it.id); }
-        else if (it.kind !== 'recent') { cnt[it.name] = (cnt[it.name] || 0) + 1; if (cnt[it.name] > self.KEEP) kill.push(it.id); }
-      });
+    /* 이 교안의 사본은 5개까지. 날짜가 지난 것(지운 교안 · 작업본 30일)은 모든 교안을 봐야 하므로 하루에 한 번만 */
+    prune: async function (name) {
+      var n = 0, self = this, kill = (await this.of(name)).filter(function (it) { return it.kind === 'save' && ++n > self.KEEP; }).map(function (it) { return it.id; }), day = '';
+      try { day = localStorage.getItem('ryu:shelfDay') || ''; } catch (e) { }
+      if (Date.now() - day > 864e5 || Date.now() < day) {
+        (await this.list()).forEach(function (it) { if ((it.kind === 'delete' || it.kind === 'draft') && Date.now() - it.at > self.DAYS * 864e5) kill.push(it.id); });
+        try { localStorage.setItem('ryu:shelfDay', Date.now()); } catch (e) { }
+      }
       if (kill.length) await this.tx('readwrite', function (s) { kill.forEach(function (id) { s.delete(id); }); });
     },
     del: function (id) { return this.tx('readwrite', function (s) { return s.delete(id); }); },
@@ -116,11 +131,16 @@
       }, 3200);
     };
     var save1 = API.save; API.save = async function (name, deck, opts) { var out = await save1(name, deck, opts); overflowCheck(); return out; };
-    API.remove = async function (name) { if (!renaming) { try { var d = await API.load(name); if (d) await Shelf.put(name, 'delete', d); } catch (e) { } } return remove0(name); };
+    API.remove = async function (name) {
+      if (renaming) return remove0(name);
+      var id = false; try { var d = await API.load(name); if (d) id = await Shelf.put(name, 'delete', d); } catch (e) { }
+      Shelf.kept = !!id; /* 목록 화면이 「보관함에서 되살리기」 를 보여도 되는지 */
+      try { return await remove0(name); } catch (e) { if (id) Shelf.del(id).catch(function () { }); throw e; } /* 지우지 못했으면 「지운 교안」 에 남기지 않음 */
+    };
     API.rename = async function (a, b, c) { renaming = true; try {
       var out = await rename0(a, b, c);
       /* 보관함의 사본도 새 이름을 따라가게 (이름을 바꾼 뒤에도 [이전 저장본 되살리기] 에서 보이도록) */
-      try { var mine = (await Shelf.all()).filter(function (x) { return x.kind !== 'delete' && x.name === a; }); if (mine.length) await Shelf.tx('readwrite', function (st) { mine.forEach(function (x) { x.name = b; st.put(x); }); }); } catch (e) { }
+      try { var mine = (await Shelf.of(a)).filter(function (x) { return x.kind !== 'delete'; }); if (mine.length) await Shelf.tx('readwrite', function (st) { mine.forEach(function (x) { x.name = b; st.put(x); }); }); } catch (e) { }
       return out;
     } finally { renaming = false; } };
   }
@@ -162,29 +182,40 @@
     bg.querySelector('#shClose').onclick = function () { close(); if (changed) location.reload(); };
     bg.addEventListener('mousedown', function (ev) { if (ev.target === bg) { close(); if (changed) location.reload(); } });
     var names = new Set(); try { (await API.list()).forEach(function (d) { names.add(d.name); }); } catch (e) { }
-    async function restore(json, base, btn) {
+    async function restore(id, base, btn) {
       btn.disabled = true; btn.textContent = '되살리는 중…';
-      try { var deck = JSON.parse(json), nm = await freeName(base, names); deck.title = nm; delete deck.modified; await API.save(nm, deck); changed = true; btn.textContent = '되살림: ' + nm; }
+      try { var deck = JSON.parse((await Shelf.get(id)).json), nm = await freeName(base, names); deck.title = nm; delete deck.modified; await API.save(nm, deck); changed = true; btn.textContent = '되살림: ' + nm; }
       catch (e) { btn.disabled = false; btn.textContent = '되살리기'; alert('되살리지 못했습니다: ' + e.message); }
     }
+    /* 작은 그림은 화면에 들어온 줄만, 하나씩 쉬어 가며 그림 (사본이 수백 개여도 멈추지 않게) */
+    var seen = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); line = line.then(function () { return thumb(e.target); }).catch(function () { }); } }); }, { root: bg.firstChild, rootMargin: '200px' }), line = Promise.resolve();
+    async function thumb(box) {
+      if (!box.isConnected || typeof renderSlide !== 'function') return;
+      var it = await Shelf.get(box.itemId), dk = it && JSON.parse(it.json); if (!dk || !dk.slides || !dk.slides[0]) return;
+      var sl = renderSlide(dk.slides[0], dk, { mode: 'present', step: Infinity }); sl.style.cssText += ';position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(.05);pointer-events:none'; box.appendChild(sl);
+      await new Promise(function (r) { setTimeout(r, 0); });
+    }
     async function paint() {
-      var all = await Shelf.all(); if (only) all = all.filter(function (x) { return x.name === only; }); body.innerHTML = '';
-      var tot = all.reduce(function (n, x) { return n + (x.json || '').length; }, 0), info = document.createElement('div'); info.className = 'muted'; info.style.fontSize = '13px'; info.textContent = '사본 ' + all.length + '개 · 약 ' + (tot / 1048576).toFixed(1) + 'MB'; body.appendChild(info);
+      if (!body.firstChild) body.innerHTML = '<div class="muted" style="font-size:13.5px">사본을 살펴보는 중입니다…</div>';
+      var all; try { all = await Shelf.list(only); } catch (e) { body.innerHTML = '<div class="muted" style="font-size:13.5px">이 브라우저에서는 보관함을 열 수 없습니다. 비공개(시크릿) 창이면 보통 창에서 열어 주세요.</div>'; return; }
+      var top = bg.firstChild.scrollTop; body.innerHTML = '';
+      var tot = all.reduce(function (n, x) { return n + x.size; }, 0), info = document.createElement('div'); info.className = 'muted'; info.style.fontSize = '13px'; info.textContent = '사본 ' + all.length + '개 · 약 ' + (tot / 1048576).toFixed(1) + 'MB'; body.appendChild(info);
       var sec = function (title, items, label) {
         var h = document.createElement('div'); h.style.cssText = 'font-weight:800;margin-top:10px'; h.textContent = title + ' (' + items.length + ')'; body.appendChild(h);
         if (!items.length) { var e = document.createElement('div'); e.className = 'muted'; e.style.fontSize = '13.5px'; e.textContent = '없습니다'; body.appendChild(e); }
         items.forEach(function (it) {
           var row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ui-border,#DDE2E9);border-radius:10px';
-          row.innerHTML = '<div class="shT" style="flex:none;width:96px;height:54px;position:relative;overflow:hidden;border-radius:6px;background:#0B0E16"></div><div style="flex:1 1 160px;min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</div><div class="muted" style="font-size:12.5px">' + label + ' ' + when(it.at) + ' · ' + (it.slides || '?') + '장 · ' + Math.max(1, Math.round((it.json || '').length / 1024)) + 'KB · 이 기기에만 있음</div></div><button class="btn sm" data-x="1" title="이 사본을 보관함에서 지웁니다">지우기</button><button class="btn sm" data-r="1">되살리기</button>';
-          try { var dk = JSON.parse(it.json); if (typeof renderSlide === 'function' && dk.slides && dk.slides[0]) { var sl = renderSlide(dk.slides[0], dk, { mode: 'present', step: Infinity }); sl.style.cssText += ';position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(.05);pointer-events:none'; row.querySelector('.shT').appendChild(sl); } } catch (e) { }
+          row.innerHTML = '<div class="shT" style="flex:none;width:96px;height:54px;position:relative;overflow:hidden;border-radius:6px;background:#0B0E16"></div><div style="flex:1 1 160px;min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(it.name) + '</div><div class="muted" style="font-size:12.5px">' + label + ' ' + when(it.at) + ' · ' + (it.slides || '?') + '장 · ' + Math.max(1, Math.round(it.size / 1024)) + 'KB · 이 기기에만 있음</div></div><button class="btn sm" data-x="1" title="이 사본을 보관함에서 지웁니다">지우기</button><button class="btn sm" data-r="1">되살리기</button>';
+          var box = row.querySelector('.shT'); box.itemId = it.id; seen.observe(box);
           row.querySelector('[data-x]').onclick = async function () { if (!confirm('「' + it.name + '」 의 이 사본을 보관함에서 지울까요?\n(저장소에 있는 교안은 그대로입니다)')) return; await Shelf.del(it.id); paint(); };
-          row.querySelector('[data-r]').onclick = function () { restore(it.json, it.name + (it.kind === 'delete' ? ' (되살림)' : ' (사본 ' + when(it.at).replace(':', '.') + ')'), this); };
+          row.querySelector('[data-r]').onclick = function () { restore(it.id, it.name + (it.kind === 'delete' ? ' (되살림)' : ' (사본 ' + when(it.at).replace(':', '.') + ')'), this); };
           body.appendChild(row);
         });
       };
       if (!only) sec('지운 교안', all.filter(function (x) { return x.kind === 'delete'; }), '지운 때');
       var dr = all.filter(function (x) { return x.kind === 'draft'; }); if (dr.length) sec('저장하지 못한 작업본', dr, '마지막으로 고친 때');
       sec('저장할 때 남긴 사본', all.filter(function (x) { return x.kind === 'save'; }), '저장한 때');
+      bg.firstChild.scrollTop = top; /* 사본 하나를 지워도 보던 자리 그대로 */
     }
     paint();
     bg.querySelector('#shZip').onchange = async function () {

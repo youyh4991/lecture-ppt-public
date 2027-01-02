@@ -686,7 +686,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       Draft.forget(d.name); // 이 기기에 남은 작업본도 치움 (같은 이름으로 새로 만든 교안에 옛 작업본이 뜨지 않게)
       if (Folders.of(d.name)) Folders.do({ t: 'forget', deck: d.name }, '지운 교안 ' + d.name);
       removed.set(d.name, Date.now()); decks = decks.filter(x => x.name !== d.name); render(); // 목록을 다시 받기 전에 바로 지움
-      toast('삭제했습니다', 9000, window.openShelf ? { label: '보관함에서 되살리기', run: () => window.openShelf() } : null);
+      toast(window.Shelf && Shelf.kept === false ? '삭제했습니다 (이 기기의 보관함에는 사본을 남기지 못했습니다)' : '삭제했습니다', 9000, window.openShelf && Shelf.kept !== false ? { label: '보관함에서 되살리기', run: () => window.openShelf() } : null);
       if (bus) bus.postMessage({ type: 'deleted', name: d.name });
       refresh();
     }
@@ -1048,8 +1048,9 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       toast('모든 교안을 모으는 중…', 600000);
       await loadScript('app/hwp/zip.js');
       const withFiles = confirm('그림도 함께 넣을까요?\n\n확인: 교안 + 교안이 쓰는 그림 (파일이 크고 오래 걸립니다. 20MB 가 넘는 영상은 빠집니다)\n취소: 교안만 (빠름)');
-      const list = await API.list(), entries = []; let miss = 0; const assets = new Set();
-      for (const d of list) { try { const deck = await API.load(d.name); entries.push({ name: 'decks/' + d.name + '.json', data: JSON.stringify(deck, null, 1) }); if (withFiles) await DeckAssets.each(deck, a => { assets.add(a); }); } catch (e) { miss++; } }
+      const list = await API.list(), entries = [], miss = []; const assets = new Set();
+      for (const d of list) { try { const deck = await API.load(d.name); entries.push({ name: 'decks/' + d.name + '.json', data: JSON.stringify(deck, null, 1) }); if (withFiles) await DeckAssets.each(deck, a => { assets.add(a); }); } catch (e) { miss.push(d.title || d.name); } }
+      if (!entries.length) { toast('', 1); tell('전체 백업을 하지 못했습니다', miss.length ? '교안을 하나도 읽지 못했습니다. 인터넷(또는 start 로 켠 프로그램)을 확인한 뒤 다시 눌러 주세요.' : '백업할 교안이 없습니다.'); return; }
       let got = 0, skip = 0, n = 0; const wait = [...assets], pick = async () => {   // 여섯 개씩 나눠 받음. 받은 것은 Blob 으로 두어 큰 백업에서도 메모리를 아낌
         while (wait.length) {
           const a = wait.shift(); if (++n % 10 === 1) toast(`그림을 모으는 중… ${n} / ${assets.size}`, 600000);
@@ -1066,7 +1067,8 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       const u = URL.createObjectURL(new Blob([blob], { type: 'application/zip' })), x = document.createElement('a');
       x.href = u; x.download = `RyuPT-교안-백업-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}.zip`; document.body.appendChild(x); x.click(); x.remove();
       setTimeout(() => URL.revokeObjectURL(u), 8000);
-      toast(withFiles ? `교안 ${entries.length - got}개와 그림 ${got}개를 한 파일로 받았습니다${skip ? ` (큰 영상 등 ${skip}개는 빠짐)` : ''}${miss ? ` (교안 ${miss}개는 읽지 못함)` : ''}` : `교안 ${entries.length}개를 한 파일로 받았습니다${miss ? ` (${miss}개는 읽지 못함)` : ''} — 그림 · 영상은 들어 있지 않습니다`, 6000);
+      toast(withFiles ? `교안 ${entries.length - got}개와 그림 ${got}개를 한 파일로 받았습니다${skip ? ` (큰 영상 등 ${skip}개는 빠짐)` : ''}` : `교안 ${entries.length}개를 한 파일로 받았습니다 — 그림 · 영상은 들어 있지 않습니다`, 6000);
+      if (miss.length) tell('백업에 들어가지 못한 교안이 있습니다', `${miss.length}개를 읽지 못했습니다: ${miss.slice(0, 8).join(', ')}${miss.length > 8 ? ' …' : ''}. 잠시 뒤 [전체 백업] 을 다시 눌러 주세요.`);
     } catch (e) { tell('전체 백업을 하지 못했습니다', e.message); }
   };
   /* ---------- 글자 크기 ---------- */

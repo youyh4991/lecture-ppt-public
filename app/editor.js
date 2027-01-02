@@ -4935,8 +4935,8 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
   }
   await offerDraft();
   /* 임시 보관 공간이 차서 보관함에 남긴 작업본이 있으면 알려 줌 (그 뒤에 저장한 적이 있으면 묻지 않음) */
-  if (window.Shelf) Shelf.all().then(l => {
-    const it = l.find(x => x.kind === 'draft' && x.name === S.name); if (!it || S.dirty && Date.parse(Draft.info(S.name).at) > it.at || S.base && Date.parse(S.base) > it.at) return;
+  if (window.Shelf) Shelf.of(S.name).then(l => {
+    const it = l.find(x => x.kind === 'draft'); if (!it || S.dirty && Date.parse(Draft.info(S.name).at) > it.at || S.base && Date.parse(S.base) > it.at) return;
     toast(`저장하지 못한 작업본(${when(new Date(it.at).toISOString())})이 보관함에 있습니다`, 15000, { label: '불러오기', run: () => { shelfed = Promise.resolve(true); loadDraftDeck(JSON.parse(it.json), '저장하지 못한 작업본을 불러왔습니다 — 확인한 뒤 [저장] 을 눌러 주세요 · 되돌리기 Ctrl+Z'); } });
   }).catch(() => { });
 })();
