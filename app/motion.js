@@ -217,7 +217,12 @@
     'editor.html': [['pres-check', [{ el: '#btnCheck', title: '발표 점검', text: '장마다 글 양 · 글자 크기 · 대비를 보고, 지난 발표의 장별 시간과 비교합니다.' }]]],
   };
   const pending = () => (TOURS[PAGE] || []).filter(([id]) => !LS.get('dpv:coach:' + id));
+  /* 글을 쓰거나 칸에 적는 중이면 안내하지 않음: 안내가 초점을 가져가 쓰던 글의 편집이 닫히고 그다음 글자가 단축키로 먹던 것 */
+  const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(a.tagName)); };
+  let keyAt = 0; document.addEventListener('keydown', () => { keyAt = Date.now(); }, true);
+  const busy = () => typing() || Date.now() - keyAt < 3000;
   function tryTours() {
+    if (busy()) return;
     if (coachOn || document.querySelector('.modal-bg:not(.dpv-ghost), .menu:not(.dpv-ghost), .dlg-bg:not(.dpv-ghost)')) return; // 창(DOCUMENT 의 .dlg-bg 포함)이 떠 있으면 안내하지 않음
     for (const [id, steps] of pending()) if (coach(id, steps)) return;
   }
