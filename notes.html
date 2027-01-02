@@ -51,10 +51,16 @@
   var edits = [], escH = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var dirty = function () { return areas.some(function (a) { return a.ta.value !== a.orig; }) || edits.some(function (a) { return a.ta.value !== a.orig; }); };
   var titleOf = function (s) { var t = ''; (s.elements || []).some(function (e) { if (e.type !== 'text') return false; var d = document.createElement('div'); d.innerHTML = e.html || e.text || ''; var x = (d.textContent || '').trim(); if (x.length > 1) { t = x; return true; } return false; }); return t.slice(0, 60); };
+  /* 작은 그림은 화면에 가까워진 장만 그림: 200장짜리 교안에서 그림 수십 MB 를 한꺼번에 받지 않게 (휴대폰으로 대본만 고칠 때) */
+  var draw = function (th) { if (!th.slide) return; var s = th.slide; th.slide = null; try { th.appendChild(renderSlide(s, deck, { mode: 'present', step: Infinity })); } catch (e) { } };
+  var seen = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); draw(e.target); } }); }, { rootMargin: '700px 0px' }) : null;
+  /* 칸을 누르면 글이 다 보이게 늘어남 (화면의 60% 까지). 휴대폰 · 아이패드에는 칸을 늘리는 손잡이가 없음. 손으로 늘려 둔 칸은 줄이지 않음 */
+  var grow = function (ev) { var t = ev.target; if (t.tagName !== 'TEXTAREA') return; var h = Math.min(t.scrollHeight + 4, Math.max(160, innerHeight * .6)); if (h > t.offsetHeight + 2) t.style.height = Math.round(h) + 'px'; };
+  list.addEventListener('focusin', grow); list.addEventListener('input', grow);
   deck.slides.forEach(function (s, i) {
     var it = document.createElement('div'); it.className = 'nitem';
     var th = document.createElement('div'); th.className = 'nthumb';
-    try { th.appendChild(renderSlide(s, deck, { mode: 'present', step: Infinity })); } catch (e) { }
+    th.slide = s; if (seen) seen.observe(th); else draw(th);
     var hd = document.createElement('div'); hd.innerHTML = '<div class="nhead">' + (i + 1) + ' / ' + deck.slides.length + (s.hidden ? ' · 숨김' : '') + '</div><div class="ntitle"></div>'; hd.querySelector('.ntitle').textContent = titleOf(s);
     var ta = document.createElement('textarea'); ta.value = s.notes || ''; ta.placeholder = '이 장에서 할 말';
     var rec = { ta: ta, orig: ta.value, i: i };

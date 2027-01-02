@@ -533,12 +533,11 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
   window.deckAudit = () => S.deck ? auditDeck(S.deck) : [];   // 시험(tools/dev/audit_test.js)에서 씀
   /* 가려진 글: 글 상자 · 표는 상자를 넘친 줄을 잘라 버려 발표 화면에 보이지 않음. 장을 하나씩 화면 밖에 그려 실제 높이로 잰다 (글꼴마다 달라 계산으로는 알 수 없음).
      표는 넘친 줄 수까지 셈. 도형 안의 글은 잘리지 않고 밖으로 나오므로 말을 달리함 */
-  function auditOverflow(deck) {
+  function overflowRuler(deck) {   // 장을 하나씩 재는 자. 다 쓰면 end()
     const out = [], box = document.createElement('div');
     box.setAttribute('aria-hidden', 'true'); box.style.cssText = `position:fixed;left:-${SLIDE_W * 3}px;top:0;width:${SLIDE_W}px;height:${SLIDE_H}px;overflow:hidden;visibility:hidden;pointer-events:none`;
     document.body.appendChild(box);
-    try {
-      deck.slides.forEach((s, i) => {
+    const one = (s, i) => {
         if (s.hidden) return;
         const els = s.elements.filter(e => !e.hide && !e.rotate && ['text', 'shape', 'table'].includes(e.type)); if (!els.length) return;
         const node = renderSlide(Object.assign({}, s, { elements: els, bg: null }), deck, { mode: 'thumb' }); box.replaceChildren(node);
@@ -557,10 +556,23 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
             : e.type === 'shape' ? `글이 도형 밖으로 넘침 — 「${short}」 · 도형을 키우거나 글을 줄여 주세요`
             : `글이 상자를 넘쳐 일부가 가려짐 — 「${short}」 · 상자를 키우거나 속성의 [글자 크기 자동 맞춤] 을 눌러 주세요` });
         }
-      });
-    } finally { box.remove(); }
-    return out;
+    };
+    return { one, out, end: () => box.remove() };
   }
+  function auditOverflow(deck) { const r = overflowRuler(deck); try { deck.slides.forEach(r.one); } finally { r.end(); } return r.out; }
+  /* 저장한 뒤의 검사: 장마다 쉬어 가며 재서, 저장하고 바로 글을 쳐도 멈추지 않게. 재는 동안 다시 저장하면 앞의 것은 그만둠(null) */
+  let ovRun = 0;
+  window.deckOverflowSoft = async () => {
+    const deck = S.deck, my = ++ovRun; if (!deck) return [];
+    const r = overflowRuler(deck); let t = performance.now();
+    try {
+      for (let i = 0; i < deck.slides.length; i++) {
+        r.one(deck.slides[i], i);
+        if (performance.now() - t > 12) { await new Promise(f => setTimeout(f, 16)); if (my !== ovRun) return null; t = performance.now(); }
+      }
+      return r.out;
+    } catch (e) { return []; } finally { r.end(); }
+  };
   window.deckOverflow = () => { try { return S.deck ? auditOverflow(S.deck) : []; } catch (e) { return []; } };   // 저장한 뒤의 알림(ryu-safe.js)도 같은 자로 잼
   const QC_KIND = { over: '가려진 글', much: '글 양', small: '글자 크기', contrast: '대비', off: '밖으로 나감', chart: '차트', empty: '빈 상자' };
   function updateCheckChip() {

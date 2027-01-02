@@ -122,10 +122,10 @@
     /* 편집 화면: 저장한 뒤 글자가 상자 밖으로 넘친 장이 있으면 알려 줌 (글 상자 · 표 · 도형) */
     var overflowCheck = function () {
       if (!isEditor || page !== 'editor.html') return;
-      setTimeout(function () {
+      setTimeout(async function () {
         try {
-          if (typeof window.deckOverflow !== 'function') return;
-          var over = window.deckOverflow(), bad = []; over.forEach(function (x) { if (bad.indexOf(x.i + 1) < 0) bad.push(x.i + 1); }); /* 표 · 도형까지, 아직 미리보기를 그리지 않은 장까지 잼 (editor.js 의 auditOverflow) */
+          if (typeof window.deckOverflowSoft !== 'function') return;
+          var over = await window.deckOverflowSoft(), bad = []; if (!over) return; over.forEach(function (x) { if (bad.indexOf(x.i + 1) < 0) bad.push(x.i + 1); }); /* 표 · 도형까지, 아직 미리보기를 그리지 않은 장까지 잼 (editor.js 의 auditOverflow) */
           if (bad.length && typeof toast === 'function') toast('글자가 상자 밖으로 넘친 장이 있습니다: ' + bad.slice(0, 12).join(', ') + (bad.length > 12 ? ' …' : '') + '장 — 아래 [점검] 을 누르면 어디인지 나옵니다', 12000, { label: bad[0] + '장으로 가기', run: function () { var th = document.querySelectorAll('#thumbs .thumb')[bad[0] - 1]; if (th) th.click(); } });
         } catch (e) { }
       }, 3200);
