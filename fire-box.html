@@ -25,7 +25,8 @@
   .fbbar #chip { flex: none; }
   .fbbar #chip a { display: inline-flex; align-items: center; gap: 6px; }
   .fbbar #chip .ico, .fbbar #chip svg { width: 15px; height: 15px; flex: none; }
-  @media (max-width: 640px) { .fbbar #chip { display: none; } }
+  .fbbar button:disabled { opacity: .5; }
+  @media (max-width: 640px) { .fbbar { padding: 10px; gap: 6px; } .fbbar a, .fbbar button { padding: 9px 10px; font-size: 13.5px; } .fbbar #chip { display: none; } }
   .wrap { max-width: 880px; margin: 0 auto; padding: 16px 14px 90px; }
   .note { background: var(--ui-panel, #fff); border: 1px solid var(--ui-border, #DDE2E9); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: var(--ui-muted, #566070); margin-bottom: 14px; }
   .drop { border: 2px dashed #C4321A; border-radius: 16px; background: var(--ui-panel, #fff); padding: 26px 20px; text-align: center; transition: background .15s, border-color .15s; }
@@ -40,6 +41,8 @@
   .hint { font-size: 13px; color: #7A8494; margin-top: 10px; }
   .prog { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .prog li { font-size: 13.5px; color: var(--ui-muted, #566070); display: flex; gap: 8px; align-items: center; }
+  .prog li > span:not(.spin) { min-width: 0; overflow-wrap: anywhere; text-align: left; } .prog li .spin { flex: none; }
+  .prog li button { font: inherit; font-weight: 700; padding: 6px 11px; min-height: 36px; flex: none; border-radius: 8px; border: 1px solid var(--ui-border, #DDE2E9); background: var(--ui-bg, #fff); color: inherit; cursor: pointer; }
   .prog li.ok { color: #2e7d32; } .prog li.err { color: #C4321A; }
   .group { margin-top: 24px; }
   .group h3 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
@@ -63,6 +66,7 @@
   <a href="index.html" title="첫 화면으로">← 처음</a>
   <b>📦 Fire box</b>
   <span id="chip"></span>
+  <button id="again" type="button" title="다른 기기에서 올린 파일을 다시 읽습니다" disabled>새로 읽기</button>
   <button id="btnGh" type="button" title="이 기기의 GitHub 연결">GitHub 연결</button>
 </div>
 <div class="wrap" id="wrap" hidden>
@@ -107,9 +111,31 @@ const FireBox = {
   get token() { return (this.cfg && this.cfg.token) || ''; },
   base() { return `https://api.github.com/repos/${this.owner}/${this.REPO}`; },
   headers(accept) { const h = { 'Accept': accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; if (this.token) h['Authorization'] = 'Bearer ' + this.token; return h; },
+  /* 대답 없는 와이파이에서 끝없이 멈추지 않게: 40초 동안 아무 대답이 없으면 끊음 */
+  OFF: '인터넷이 되지 않거나 GitHub 가 대답하지 않습니다. 연결을 확인한 뒤 다시 눌러 주세요',
+  WAIT: 40000,
+  async net(url, o, got) {
+    const ac = new AbortController(); let t = 0; const alive = () => { clearTimeout(t); t = setTimeout(() => ac.abort(), this.WAIT); }; alive();
+    try { return await got(await fetch(url, { cache: 'no-store', signal: ac.signal, ...o }), alive); }
+    catch (e) { if (ac.signal.aborted || e instanceof TypeError) { const x = new Error(this.OFF); x.off = true; throw x; } throw e; }
+    finally { clearTimeout(t); }
+  },
+  /* 파일 보내기: 얼마나 보냈는지 알려 줌 (fetch 로는 알 수 없음). 1분 동안 조금도 나아가지 않으면 끊음. 다 보낸 뒤에는 GitHub 가 정리할 시간을 더 줌 */
+  post(path, body, onUp) {
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest(), off = () => { const e = new Error(this.OFF); e.off = true; rej(e); }; let t = 0; const alive = ms => { clearTimeout(t); t = setTimeout(() => x.abort(), ms); };
+      x.open('POST', this.base() + path); const h = this.headers(); h['Content-Type'] = 'application/json'; for (const k in h) x.setRequestHeader(k, h[k]);
+      x.upload.onprogress = e => { alive(60000); if (onUp && e.lengthComputable) onUp(e.loaded / e.total); }; x.upload.onload = () => { alive(180000); if (onUp) onUp(1); };
+      x.onerror = x.onabort = () => { clearTimeout(t); off(); };
+      x.onload = () => { clearTimeout(t); this.read(new Response(x.status === 204 ? null : x.responseText, { status: x.status, statusText: x.statusText }), 'POST').then(res, rej); };
+      alive(60000); x.send(body);
+    });
+  },
   async api(method, path, body) {
     const h = this.headers(); if (body) h['Content-Type'] = 'application/json';
-    const r = await fetch(this.base() + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    return this.net(this.base() + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }, r => this.read(r, method));
+  },
+  async read(r, method) {
     if (r.status === 404 && method === 'GET') return null;
     if (!r.ok) {
       let msg = r.status + ' ' + r.statusText; try { const j = await r.json(); if (j.message) msg = j.message; } catch (e) { }
@@ -141,12 +167,14 @@ const FireBox = {
     for (const x of old) try { await this.remove(x); } catch (e) { }   // 못 지우면 다음에 다시
     return out.sort((a, b) => b.t - a.t);
   },
-  async put(file, folder, name) {
+  async put(file, folder, name, onUp) {
     if (!this.token) throw new Error('이 기기에 file-box 연결이 없습니다');
     const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12)), id = 'box-' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
-    const shut = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer()));
-    const b = await this.api('POST', '/git/blobs', { content: toB64(shut), encoding: 'base64' });
+    let data; try { data = await file.arrayBuffer(); } catch (e) { throw new Error('이 파일을 읽을 수 없습니다. 폴더는 올릴 수 없고, 다른 프로그램에서 열려 있으면 닫은 뒤 다시 올려 주세요'); }
+    const shut = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data); data = null;
+    /* 큰 파일을 글자로 바꾸는 일은 브라우저에 맡김 (직접 하면 100MB 에서 화면이 몇 초 멈춤) */
+    const b = await this.post('/git/blobs', new Blob(['{"encoding":"base64","content":"', await bigB64(shut), '"}']), onUp);
     const tr = await this.api('POST', '/git/trees', { tree: [{ path: 'x', mode: '100644', type: 'blob', sha: b.sha }] });
     const c = await this.api('POST', '/git/commits', { message: 'box', tree: tr.sha, parents: [] });   // 시각은 GitHub 의 시계(이 기기의 시계가 틀려도 3일)
     await this.api('POST', '/git/refs', { ref: 'refs/heads/' + id, sha: c.sha });
@@ -154,11 +182,15 @@ const FireBox = {
     try { const r = await this.api('POST', '/releases', { tag_name: id, name: 'box', body: JSON.stringify(m), draft: true }); return { ...m, t: Date.parse(m.t), rel: r.id, id }; }
     catch (e) { try { await this.api('DELETE', '/git/refs/heads/' + id); } catch (x) { } throw e; }
   },
-  async take(x) {
-    const r = await fetch(`${this.base()}/git/blobs/${x.b}`, { headers: this.headers('application/vnd.github.raw+json'), cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status === 404 ? '이미 지워진 파일입니다' : 'GitHub ' + r.status);
+  async take(x, onDown) {
+    const buf = await this.net(`${this.base()}/git/blobs/${x.b}`, { headers: this.headers('application/vnd.github.raw+json') }, async (r, alive) => {
+      if (!r.ok) throw new Error(r.status === 404 ? '이미 지워진 파일입니다' : r.status === 401 ? 'GitHub 토큰이 올바르지 않거나 만료되었습니다' : 'GitHub ' + r.status);
+      const rd = r.body && r.body.getReader(), got = []; if (!rd) return r.arrayBuffer(); let n = 0;
+      for (;;) { const c = await rd.read(); if (c.done) break; alive(); got.push(c.value); n += c.value.length; if (onDown && x.s) onDown(Math.min(1, n / x.s)); }
+      return new Blob(got).arrayBuffer();
+    });
     const key = await crypto.subtle.importKey('raw', fromB64(x.k), 'AES-GCM', false, ['decrypt']);
-    try { return new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(x.i) }, key, await r.arrayBuffer())], { type: x.y || 'application/octet-stream' }); } catch (e) { throw new Error('파일이 온전하지 않습니다. 다시 올려 주십시오'); }
+    try { return new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(x.i) }, key, buf)], { type: x.y || 'application/octet-stream' }); } catch (e) { throw new Error('파일이 온전하지 않습니다. 다시 올려 주십시오'); }
   },
   async remove(x) {   // 열쇠부터. 열쇠가 없으면 잠긴 파일이 어디에 남아 있어도 열 수 없음
     try { await this.api('DELETE', '/releases/' + x.rel); } catch (e) { if (!this.bad(e)) throw e; }
@@ -218,6 +250,7 @@ function fmtSize(n) { if (n == null) return ''; if (n < 1024) return n + ' B'; i
 function folderFor(file, pick) { if (pick && pick !== 'auto') return pick; const t = file.type || ''; if (t.startsWith('image/')) return '사진'; if (t.startsWith('video/')) return '영상'; return '문서'; }
 
 function toB64(buf) { let s = ''; const chunk = 0x8000; for (let i = 0; i < buf.length; i += chunk) s += String.fromCharCode.apply(null, buf.subarray(i, i + chunk)); return btoa(s); }
+function bigB64(buf) { return new Promise((res, rej) => { if (!buf.byteLength) return res(''); const f = new FileReader(); f.onload = () => res(new Blob([f.result]).slice(f.result.indexOf(',') + 1)); f.onerror = () => rej(f.error); f.readAsDataURL(new Blob([buf])); }); }
 function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
 function left(t) { const m = Math.max(1, Math.ceil((t + FireBox.KEEP - Date.now()) / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return (d ? `${d}일 ${h ? h + '시간' : ''}` : h ? `${h}시간` : `${m}분`).trim() + ' 뒤 지워짐'; }
 
@@ -229,13 +262,23 @@ function uniqueName(name, existing) {
   return `${stem} (${Date.now()})${ext}`;
 }
 
-let LIST = [];
+let LIST = [], readAt = 0, reading = false, sending = 0;
 
-async function refresh() {
-  const box = $('#list'); box.innerHTML = '<p class="empty"><span class="spin"></span> 상자를 읽는 중…</p>';
-  try { LIST = await FireBox.list(); render(); }
-  catch (e) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'empty'; p.textContent = '상자를 읽지 못했습니다: ' + e.message; box.appendChild(p); }
+/* quiet: 보던 목록을 그대로 둔 채 읽고, 달라졌을 때만 다시 그림. 못 읽어도 조용히 넘어감 */
+async function refresh(quiet) {
+  if (reading) return; reading = true; const box = $('#list'), had0 = new Set(LIST.map(x => x.id)), sig = l => l.map(x => x.id).join(), btn = $('#again'); btn.disabled = true;
+  if (!quiet) box.innerHTML = '<p class="empty"><span class="spin"></span> 상자를 읽는 중…</p>';
+  try {
+    const l = await FireBox.list(); readAt = Date.now();
+    LIST.filter(x => !had0.has(x.id) && !l.some(y => y.id === x.id)).reverse().forEach(x => l.unshift(x));   // 읽는 동안 새로 올린 것은 남김
+    const same = sig(l) === sig(LIST); LIST = l; if (!quiet || !same) render();
+  } catch (e) {
+    if (!quiet) { box.innerHTML = ''; const p = document.createElement('p'); p.className = 'empty'; p.textContent = (e.off ? '' : '상자를 읽지 못했습니다: ') + (e.off ? e.message.replace('다시 눌러', '[새로 읽기] 를 눌러') : e.message); box.appendChild(p); }
+  }
+  reading = false; btn.disabled = false;
 }
+/* 휴대폰에서 올리고 회사 PC 로 돌아오면 저절로 보이게: 이 창으로 돌아왔을 때 읽은 지 30초가 지났으면 조용히 다시 읽음 */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && readAt && !sending && Date.now() - readAt > 3e4) refresh(true); });
 /* 화면을 켜 둔 채 기한이 지나면 그때 지움 */
 setInterval(() => { if (!LIST.length) return; if (LIST.some(x => Date.now() - x.t >= FireBox.KEEP)) refresh(); else document.querySelectorAll('.fitem[data-t] .lf').forEach(e => { e.textContent = left(+e.closest('.fitem').dataset.t); }); }, 6e4);
 
@@ -269,7 +312,7 @@ function saveAs(blob, name) {
 async function download(x, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = '받는 중…';
   try {
-    saveAs(await FireBox.take(x), x.n);
+    saveAs(await FireBox.take(x, v => { if (x.s > 2e6) btn.textContent = `받는 중 ${Math.floor(v * 100)}%`; }), x.n);
   } catch (e) { uiAlert('받지 못했습니다', e.message); }
   btn.disabled = false; btn.textContent = old;
 }
@@ -284,22 +327,30 @@ const MAX = 100 * 1024 * 1024 - 1024, WARN = 25 * 1024 * 1024;
 
 async function upload(files) {
   if (!files || !files.length) return;
-  const pick = $('#folder').value, prog = $('#prog');
-  for (const file of files) {
-    const li = document.createElement('li'); prog.appendChild(li);
-    if (file.size > MAX) { li.className = 'err'; li.textContent = `✕ ${file.name} — 100MB 를 넘어 올리지 못합니다`; continue; }
-    const folder = folderFor(file, pick);
-    li.innerHTML = `<span class="spin"></span> ${esc(folder)} / ${esc(file.name)} 올리는 중…${file.size > WARN ? ' (큰 파일이라 시간이 걸립니다)' : ''}`;
-    try {
-      const existing = new Set(LIST.filter(x => x.f === folder).map(x => x.n));
-      const name = uniqueName(file.name, existing);
-      LIST.unshift(await FireBox.put(file, folder, name));
-      li.className = 'ok'; li.textContent = `✓ ${folder} / ${name}`;
-    } catch (e) { li.className = 'err'; li.textContent = `✕ ${file.name} — ${e.message}`; }
-  }
-  render();
-  setTimeout(() => { prog.innerHTML = ''; }, 6000);
+  const pick = $('#folder').value, prog = $('#prog'); sending++;
+  const rows = files.map(file => { const li = document.createElement('li'); li.textContent = `${file.name} — 차례를 기다립니다`; prog.appendChild(li); return li; });
+  for (let i = 0; i < files.length; i++) await uploadOne(files[i], pick, rows[i]);
+  sending--; render();
 }
+async function uploadOne(file, pick, li) {
+  /* 못 올린 줄은 강사님이 볼 때까지 남겨 둠. 다 올린 줄만 잠시 뒤 치움 */
+  const fail = (why, again) => {
+    li.className = 'err'; li.innerHTML = ''; const t = document.createElement('span'); t.textContent = `✕ ${file.name} — ${why}`; li.appendChild(t);
+    const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; li.appendChild(b); };
+    if (again) btn('다시 올리기', async () => { sending++; await uploadOne(file, pick, li); sending--; render(); });
+    btn('닫기', () => li.remove());
+  };
+  if (file.size > MAX) return fail('100MB 를 넘어 올리지 못합니다');
+  const folder = folderFor(file, pick), big = file.size > 2e6;
+  li.className = ''; li.innerHTML = `<span class="spin"></span><span>${esc(folder)} / ${esc(file.name)} <b>올리는 중…</b>${file.size > WARN ? ' (큰 파일이라 시간이 걸립니다)' : ''}</span>`;
+  const now = li.querySelector('b');
+  try {
+    const name = uniqueName(file.name, new Set(LIST.filter(x => x.f === folder).map(x => x.n)));
+    LIST.unshift(await FireBox.put(file, folder, name, v => { if (big) now.textContent = v < 1 ? `올리는 중 ${Math.floor(v * 100)}%` : '마무리하는 중…'; }));
+    li.className = 'ok'; li.textContent = `✓ ${folder} / ${name}`; setTimeout(() => li.remove(), 6000);
+  } catch (e) { fail(e.off ? '인터넷이 되지 않거나 GitHub 가 대답하지 않아 올리지 못했습니다' : e.message, true); }
+}
+addEventListener('beforeunload', e => { if (sending) { e.preventDefault(); e.returnValue = ''; } });   // 올리는 중에 창을 닫으면 물어봄
 
 function wireUploads() {
   $('#pick').onclick = () => $('#file').click();
@@ -307,6 +358,8 @@ function wireUploads() {
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+  ['dragover', 'drop'].forEach(ev => addEventListener(ev, e => e.preventDefault()));   // 상자 밖에 놓쳐도 브라우저가 그 파일을 열어 화면이 바뀌지 않게
+  $('#again').onclick = () => refresh();
   drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) upload(Array.from(e.dataTransfer.files)); });
 }
 
