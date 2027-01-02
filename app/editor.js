@@ -928,22 +928,32 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
     if (shape === 'line' || shape === 'arrow') { e.h = 40; e.w = 600; e.strokeWidth = 10; e.fill = '$accent'; }
     addElement(e);
   }
-  async function insertImageFile(file, at) {
-    if (!file || !file.type.startsWith('image/')) return;
+  /* 파일 여러 개: 첫 그림은 잡은 상자(없으면 가운데)에, 나머지는 조금씩 비켜서 새로 놓음. 넣지 못한 것은 모아서 한 번에 알림 */
+  async function insertImages(files) {
+    const bad = []; let n = 0;
+    for (const f of files) if (await insertImageFile(f, n ? { x: SLIDE_W / 2 + n * 40, y: SLIDE_H / 2 + n * 40 } : null, bad)) n++;
+    tellBad(bad); if (n > 1) toast(`그림 ${n}개를 넣었습니다 · 되돌리기 Ctrl+Z`);
+  }
+  function tellBad(bad) { if (bad.length) alert(`넣지 못한 파일 ${bad.length}개\n\n` + bad.slice(0, 5).map(b => `· ${b.name}\n  ${b.why}`).join('\n') + (bad.length > 5 ? `\n· 그 밖에 ${bad.length - 5}개` : '')); }
+  const notMine = (f) => /\.pdf$/i.test(f.name || '') ? 'PDF 는 바로 넣을 수 없습니다. 필요한 쪽을 화면 캡처(윈도우키 + Shift + S)한 뒤 Ctrl+V 로 붙여넣어 주세요' : '그림 · 동영상 · PowerPoint · 교안(.json) 파일만 넣을 수 있습니다';
+  /* 넣었으면 true. bad 를 주면 알림 창 대신 거기에 까닭을 모음 */
+  async function insertImageFile(file, at, bad) {
+    const no = (why) => { const b = { name: (file && file.name) || '이름 없는 파일', why }; if (bad) bad.push(b); else tellBad([b]); return false; };
+    if (!file) return false; if (!isImageFile(file)) return no(notMine(file));
     const wasEditing = !!S.editing; if (wasEditing) endEdit(); // 쓰던 글을 먼저 저장 (그 글 상자를 그림으로 바꾸지는 않음)
     try {
       const prep = await prepareImage(file);          // 크기·용량 최적화 (브라우저 안에서)
       const src = await API.stage(prep.blob, prep.name); // 바로 넣고, 업로드는 뒤에서
       // 상자(이미지 틀·도형·글 상자)가 하나 잡혀 있으면 그 자리에 채움 (붙여넣기 Ctrl+V · 끌어다 놓기)
       const tgt = at && at.into ? elById(at.into) : (!at && S.sel.length === 1 ? elById(S.sel[0]) : null);
-      if (tgt && tgt.type === 'image') { tgt.src = src; commit(); rerenderEl(tgt.id); renderOverlay(); renderProps(); toast(tgt.src ? '이미지를 상자에 넣었습니다' : ''); return; }
-      if (tgt && (tgt.type === 'shape' || tgt.type === 'text') && !S.editing && !wasEditing) { replaceBox(tgt, imageEl(tgt.x, tgt.y, tgt.w, tgt.h, src, { radius: tgt.radius || 0, shadow: !!tgt.shadow, fit: 'cover' })); toast('상자에 이미지를 넣었습니다 · 되돌리기 Ctrl+Z'); return; }
+      if (tgt && tgt.type === 'image') { tgt.src = src; commit(); rerenderEl(tgt.id); renderOverlay(); renderProps(); toast('이미지를 상자에 넣었습니다'); return true; }
+      if (tgt && (tgt.type === 'shape' || tgt.type === 'text') && !S.editing && !wasEditing) { replaceBox(tgt, imageEl(tgt.x, tgt.y, tgt.w, tgt.h, src, { radius: tgt.radius || 0, shadow: !!tgt.shadow, fit: 'cover' })); toast('상자에 이미지를 넣었습니다 · 되돌리기 Ctrl+Z'); return true; }
       const dim = { w: prep.w, h: prep.h };
       const maxW = 1200, maxH = 760; let w = dim.w, h = dim.h;
       const r = Math.min(1, maxW / w, maxH / h); w = Math.round(w * r); h = Math.round(h * r);
       const x = at ? Math.round(at.x - w / 2) : Math.round((SLIDE_W - w) / 2), y = at ? Math.round(at.y - h / 2) : Math.round((SLIDE_H - h) / 2);
-      addElement(imageEl(clamp(x, 0, SLIDE_W - w), clamp(y, 0, SLIDE_H - h), w, h, src));
-    } catch (e) { alert('이미지 삽입 실패: ' + e.message); }
+      addElement(imageEl(clamp(x, 0, SLIDE_W - w), clamp(y, 0, SLIDE_H - h), w, h, src)); return true;
+    } catch (e) { return no(e.message); }
   }
   function imageSize(src) {
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth || 800, h: im.naturalHeight || 600 }); im.onerror = () => rej(new Error('이미지를 열 수 없습니다')); im.src = API.resolveSrc(src); });
@@ -3147,7 +3157,7 @@ if (!document.querySelector('link[href$="pres-fx.css"]')) document.head.insertAd
       { label: '주소(URL)로…', fn: async () => { const u = prompt('이미지 주소'); if (!u) return; try { const d = await imageSize(u); const r = Math.min(1, 1200 / d.w, 760 / d.h); addElement(imageEl(Math.round((SLIDE_W - d.w * r) / 2), Math.round((SLIDE_H - d.h * r) / 2), Math.round(d.w * r), Math.round(d.h * r), u)); } catch (e) { alert(e.message); } } },
     ]);
   };
-  $('fileImage').onchange = async (ev) => { for (const f of ev.target.files) await insertImageFile(f); ev.target.value = ''; };
+  $('fileImage').onchange = async (ev) => { const L = Array.from(ev.target.files); ev.target.value = ''; await insertImages(L); };
   $('fileVideo').onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await insertVideoFile(f); };
   $('filePpt').onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) await openPpt(f); };
   $('fileReplace').onchange = async (ev) => { const f = ev.target.files[0]; if (f) await replaceImage(ev.target.dataset.id, f); ev.target.value = ''; };
@@ -3468,12 +3478,13 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
     }
     const jdeck = files.find(f => /\.json$/i.test(f.name || '')); if (jdeck) { await importSlides(jdeck); return; } // 교안 파일 → 슬라이드 가져오기
     const box = ph && ph.closest ? ph.closest('.mode-edit .el[data-id]') : null;              // 상자 위에 놓으면 그 상자에
-    let n = 0; for (const f of files) {
+    const bad = []; let n = 0; for (const f of files) {
       const p = { x: at.x + n * 40, y: at.y + n * 40, into: n === 0 && slot ? slot.dataset.id : null };
       if (isVideoFile(f)) { if (n === 0 && box && !slot) { const be = elById(box.dataset.id); if (be && ['embed', 'image', 'shape'].includes(be.type)) p.into = be.id; } await insertVideoFile(f, p); }
-      else await insertImageFile(f, p);
+      else if (!await insertImageFile(f, p, bad)) continue;
       n++;
     }
+    tellBad(bad);
   });
   document.addEventListener('paste', async (ev) => {
     if (symPaste && symPaste(ev)) return;                          // 내 심벌 창이 열려 있으면 내 심벌에
@@ -3485,6 +3496,7 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
     const files = Array.from(ev.clipboardData.files || []);        // 탐색기에서 복사한 파일
     const vfile = files.find(isVideoFile), pfile = files.find(isPptFile);
     if ((vfile || pfile) && !text.trim() && !isTypingField()) { ev.preventDefault(); if (vfile) await insertVideoFile(vfile); else await openPpt(pfile); return; }
+    if (files.length && !text.trim() && !isTypingField() && !S.editing && (files.length > 1 || !isImageFile(files[0]))) { ev.preventDefault(); await insertImages(files); return; } // 탐색기에서 여러 그림을 복사했거나 넣을 수 없는 파일
     // 글과 그림이 함께 든 복사본(엑셀 칸·워드 글)은 글을 붙임. 단 PowerPoint 의 도형(글자가 든 심벌)은 그림으로
     const picFirst = !!img && (!text.trim() || ((!clipHtml || /Microsoft PowerPoint/i.test(clipHtml)) && !isTyping() && !text.startsWith(CLIP_TAG)));
     if (picFirst && !editingTable) {
@@ -4808,25 +4820,25 @@ function __FXB64(s){var i=s.indexOf(','),t=atob(s.slice(i+1)),n=t.length,u=new U
 
   /* ---- 사진 앨범: 사진마다 한 장씩 ---- */
   $('fileAlbum').onchange = async (ev) => {
-    const files = Array.from(ev.target.files).filter(f => f.type.startsWith('image/')); ev.target.value = ''; if (!files.length) return;
+    const files = Array.from(ev.target.files); ev.target.value = ''; if (!files.length) return;
     if (S.editing) endEdit();
     toast(`사진 ${files.length}장으로 슬라이드를 만드는 중…`, 60000);
     let at = S.cur; const from = S.cur, bad = [];
     for (const f of files) {
       try {
+        if (!isImageFile(f)) throw new Error('그림 파일이 아닙니다');
         const prep = await prepareImage(f); const src = await API.stage(prep.blob, prep.name);
         const maxW = 1700, maxH = 850; const r = Math.min(maxW / prep.w, maxH / prep.h); const w = Math.round(prep.w * r), h = Math.round(prep.h * r);
         const s = newSlide('blank');
         s.elements.push(imageEl(Math.round((SLIDE_W - w) / 2), 50 + Math.round((maxH - h) / 2), w, h, src, { radius: 12, shadow: true }));
         s.elements.push(textEl('caption', M, 935, SLIDE_W - M * 2, 70, esc(f.name.replace(/\.[^.]+$/, '')), { style: { align: 'center', fontSize: 30, valign: 'middle' } }));
         S.deck.slides.splice(++at, 0, s);
-      } catch (e) { bad.push(f.name); }
+      } catch (e) { bad.push({ name: f.name, why: e.message }); }
     }
-    const badMsg = bad.length ? `넣지 못한 사진 ${bad.length}장: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' …' : ''}` : '';
-    if (at === from) { toast(badMsg, 6000); return; }
+    if (at === from) { toast('만든 슬라이드가 없습니다'); tellBad(bad); return; }
     S.cur = at; S.sel = []; commit({ all: true }); renderStage(); renderProps(); updateTop();
     thumbsEl.children[S.cur]?.scrollIntoView({ block: 'nearest' });
-    toast(`슬라이드 ${at - from}장을 만들었습니다 · 되돌리기 Ctrl+Z` + (badMsg ? ' · ' + badMsg : ''), badMsg ? 8000 : 3500);
+    toast(`슬라이드 ${at - from}장을 만들었습니다 · 되돌리기 Ctrl+Z`, 3500); tellBad(bad);
   };
 
   /* ---- 격자 ---- */

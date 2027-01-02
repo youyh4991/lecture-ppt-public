@@ -1481,10 +1481,18 @@ function fitSlide(container, slideEl, pad) {
 
 /* ---------- 이미지 최적화: 넣기 전에 브라우저에서 크기·용량을 줄임 ---------- */
 const IMG_MAX = 2560; // 긴 변 최대 픽셀 (슬라이드 1920 기준 + 확대 여유)
+/* 그림을 열지 못한 까닭과 할 일 */
+const isHeic = (f) => /hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
+const isImageFile = (f) => !!f && (/^image\//.test(f.type || '') || /\.(jpe?g|jfif|png|gif|webp|bmp|svg|avif|heic|heif|tiff?)$/i.test(f.name || ''));
+function imageWhy(f) {
+  if (!f.size) return '빈 파일입니다 (0바이트). 원본을 다시 받아 주세요';
+  if (isHeic(f)) return '아이폰 사진 형식(HEIC)이라 이 브라우저에서 열리지 않습니다. JPG 로 바꿔 넣어 주세요 (아이폰 설정 → 카메라 → 포맷 → 높은 호환성으로 두면 앞으로 JPG 로 찍힙니다)';
+  return '이미지를 열 수 없습니다. 파일이 깨졌거나 이 브라우저가 모르는 형식입니다. JPG 나 PNG 로 바꿔 넣어 주세요';
+}
 async function prepareImage(file) {
   const type = file.type || '';
   const name = (file.name || 'image.png').replace(/^.*[\\/]/, '');
-  const asIs = async () => { const d = await imageDims(URL.createObjectURL(file)); return { blob: file, name, w: d.w, h: d.h }; };
+  const asIs = async () => { const u = URL.createObjectURL(file); try { const d = await imageDims(u); return { blob: file, name, w: d.w, h: d.h }; } catch (e) { throw new Error(imageWhy(file)); } finally { URL.revokeObjectURL(u); } };
   if (/svg|gif/i.test(type) || /\.(svg|gif)$/i.test(name)) return asIs(); // 벡터·애니메이션은 그대로
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } // EXIF 회전 반영

@@ -393,6 +393,14 @@
     try { reg.update(); } catch (e) { } // 열 때마다 새 판이 있는지 바로 확인
   }).catch(function () { });
 
+  /* 파일을 받는 칸이 아닌 곳(작은 그림 줄, 메뉴 등)에 놓쳐도 브라우저가 그 파일을 열어 화면이 바뀌지 않게 */
+  ['dragover', 'drop'].forEach(function (n) {
+    window.addEventListener(n, function (ev) {
+      var t = ev.dataTransfer, el = ev.target; if (ev.defaultPrevented || !t || Array.prototype.indexOf.call(t.types || [], 'Files') < 0 || (el && el.type === 'file')) return;
+      ev.preventDefault(); if (n === 'dragover') t.dropEffect = 'none';
+    });
+  });
+
   /* ---------- 6) 편집 화면: 불러오지 못한 그림 표시 ---------- */
   if (isEditor) {
     var st = document.createElement('style');
